@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TutorSpace — Образовательная платформа</title>
+  <title>TutorSpace — Платформа нового поколения для репетиторов и учеников</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
     h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+    /* Сетка и линейка для досок */
     .board-grid {
       background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px),
                         linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
@@ -19,29 +21,389 @@
       background-image: linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
       background-size: 100% 32px;
     }
+    .hero-grid {
+      background-image: linear-gradient(to right, rgba(99, 102, 241, 0.08) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(99, 102, 241, 0.08) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Анимации обложки */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-12px) rotate(1deg); }
+    }
+    @keyframes blobPulse {
+      0%, 100% { transform: translate(0px, 0px) scale(1); }
+      33% { transform: translate(25px, -30px) scale(1.08); }
+      66% { transform: translate(-20px, 20px) scale(0.95); }
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+
+    .animate-float { animation: floatSlow 6s ease-in-out infinite; }
+    .animate-blob { animation: blobPulse 10s infinite ease-in-out; }
+    .animation-delay-2000 { animation-delay: 2s; }
+    .animation-delay-4000 { animation-delay: 4s; }
+
+    .btn-shimmer {
+      background-size: 200% auto;
+      background-image: linear-gradient(to right, #4f46e5 0%, #7c3aed 50%, #4f46e5 100%);
+      transition: all 0.4s ease;
+    }
+    .btn-shimmer:hover {
+      background-position: right center;
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.45);
+    }
+
+    /* Плавное появление блоков при скролле */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
 
-  <div id="configWarning" class="hidden bg-rose-600 text-white px-4 py-3 text-center text-sm font-medium"></div>
+  <div id="configWarning" class="hidden fixed top-0 inset-x-0 z-50 bg-rose-600 text-white px-4 py-3 text-center text-sm font-medium shadow-lg"></div>
 
-  <div id="loadingScreen" class="min-h-screen flex items-center justify-center">
+  <!-- ЭКРАН ЗАГРУЗКИ -->
+  <div id="loadingScreen" class="min-h-screen flex items-center justify-center bg-slate-950">
     <div class="flex flex-col items-center gap-3">
-      <div class="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-      <span class="text-sm font-medium text-slate-500">Загрузка платформы...</span>
+      <div class="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+      <span class="text-sm font-medium text-slate-400">Загрузка платформы...</span>
     </div>
   </div>
 
-  <!-- ЭКРАН ВХОДА И РЕГИСТРАЦИИ -->
+  <!-- ==================== 1. АНИМИРОВАННАЯ ОБЛОЖКА (ЛЕНДИНГ) ==================== -->
+  <div id="landingScreen" class="hidden bg-slate-950 text-white overflow-x-hidden">
+    
+    <!-- Стеклянная верхняя панель навигации -->
+    <header class="sticky top-0 z-40 backdrop-blur-xl bg-slate-950/75 border-b border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
+        <a href="#top" class="flex items-center gap-3 group">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center font-display font-extrabold text-lg text-white shadow-lg shadow-indigo-500/30 group-hover:scale-105 transition">
+            T
+          </div>
+          <span class="font-display font-bold text-xl tracking-tight text-white">TutorSpace</span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          <a href="#demo" class="hover:text-white transition">Интерактив</a>
+          <a href="#features" class="hover:text-white transition">Возможности</a>
+          <a href="#workflow" class="hover:text-white transition">Как это работает</a>
+          <a href="#scaling" class="hover:text-white transition">Для кого</a>
+        </nav>
+
+        <div id="landingAuthButtons" class="flex items-center gap-2.5 sm:gap-3">
+          <button onclick="openAuthFromLanding('login')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition">
+            Войти
+          </button>
+          <button onclick="openAuthFromLanding('signup')" class="btn-shimmer px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">
+            Попробовать
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- HERO-БЛОК С АНИМИРОВАННЫМ ФОНОМ -->
+    <section id="top" class="relative pt-14 pb-20 sm:pt-20 sm:pb-28 hero-grid overflow-hidden">
+      <!-- Переливающиеся светящиеся сферы -->
+      <div class="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 bg-indigo-600/25 rounded-full blur-3xl animate-blob"></div>
+      <div class="pointer-events-none absolute top-32 right-1/4 w-96 h-96 bg-violet-600/20 rounded-full blur-3xl animate-blob animation-delay-2000"></div>
+      <div class="pointer-events-none absolute -bottom-24 left-1/2 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl animate-blob animation-delay-4000"></div>
+
+      <div class="relative max-w-7xl mx-auto px-4 sm:px-6 text-center">
+        <!-- Бейдж -->
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs sm:text-sm font-medium text-indigo-300 mb-6 backdrop-blur-md">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span>Онлайн-доска, расписание и кабинеты учеников в одном окне</span>
+        </div>
+
+        <!-- Главный заголовок -->
+        <h1 class="font-display text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.08] max-w-4xl mx-auto">
+          Превратите частные уроки в
+          <span class="bg-gradient-to-r from-indigo-400 via-violet-400 to-emerald-400 bg-clip-text text-transparent">
+            современную онлайн-школу
+          </span>
+        </h1>
+
+        <p class="mt-6 text-base sm:text-xl text-slate-300 max-w-2xl mx-auto leading-relaxed">
+          Забудьте про десятки таблиц и ссылок. Проводите уроки на живой интерактивной доске, автоматически считайте доход и дайте каждому ученику личный кабинет с домашкой и конспектами.
+        </p>
+
+        <!-- Кнопки действия -->
+        <div class="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <button onclick="openAuthFromLanding('signup')" class="w-full sm:w-auto btn-shimmer px-8 py-4 rounded-2xl text-base font-bold text-white flex items-center justify-center gap-2">
+            <span>Попробовать бесплатно</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </button>
+          <a href="#demo" class="w-full sm:w-auto px-8 py-4 rounded-2xl text-base font-semibold bg-white/5 hover:bg-white/10 border border-white/15 text-white transition">
+            Потестировать доску ↓
+          </a>
+        </div>
+
+        <!-- Мини-метрики доверия -->
+        <div class="mt-12 grid grid-cols-3 gap-4 max-w-xl mx-auto pt-8 border-t border-white/10 text-center">
+          <div>
+            <div class="font-display text-2xl sm:text-3xl font-extrabold text-white">0 сек</div>
+            <div class="text-xs text-slate-400 mt-1">Задержка на доске</div>
+          </div>
+          <div>
+            <div class="font-display text-2xl sm:text-3xl font-extrabold text-emerald-400">2 в 1</div>
+            <div class="text-xs text-slate-400 mt-1">Кабинет репетитора и ученика</div>
+          </div>
+          <div>
+            <div class="font-display text-2xl sm:text-3xl font-extrabold text-indigo-400">100%</div>
+            <div class="text-xs text-slate-400 mt-1">Контроль оплат и ДЗ</div>
+          </div>
+        </div>
+
+        <!-- ИНТЕРАКТИВНОЕ ПРЕВЬЮ ПЛАТФОРМЫ (МОЖНО ПОКЛИКАТЬ И ПОРИСОВАТЬ!) -->
+        <div id="demo" class="mt-16 max-w-5xl mx-auto text-left animate-float">
+          <div class="rounded-3xl bg-slate-900/90 border border-white/15 shadow-2xl shadow-indigo-950/80 overflow-hidden backdrop-blur-xl">
+            
+            <!-- Шапка окна браузера с переключателем демо-вкладок -->
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-900 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                <span class="hidden sm:inline-block ml-3 text-xs text-slate-400 font-medium">tutorspace.app — интерактивное превью</span>
+              </div>
+
+              <div class="flex bg-slate-800/90 p-1 rounded-xl border border-white/10 text-xs font-semibold">
+                <button onclick="switchHeroDemo('board')" id="demoTab-board" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition">
+                  Живая доска (порисуй!)
+                </button>
+                <button onclick="switchHeroDemo('tutor')" id="demoTab-tutor" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+                  Кабинет репетитора
+                </button>
+                <button onclick="switchHeroDemo('student')" id="demoTab-student" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+                  Кабинет ученика
+                </button>
+              </div>
+            </div>
+
+            <!-- Демо 1: Живая мини-доска прямо на обложке -->
+            <div id="demoPane-board" class="bg-white text-slate-800">
+              <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">Попробуй провести линию мышкой или пальцем:</span>
+                  <button onclick="setHeroColor('#1e293b')" class="w-5 h-5 rounded-full bg-slate-800 border-2 border-white shadow"></button>
+                  <button onclick="setHeroColor('#4f46e5')" class="w-5 h-5 rounded-full bg-indigo-600 border-2 border-white shadow"></button>
+                  <button onclick="setHeroColor('#e11d48')" class="w-5 h-5 rounded-full bg-rose-600 border-2 border-white shadow"></button>
+                  <button onclick="setHeroColor('#059669')" class="w-5 h-5 rounded-full bg-emerald-600 border-2 border-white shadow"></button>
+                </div>
+                <button onclick="clearHeroCanvas()" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition">
+                  Очистить лист
+                </button>
+              </div>
+              <canvas id="heroDemoCanvas" width="1000" height="340" class="w-full h-64 sm:h-80 cursor-crosshair touch-none board-grid bg-white"></canvas>
+            </div>
+
+            <!-- Демо 2: Макет кабинета репетитора -->
+            <div id="demoPane-tutor" class="hidden p-6 sm:p-8 bg-slate-50 text-slate-800 space-y-5">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div class="text-[11px] font-bold text-slate-400 uppercase">Доход за месяц</div>
+                  <div class="text-2xl font-extrabold text-emerald-600 mt-1">48 000 ₽</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div class="text-[11px] font-bold text-slate-400 uppercase">Проведено уроков</div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-1">48</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div class="text-[11px] font-bold text-slate-400 uppercase">Учеников</div>
+                  <div class="text-2xl font-extrabold text-indigo-600 mt-1">12</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                  <div class="text-[11px] font-bold text-slate-400 uppercase">Средний чек</div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-1">1 000 ₽</div>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-sm text-slate-900">Алексей Смирнов — Логарифмы и неравенства</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Сегодня в 18:00 &bull; Осталось 7 оплаченных уроков</div>
+                </div>
+                <span class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Открыть доску</span>
+              </div>
+            </div>
+
+            <!-- Демо 3: Макет кабинета ученика -->
+            <div id="demoPane-student" class="hidden p-6 sm:p-8 bg-slate-50 text-slate-800 space-y-5">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-5 rounded-2xl">
+                  <div class="text-xs uppercase text-indigo-100 font-semibold">Оплаченный абонемент</div>
+                  <div class="text-3xl font-extrabold mt-1">7 уроков</div>
+                  <div class="text-xs text-indigo-100 mt-1">Автоматическое списание после занятия</div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200">
+                  <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-slate-400 uppercase">Прогресс по курсу</span>
+                    <span class="text-lg font-extrabold text-emerald-600">68%</span>
+                  </div>
+                  <div class="w-full bg-slate-100 h-2.5 rounded-full mt-3">
+                    <div class="bg-emerald-500 h-full rounded-full" style="width: 68%"></div>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-2">Все конспекты досок сохранены в архиве</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. BENTO-СЕТКА ВОЗМОЖНОСТЕЙ ==================== -->
+    <section id="features" class="py-20 sm:py-28 bg-slate-900/60 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <div class="text-center max-w-2xl mx-auto reveal">
+          <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Возможности платформы</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Всё для комфортных уроков и роста дохода</h2>
+          <p class="text-slate-400 mt-4 text-base sm:text-lg">Инструменты, которые экономят до 5 часов рутины каждую неделю.</p>
+        </div>
+
+        <div class="mt-14 grid md:grid-cols-3 gap-6">
+          <!-- Карточка 1 -->
+          <div class="reveal md:col-span-2 p-8 rounded-3xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 hover:border-indigo-500/40 transition group">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-6 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            </div>
+            <h3 class="font-display text-2xl font-bold text-white">Интерактивная доска с сохранением конспектов</h3>
+            <p class="text-slate-300 mt-3 leading-relaxed max-w-xl">
+              Пишите формулы, чертите графики на фоне в клетку или линейку — ученик видит каждое движение в реальном времени. В конце занятия сохраните доску в один клик, чтобы ученик мог повторить тему перед контрольной.
+            </p>
+          </div>
+
+          <!-- Карточка 2 -->
+          <div class="reveal p-8 rounded-3xl bg-gradient-to-br from-emerald-500/15 to-white/[0.02] border border-white/10 hover:border-emerald-500/40 transition group">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-6 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="font-display text-xl font-bold text-white">Автоподсчет дохода и абонементов</h3>
+            <p class="text-slate-300 mt-3 text-sm leading-relaxed">
+              Отмечайте проведенный урок — система сама плюсует оплату в статистику, списывает занятие с баланса ученика и подсвечивает, кому пора продлить абонемент.
+            </p>
+          </div>
+
+          <!-- Карточка 3 -->
+          <div class="reveal p-8 rounded-3xl bg-gradient-to-br from-violet-500/15 to-white/[0.02] border border-white/10 hover:border-violet-500/40 transition group">
+            <div class="w-12 h-12 rounded-2xl bg-violet-500/20 text-violet-400 flex items-center justify-center mb-6 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="font-display text-xl font-bold text-white">Домашние задания без хаоса в мессенджерах</h3>
+            <p class="text-slate-300 mt-3 text-sm leading-relaxed">
+              Выдавайте задания прямо в личный кабинет ученика, получайте ответы, оставляйте комментарии и отслеживайте процент выполнения программы.
+            </p>
+          </div>
+
+          <!-- Карточка 4 -->
+          <div class="reveal md:col-span-2 p-8 rounded-3xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 hover:border-amber-500/40 transition group">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-6 group-hover:scale-110 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </div>
+            <h3 class="font-display text-2xl font-bold text-white">Личный кабинет для каждого ученика и родителей</h3>
+            <p class="text-slate-300 mt-3 leading-relaxed max-w-xl">
+              Каждый ученик регистрируется под своим аккаунтом, видит только свои занятия, остаток оплаченных уроков, шкалу прогресса и кнопку входа на доску в один клик.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. КАК ЭТО РАБОТАЕТ (ШАГИ) ==================== -->
+    <section id="workflow" class="py-20 sm:py-28 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <div class="text-center max-w-2xl mx-auto reveal">
+          <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Простой старт</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Запуск за 3 простых шага</h2>
+        </div>
+
+        <div class="mt-14 grid md:grid-cols-3 gap-8">
+          <div class="reveal relative p-8 rounded-3xl bg-white/[0.04] border border-white/10">
+            <span class="font-display text-5xl font-extrabold text-indigo-500/30">01</span>
+            <h3 class="font-display text-xl font-bold mt-4">Создайте аккаунт</h3>
+            <p class="text-slate-400 text-sm mt-2 leading-relaxed">
+              Зарегистрируйтесь как репетитор или ученик за 20 секунд. Никаких сложных настроек — личный кабинет готов сразу после входа.
+            </p>
+          </div>
+
+          <div class="reveal relative p-8 rounded-3xl bg-white/[0.04] border border-white/10">
+            <span class="font-display text-5xl font-extrabold text-violet-500/30">02</span>
+            <h3 class="font-display text-xl font-bold mt-4">Добавьте учеников и уроки</h3>
+            <p class="text-slate-400 text-sm mt-2 leading-relaxed">
+              Укажите ставку, количество оплаченных занятий и расписание. Ученик сразу увидит предстоящий урок у себя в профиле.
+            </p>
+          </div>
+
+          <div class="reveal relative p-8 rounded-3xl bg-white/[0.04] border border-white/10">
+            <span class="font-display text-5xl font-extrabold text-emerald-500/30">03</span>
+            <h3 class="font-display text-xl font-bold mt-4">Проводите уроки и растите</h3>
+            <p class="text-slate-400 text-sm mt-2 leading-relaxed">
+              Работайте на общей доске, сохраняйте конспекты, проверяйте домашку и отслеживайте рост дохода в реальном времени.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. ФИНАЛЬНЫЙ ПРИЗЫВ К ДЕЙСТВИЮ ==================== -->
+    <section id="scaling" class="py-20 px-4 sm:px-6">
+      <div class="reveal max-w-5xl mx-auto rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700 p-8 sm:p-14 text-center relative overflow-hidden shadow-2xl shadow-indigo-900/50">
+        <div class="relative z-10 max-w-2xl mx-auto">
+          <h2 class="font-display text-3xl sm:text-5xl font-extrabold text-white leading-tight">
+            Готовы вывести свои занятия на новый уровень?
+          </h2>
+          <p class="text-indigo-100 mt-4 text-base sm:text-lg">
+            Создайте аккаунт прямо сейчас и проведите первый урок на современной платформе.
+          </p>
+          <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <button onclick="openAuthFromLanding('signup')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white text-indigo-700 hover:bg-slate-100 font-bold text-base shadow-xl transition">
+              Попробовать бесплатно
+            </button>
+            <button onclick="openAuthFromLanding('login')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-indigo-950/40 hover:bg-indigo-950/60 border border-white/20 text-white font-semibold text-base transition">
+              У меня уже есть аккаунт
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Футер -->
+    <footer class="border-t border-white/10 py-8 text-center text-xs text-slate-500">
+      <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-slate-300 font-semibold">
+          <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">T</span>
+          <span>TutorSpace</span>
+        </div>
+        <div>Современная платформа для репетиторов и онлайн-обучения &copy; 2026</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== 2. ЭКРАН ВХОДА И РЕГИСТРАЦИИ ==================== -->
   <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-indigo-50/40 to-slate-100">
     <div class="max-w-4xl w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden grid md:grid-cols-5">
       <div class="md:col-span-2 bg-slate-900 text-white p-8 flex flex-col justify-between">
         <div>
+          <button type="button" onclick="backToLanding()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white transition mb-6">
+            <span>&larr; На главную страницу</span>
+          </button>
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center font-display font-extrabold text-lg">T</div>
             <span class="font-display font-bold text-xl tracking-tight">TutorSpace</span>
           </div>
-          <h1 class="text-2xl font-bold mt-8 leading-snug">Удобное пространство для занятий и прогресса</h1>
+          <h1 class="text-2xl font-bold mt-7 leading-snug">Удобное пространство для занятий и прогресса</h1>
           <p class="text-slate-400 text-sm mt-3 leading-relaxed">
             Интерактивная доска в реальном времени, умное расписание, домашние задания и прозрачный учет занятий в одном месте.
           </p>
@@ -94,7 +456,7 @@
     </div>
   </div>
 
-  <!-- РАБОЧЕЕ ПРОСТРАНСТВО -->
+  <!-- ==================== 3. РАБОЧЕЕ ПРОСТРАНСТВО (КАБИНЕТЫ) ==================== -->
   <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
     <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between shrink-0">
       <div>
@@ -119,8 +481,11 @@
         <nav id="sidebarNav" class="p-3 space-y-1 flex lg:block overflow-x-auto"></nav>
       </div>
 
-      <div class="hidden lg:block p-4 border-t border-slate-100">
-        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition">
+      <div class="hidden lg:block p-4 border-t border-slate-100 space-y-1.5">
+        <button onclick="backToLanding()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition">
+          На обложку сайта
+        </button>
+        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition">
           Выйти из аккаунта
         </button>
       </div>
@@ -343,11 +708,148 @@
       w.classList.remove('hidden');
     }
 
-    function showAuthFallback() {
+    // ==================== УПРАВЛЕНИЕ ОБЛОЖКОЙ И ПЕРЕХОДАМИ ====================
+
+    function showLandingScreen() {
       document.getElementById('loadingScreen').classList.add('hidden');
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('landingScreen').classList.remove('hidden');
+
+      // Если пользователь уже авторизован, меняем кнопки в шапке обложки на "В кабинет"
+      if (state.session) {
+        document.getElementById('landingAuthButtons').innerHTML = `
+          <button onclick="enterCabinetFromLanding()" class="btn-shimmer px-5 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg shadow-indigo-600/30">
+            Вернуться в кабинет &rarr;
+          </button>
+        `;
+      }
+
+      initScrollAnimations();
+      initHeroCanvas();
+    }
+
+    function openAuthFromLanding(mode = 'signup') {
+      document.getElementById('landingScreen').classList.add('hidden');
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
+      setAuthMode(mode);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+
+    function backToLanding() {
+      showLandingScreen();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function enterCabinetFromLanding() {
+      document.getElementById('landingScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+    }
+
+    function initScrollAnimations() {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      }, { threshold: 0.12 });
+
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    }
+
+    // Переключение демо-вкладок на обложке
+    function switchHeroDemo(tab) {
+      ['board', 'tutor', 'student'].forEach(t => {
+        document.getElementById('demoPane-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('demoTab-' + t);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition'
+            : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+        }
+      });
+    }
+
+    // Мини-доска прямо на обложке сайта
+    let heroColor = '#4f46e5';
+    let heroDrawing = false;
+    let heroLastX = 0;
+    let heroLastY = 0;
+    let heroCanvasReady = false;
+
+    function setHeroColor(c) { heroColor = c; }
+
+    function clearHeroCanvas() {
+      const c = document.getElementById('heroDemoCanvas');
+      if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    }
+
+    function initHeroCanvas() {
+      if (heroCanvasReady) return;
+      const canvas = document.getElementById('heroDemoCanvas');
+      if (!canvas) return;
+      heroCanvasReady = true;
+      const ctx = canvas.getContext('2d');
+
+      // Начальный красивый приветственный штрих на доске
+      ctx.save();
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 3;
+      ctx.font = '600 22px Inter, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.fillText('f(x) = x² + 2x - 3   →   Порисуй здесь прямо сейчас!', 48, 64);
+      ctx.beginPath();
+      ctx.moveTo(48, 82);
+      ctx.lineTo(540, 82);
+      ctx.stroke();
+      ctx.restore();
+
+      const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (cx - r.left) * (canvas.width / r.width), y: (cy - r.top) * (canvas.height / r.height) };
+      };
+
+      const start = (e) => {
+        e.preventDefault();
+        const p = getPos(e);
+        heroDrawing = true;
+        heroLastX = p.x;
+        heroLastY = p.y;
+      };
+
+      const move = (e) => {
+        if (!heroDrawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = heroColor;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(heroLastX, heroLastY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.restore();
+        heroLastX = p.x;
+        heroLastY = p.y;
+      };
+
+      const end = () => { heroDrawing = false; };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+    }
+
+    // ==================== БАЗОВЫЕ УТИЛИТЫ И АВТОРИЗАЦИЯ ====================
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -497,24 +999,21 @@
       try { if (sb) await sb.auth.signOut(); } catch (_) {}
       state.session = null;
       state.profile = null;
-      showAuthFallback();
+      document.getElementById('landingAuthButtons').innerHTML = `
+        <button onclick="openAuthFromLanding('login')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition">Войти</button>
+        <button onclick="openAuthFromLanding('signup')" class="btn-shimmer px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">Попробовать</button>
+      `;
+      showLandingScreen();
     }
 
     async function checkSessionAndBoot() {
       const safetyTimer = setTimeout(() => {
-        showBanner('Долгое подключение к базе данных — проверь правильность SUPABASE_URL и интернет.');
-        showAuthFallback();
-      }, 4500);
+        showLandingScreen();
+      }, 4000);
 
       try {
-        if (!window.supabase) {
-          showBanner('Не удалось загрузить библиотеку Supabase. Обнови страницу.');
-          showAuthFallback();
-          return;
-        }
-        if (!SUPABASE_URL.startsWith('http') || SUPABASE_ANON_KEY.length < 20) {
-          showBanner('Вставь свои <b>SUPABASE_URL</b> и <b>SUPABASE_ANON_KEY</b> в начале скрипта в файле <code>index.html</code>.');
-          showAuthFallback();
+        if (!window.supabase || !SUPABASE_URL.startsWith('http') || SUPABASE_ANON_KEY.length < 20) {
+          showLandingScreen();
           return;
         }
         if (!sb) {
@@ -522,10 +1021,8 @@
         }
 
         const { data, error } = await sb.auth.getSession();
-        if (error) throw error;
-
-        if (!data || !data.session) {
-          showAuthFallback();
+        if (error || !data || !data.session) {
+          showLandingScreen();
           return;
         }
 
@@ -533,18 +1030,20 @@
         state.profile = await ensureUserProfile(data.session.user);
 
         document.getElementById('loadingScreen').classList.add('hidden');
+        document.getElementById('landingScreen').classList.add('hidden');
         document.getElementById('authScreen').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
 
         setupShellForRole();
         await loadAllData();
       } catch (err) {
-        showBanner('Ошибка запуска: ' + escapeHtml(err.message));
-        showAuthFallback();
+        showLandingScreen();
       } finally {
         clearTimeout(safetyTimer);
       }
     }
+
+    // ==================== КАБИНЕТЫ И ДОСКА ====================
 
     function setupShellForRole() {
       const p = state.profile;
