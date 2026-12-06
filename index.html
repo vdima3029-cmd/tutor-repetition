@@ -23,9 +23,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
 
-  <div id="configWarning" class="hidden bg-rose-600 text-white px-4 py-3 text-center text-sm font-medium">
-    Внимание: вставь свои <b>SUPABASE_URL</b> и <b>SUPABASE_ANON_KEY</b> в начале скрипта в файле <code>index.html</code>.
-  </div>
+  <div id="configWarning" class="hidden bg-rose-600 text-white px-4 py-3 text-center text-sm font-medium"></div>
 
   <div id="loadingScreen" class="min-h-screen flex items-center justify-center">
     <div class="flex flex-col items-center gap-3">
@@ -317,7 +315,7 @@
     // =========================================================================
     // ВСТАВЬ СВОИ ДВА КЛЮЧА ИЗ SUPABASE (Project Settings -> API):
     // =========================================================================
-    const SUPABASE_URL = 'https://obwmxkytjjrsjnscjiro.supabase.co';
+    const SUPABASE_URL = 'https://obwmxkytjjrsjnscjiro.supabase.co/rest/v1/';
     const SUPABASE_ANON_KEY = 'sb_publishable_-twQtdWJxxZG2mrfxIcmnw_-t6ihWrl';
     const TUTOR_SECRET_CODE = 'TUTOR2026';
     // =========================================================================
@@ -339,11 +337,15 @@
       activeBoardLessonTitle: 'Общая доска'
     };
 
-    if (SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY.length > 20) {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    } else {
-      document.getElementById('configWarning').classList.remove('hidden');
+    function showBanner(html) {
+      const w = document.getElementById('configWarning');
+      w.innerHTML = html;
+      w.classList.remove('hidden');
+    }
+
+    function showAuthFallback() {
       document.getElementById('loadingScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
     }
 
@@ -392,7 +394,10 @@
 
     async function handleAuthSubmit(e) {
       e.preventDefault();
-      if (!sb) return;
+      if (!sb) {
+        showAuthError('Сначала вставь рабочие ключи SUPABASE_URL и SUPABASE_ANON_KEY в index.html');
+        return;
+      }
       document.getElementById('authError').classList.add('hidden');
       const email = document.getElementById('authEmail').value.trim().toLowerCase();
       const password = document.getElementById('authPassword').value;
@@ -430,52 +435,51 @@
       const fullName = fallbackName || meta.full_name || (user.email ? user.email.split('@')[0] : 'Репетитор');
       const role = fallbackRole || meta.role || 'student';
 
-      const { data: existingById, error: err1 } = await sb
-        .from('profiles')
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (existingById) return existingById;
-
-      if (user.email) {
-        const { data: existingByEmail } = await sb
+      try {
+        const { data: existingById, error: err1 } = await sb
           .from('profiles')
           .select('*')
-          .eq('email', user.email.toLowerCase())
-          .is('user_id', null)
+          .eq('user_id', user.id)
           .maybeSingle();
 
-        if (existingByEmail) {
-          const { data: updated } = await sb
+        if (existingById) return existingById;
+
+        if (user.email) {
+          const { data: existingByEmail } = await sb
             .from('profiles')
-            .update({ user_id: user.id })
-            .eq('id', existingByEmail.id)
-            .select()
-            .single();
-          if (updated) return updated;
+            .select('*')
+            .eq('email', user.email.toLowerCase())
+            .is('user_id', null)
+            .maybeSingle();
+
+          if (existingByEmail) {
+            const { data: updated } = await sb
+              .from('profiles')
+              .update({ user_id: user.id })
+              .eq('id', existingByEmail.id)
+              .select()
+              .single();
+            if (updated) return updated;
+          }
         }
-      }
 
-      const { data: created, error: insertErr } = await sb
-        .from('profiles')
-        .insert([{
-          user_id: user.id,
-          email: user.email ? user.email.toLowerCase() : null,
-          full_name: fullName,
-          role: role,
-          balance_lessons: 0,
-          hourly_rate: 1000
-        }])
-        .select()
-        .single();
+        const { data: created, error: insertErr } = await sb
+          .from('profiles')
+          .insert([{
+            user_id: user.id,
+            email: user.email ? user.email.toLowerCase() : null,
+            full_name: fullName,
+            role: role,
+            balance_lessons: 0,
+            hourly_rate: 1000
+          }])
+          .select()
+          .single();
 
-      if (created) return created;
-
-      if (insertErr || err1) {
-        const warn = document.getElementById('configWarning');
-        warn.innerHTML = 'Предупреждение базы: <b>' + escapeHtml((insertErr || err1).message) + '</b>';
-        warn.classList.remove('hidden');
+        if (created) return created;
+        if (insertErr || err1) showBanner('Ошибка базы: ' + escapeHtml((insertErr || err1).message));
+      } catch (e) {
+        showBanner('Ошибка соединения с базой: ' + escapeHtml(e.message));
       }
 
       return {
@@ -490,33 +494,56 @@
     }
 
     async function logout() {
-      if (!sb) return;
-      await sb.auth.signOut();
+      try { if (sb) await sb.auth.signOut(); } catch (_) {}
       state.session = null;
       state.profile = null;
-      document.getElementById('appShell').classList.add('hidden');
-      document.getElementById('authScreen').classList.remove('hidden');
+      showAuthFallback();
     }
 
     async function checkSessionAndBoot() {
-      if (!sb) return;
-      const { data: { session } } = await sb.auth.getSession();
-      document.getElementById('loadingScreen').classList.add('hidden');
+      const safetyTimer = setTimeout(() => {
+        showBanner('Долгое подключение к базе данных — проверь правильность SUPABASE_URL и интернет.');
+        showAuthFallback();
+      }, 4500);
 
-      if (!session) {
-        document.getElementById('appShell').classList.add('hidden');
-        document.getElementById('authScreen').classList.remove('hidden');
-        return;
+      try {
+        if (!window.supabase) {
+          showBanner('Не удалось загрузить библиотеку Supabase. Обнови страницу.');
+          showAuthFallback();
+          return;
+        }
+        if (!SUPABASE_URL.startsWith('http') || SUPABASE_ANON_KEY.length < 20) {
+          showBanner('Вставь свои <b>SUPABASE_URL</b> и <b>SUPABASE_ANON_KEY</b> в начале скрипта в файле <code>index.html</code>.');
+          showAuthFallback();
+          return;
+        }
+        if (!sb) {
+          sb = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
+        }
+
+        const { data, error } = await sb.auth.getSession();
+        if (error) throw error;
+
+        if (!data || !data.session) {
+          showAuthFallback();
+          return;
+        }
+
+        state.session = data.session;
+        state.profile = await ensureUserProfile(data.session.user);
+
+        document.getElementById('loadingScreen').classList.add('hidden');
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+
+        setupShellForRole();
+        await loadAllData();
+      } catch (err) {
+        showBanner('Ошибка запуска: ' + escapeHtml(err.message));
+        showAuthFallback();
+      } finally {
+        clearTimeout(safetyTimer);
       }
-
-      state.session = session;
-      state.profile = await ensureUserProfile(session.user);
-
-      document.getElementById('authScreen').classList.add('hidden');
-      document.getElementById('appShell').classList.remove('hidden');
-
-      setupShellForRole();
-      await loadAllData();
     }
 
     function setupShellForRole() {
@@ -816,4 +843,149 @@
               <div class="text-xs text-slate-500 mt-1">${formatDateTime(l.scheduled_at)} &bull; ${l.status === 'completed' ? 'Проведен' : 'Запланирован'}</div>
             </div>
             <div class="flex gap-2">
-              ${l.board_notes ?
+              ${l.board_notes ? `<button onclick="openNoteModal('${l.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100">Конспект</button>` : ''}
+              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, true)" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">На доску</button>
+            </div>
+          </div>`).join('');
+
+      const hwEl = document.getElementById('studentHomeworksList');
+      hwEl.innerHTML = state.homeworks.length === 0
+        ? '<div class="bg-white p-6 rounded-2xl border border-slate-200/80 text-sm text-slate-400">Домашних заданий пока нет.</div>'
+        : state.homeworks.map(hw => `
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-900">${escapeHtml(hw.title)}</span>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${hw.status === 'checked' ? 'bg-emerald-100 text-emerald-800' : hw.status === 'submitted' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+                ${hw.status === 'checked' ? 'Проверено' : hw.status === 'submitted' ? 'На проверке' : 'Сделать'}
+              </span>
+            </div>
+            ${hw.description ? `<p class="text-sm text-slate-600">${escapeHtml(hw.description)}</p>` : ''}
+            ${hw.status === 'assigned' ? `<div class="flex gap-2 pt-1"><input id="ans-${hw.id}" type="text" placeholder="Ответ или ссылка на фото решения..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" /><button onclick="submitStudentHomework('${hw.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">Сдать</button></div>` : `<div class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">Ваш ответ: <b>${escapeHtml(hw.student_answer)}</b></div>`}
+            ${hw.tutor_feedback ? `<div class="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl font-medium">Преподаватель: ${escapeHtml(hw.tutor_feedback)}</div>` : ''}
+          </div>`).join('');
+    }
+
+    function openNoteModal(lessonId) {
+      const lesson = state.lessons.find(l => l.id === lessonId);
+      if (!lesson || !lesson.board_notes) return;
+      document.getElementById('noteModalTitle').textContent = 'Конспект: ' + lesson.title;
+      document.getElementById('noteModalImg').src = lesson.board_notes;
+      document.getElementById('noteModal').classList.remove('hidden');
+    }
+
+    function closeNoteModal() { document.getElementById('noteModal').classList.add('hidden'); }
+
+    let boardChannel = null;
+    let boardState = { tool: 'pen', color: '#1e293b', size: 3, drawing: false, lastX: 0, lastY: 0, bg: 'board-grid' };
+
+    function mountBoard(containerId) {
+      const container = document.getElementById(containerId);
+      const isTutor = state.profile && state.profile.role === 'tutor';
+      const isRealLesson = state.activeBoardLessonId && state.activeBoardLessonId !== 'general-room';
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg">${escapeHtml(state.activeBoardLessonTitle)}</span>
+              <button onclick="setBoardTool('pen')" id="toolBtnPen" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">Карандаш</button>
+              <button onclick="setBoardTool('eraser')" id="toolBtnEraser" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Ластик</button>
+              <select onchange="boardState.size = Number(this.value)" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                <option value="2">Тонкий</option><option value="3" selected>Средний</option><option value="7">Маркер</option>
+              </select>
+              <div class="flex items-center gap-1.5 px-2">
+                <button onclick="setBoardColor('#1e293b')" class="w-6 h-6 rounded-full bg-slate-800 border-2 border-white shadow"></button>
+                <button onclick="setBoardColor('#2563eb')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow"></button>
+                <button onclick="setBoardColor('#dc2626')" class="w-6 h-6 rounded-full bg-red-600 border-2 border-white shadow"></button>
+                <button onclick="setBoardColor('#16a34a')" class="w-6 h-6 rounded-full bg-green-600 border-2 border-white shadow"></button>
+              </div>
+              <select onchange="setBoardBg(this.value)" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                <option value="board-grid">Клетка</option><option value="board-lines">Линейка</option><option value="bg-white">Белый лист</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="clearBoard(true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition">Очистить</button>
+              ${isTutor && isRealLesson ? `<button onclick="saveBoardSnapshot(this)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">Сохранить конспект</button>` : ''}
+            </div>
+          </div>
+          <div class="relative w-full overflow-x-auto bg-white">
+            <canvas id="liveCanvas" width="1200" height="620" class="w-full h-auto cursor-crosshair touch-none ${boardState.bg}"></canvas>
+          </div>
+        </div>`;
+      initCanvasEvents();
+      connectBoardRealtime();
+    }
+
+    function setBoardTool(tool) {
+      boardState.tool = tool;
+      const pen = document.getElementById('toolBtnPen');
+      const er = document.getElementById('toolBtnEraser');
+      if (pen && er) {
+        pen.className = tool === 'pen' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+        er.className = tool === 'eraser' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+      }
+    }
+    function setBoardColor(color) { setBoardTool('pen'); boardState.color = color; }
+    function setBoardBg(bgClass) {
+      boardState.bg = bgClass;
+      const canvas = document.getElementById('liveCanvas');
+      if (canvas) canvas.className = `w-full h-auto cursor-crosshair touch-none ${bgClass}`;
+    }
+    function getCanvasCoords(canvas, e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
+    }
+    function drawSegment(x1, y1, x2, y2, color, size, isEraser) {
+      const canvas = document.getElementById('liveCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (isEraser) { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 28; }
+      else { ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = color; ctx.lineWidth = size; }
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+    }
+    function clearBoard(broadcast = false) {
+      const canvas = document.getElementById('liveCanvas');
+      if (!canvas) return;
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      if (broadcast && boardChannel) boardChannel.send({ type: 'broadcast', event: 'clear', payload: {} });
+    }
+    function initCanvasEvents() {
+      const canvas = document.getElementById('liveCanvas');
+      if (!canvas) return;
+      const start = (e) => { e.preventDefault(); const pos = getCanvasCoords(canvas, e); boardState.drawing = true; boardState.lastX = pos.x; boardState.lastY = pos.y; };
+      const move = (e) => {
+        if (!boardState.drawing) return;
+        e.preventDefault();
+        const pos = getCanvasCoords(canvas, e);
+        const isEraser = boardState.tool === 'eraser';
+        drawSegment(boardState.lastX, boardState.lastY, pos.x, pos.y, boardState.color, boardState.size, isEraser);
+        if (boardChannel) boardChannel.send({ type: 'broadcast', event: 'draw', payload: { x1: boardState.lastX, y1: boardState.lastY, x2: pos.x, y2: pos.y, color: boardState.color, size: boardState.size, isEraser } });
+        boardState.lastX = pos.x; boardState.lastY = pos.y;
+      };
+      const end = () => { boardState.drawing = false; };
+      canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end);
+    }
+    function connectBoardRealtime() {
+      if (!sb) return;
+      if (boardChannel) sb.removeChannel(boardChannel);
+      boardChannel = sb.channel('room-' + state.activeBoardLessonId)
+        .on('broadcast', { event: 'draw' }, ({ payload }) => drawSegment(payload.x1, payload.y1, payload.x2, payload.y2, payload.color, payload.size, payload.isEraser))
+        .on('broadcast', { event: 'clear' }, () => clearBoard(false))
+        .subscribe();
+    }
+    async function saveBoardSnapshot(btn) {
+      if (!sb || !state.activeBoardLessonId) return;
+      const canvas = document.getElementById('liveCanvas');
+      if (!canvas) return;
+      await sb.from('lessons').update({ board_notes: canvas.toDataURL('image/png') }).eq('id', state.activeBoardLessonId);
+      const old = btn.textContent; btn.textContent = 'Сохранено!'; await loadAllData(); setTimeout(() => btn.textContent = old, 2000);
+    }
+
+    checkSessionAndBoot();
+  </script>
+</body>
+</html>
