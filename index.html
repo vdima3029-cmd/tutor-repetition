@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TutorSpace — Платформа для репетитора и учеников</title>
+  <title>TutorSpace — Образовательная платформа</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
+    h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', sans-serif; }
     .board-grid {
       background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px),
                         linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
-      background-size: 25px 25px;
+      background-size: 24px 24px;
     }
     .board-lines {
       background-image: linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
@@ -20,249 +21,352 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
 
-  <!-- Предупреждение, если ключи Supabase еще не вставлены -->
-  <div id="configWarning" class="hidden bg-amber-500 text-white px-4 py-3 text-center text-sm font-medium">
-    Внимание: вставь свои <b>SUPABASE_URL</b> и <b>SUPABASE_ANON_KEY</b> в начале скрипта в файле <code>index.html</code>, чтобы заработало сохранение данных!
+  <!-- Предупреждение о ключах -->
+  <div id="configWarning" class="hidden bg-rose-600 text-white px-4 py-3 text-center text-sm font-medium">
+    Внимание: вставь свои <b>SUPABASE_URL</b> и <b>SUPABASE_ANON_KEY</b> в начале скрипта в файле <code>index.html</code>.
   </div>
 
-  <!-- Верхняя навигация -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-          T
-        </div>
+  <!-- Загрузка -->
+  <div id="loadingScreen" class="min-h-screen flex items-center justify-center">
+    <div class="flex flex-col items-center gap-3">
+      <div class="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+      <span class="text-sm font-medium text-slate-500">Загрузка платформы...</span>
+    </div>
+  </div>
+
+  <!-- ==================== ЭКРАН ВХОДА И РЕГИСТРАЦИИ ==================== -->
+  <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-indigo-50/40 to-slate-100">
+    <div class="max-w-4xl w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden grid md:grid-cols-5">
+      
+      <!-- Левая промо-панель -->
+      <div class="md:col-span-2 bg-slate-900 text-white p-8 flex flex-col justify-between">
         <div>
-          <span class="font-bold text-slate-900 text-lg tracking-tight">TutorSpace</span>
-          <span class="hidden sm:inline-block ml-2 text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-medium">Онлайн-школа</span>
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center font-display font-extrabold text-lg">T</div>
+            <span class="font-display font-bold text-xl tracking-tight">TutorSpace</span>
+          </div>
+          <h1 class="text-2xl font-bold mt-8 leading-snug">Удобное пространство для занятий и прогресса</h1>
+          <p class="text-slate-400 text-sm mt-3 leading-relaxed">
+            Интерактивная доска в реальном времени, умное расписание, домашние задания и прозрачный учет занятий в одном месте.
+          </p>
+        </div>
+
+        <div class="space-y-3 pt-8 border-t border-slate-800 text-xs text-slate-300">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>Совместная доска с сохранением конспектов</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+            <span>Личный кабинет для каждого ученика</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span>Контроль баланса и домашних работ</span>
+          </div>
         </div>
       </div>
 
-      <!-- Переключатель ролей (Репетитор / Ученик) -->
-      <div id="roleSwitcher" class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-        <button onclick="switchRole('tutor')" id="btnRoleTutor" class="px-3.5 py-1.5 rounded-lg text-sm font-medium transition bg-white text-indigo-600 shadow-sm">
-          Кабинет репетитора
-        </button>
-        <button onclick="switchRole('student')" id="btnRoleStudent" class="px-3.5 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900">
-          Кабинет ученика
-        </button>
-      </div>
-    </div>
-  </header>
+      <!-- Правая форма входа/регистрации -->
+      <div class="md:col-span-3 p-8 sm:p-10">
+        <div class="flex bg-slate-100 p-1 rounded-xl mb-6">
+          <button type="button" onclick="setAuthMode('login')" id="authTabLogin" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition">
+            Вход в аккаунт
+          </button>
+          <button type="button" onclick="setAuthMode('signup')" id="authTabSignup" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition">
+            Регистрация
+          </button>
+        </div>
 
-  <!-- ==================== ПАНЕЛЬ РЕПЕТИТОРА ==================== -->
-  <main id="tutorView" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <!-- Карточки статистики -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Заработано всего</div>
-        <div id="statIncome" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-1">0 ₽</div>
-        <div class="text-xs text-slate-400 mt-1">По проведенным и оплаченным</div>
-      </div>
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Проведено уроков</div>
-        <div id="statCompleted" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">0</div>
-        <div class="text-xs text-slate-400 mt-1">Завершено со списанием</div>
-      </div>
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">В расписании</div>
-        <div id="statScheduled" class="text-2xl sm:text-3xl font-bold text-indigo-600 mt-1">0</div>
-        <div class="text-xs text-slate-400 mt-1">Запланировано занятий</div>
-      </div>
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Учеников в базе</div>
-        <div id="statStudents" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">0</div>
-        <div class="text-xs text-slate-400 mt-1">Активные профили</div>
-      </div>
-    </div>
+        <div id="authError" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
 
-    <!-- Вкладки репетитора -->
-    <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-      <button onclick="switchTutorTab('schedule')" id="tabBtn-schedule" class="tutor-tab px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white">
-        Расписание и уроки
-      </button>
-      <button onclick="switchTutorTab('students')" id="tabBtn-students" class="tutor-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
-        Ученики и оплаты
-      </button>
-      <button onclick="switchTutorTab('homeworks')" id="tabBtn-homeworks" class="tutor-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
-        Домашние задания
-      </button>
-      <button onclick="switchTutorTab('board')" id="tabBtn-board" class="tutor-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
-        Электронная доска
-      </button>
-    </div>
+        <form onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <!-- Поля только для регистрации -->
+          <div id="signupFields" class="hidden space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Ваше имя и фамилия</label>
+              <input id="authName" type="text" placeholder="Например: Дмитрий Волков" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
 
-    <!-- ВКЛАДКА 1: РАСПИСАНИЕ -->
-    <section id="tutorTab-schedule" class="grid lg:grid-cols-3 gap-6">
-      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
-        <h2 class="text-lg font-bold text-slate-900 mb-4">Назначить урок</h2>
-        <form onsubmit="createLesson(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Ученик</label>
-            <select id="lessonStudentSelect" required onchange="onLessonStudentChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500"></select>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Кто вы на платформе?</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="setSignupRole('student')" id="rolePickStudent" class="py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition">
+                  Я ученик
+                </button>
+                <button type="button" onclick="setSignupRole('tutor')" id="rolePickTutor" class="py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 transition">
+                  Я репетитор
+                </button>
+              </div>
+            </div>
+
+            <div id="tutorCodeBox" class="hidden">
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Код доступа репетитора</label>
+              <input id="authTutorCode" type="password" placeholder="Введите секретный код" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
           </div>
+
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Тема занятия</label>
-            <input id="lessonTitle" type="text" required placeholder="Например: Квадратные уравнения" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Электронная почта</label>
+            <input id="authEmail" type="email" required placeholder="name@example.ru" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
           </div>
+
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Дата и время</label>
-            <input id="lessonDate" type="datetime-local" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Пароль</label>
+            <input id="authPassword" type="password" required minlength="6" placeholder="Минимум 6 символов" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Стоимость урока (₽)</label>
-            <input id="lessonPrice" type="number" value="1000" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
-          </div>
-          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-sm">
-            + Добавить в расписание
+
+          <button id="authSubmitBtn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl text-sm transition shadow-sm mt-2">
+            Войти
           </button>
         </form>
       </div>
-
-      <div class="lg:col-span-2 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-bold text-slate-900">Ближайшие и прошедшие занятия</h2>
-          <button onclick="loadAllData()" class="text-xs text-indigo-600 hover:underline font-medium">Обновить список</button>
-        </div>
-        <div id="tutorLessonsList" class="space-y-3"></div>
-      </div>
-    </section>
-
-    <!-- ВКЛАДКА 2: УЧЕНИКИ И ОПЛАТЫ -->
-    <section id="tutorTab-students" class="hidden grid lg:grid-cols-3 gap-6">
-      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
-        <h2 class="text-lg font-bold text-slate-900 mb-4">Новый ученик</h2>
-        <form onsubmit="createStudent(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Имя и фамилия</label>
-            <input id="studentName" type="text" required placeholder="Например: Мария Иванова" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Ставка за 1 урок (₽)</label>
-            <input id="studentRate" type="number" value="1000" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Оплачено уроков на старте</label>
-            <input id="studentBalance" type="number" value="4" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
-          </div>
-          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
-            + Добавить ученика
-          </button>
-        </form>
-      </div>
-
-      <div class="lg:col-span-2 space-y-4">
-        <h2 class="text-lg font-bold text-slate-900">База учеников и балансы</h2>
-        <div id="tutorStudentsList" class="grid sm:grid-cols-2 gap-4"></div>
-      </div>
-    </section>
-
-    <!-- ВКЛАДКА 3: ДОМАШНИЕ ЗАДАНИЯ -->
-    <section id="tutorTab-homeworks" class="hidden grid lg:grid-cols-3 gap-6">
-      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
-        <h2 class="text-lg font-bold text-slate-900 mb-4">Задать домашку</h2>
-        <form onsubmit="createHomework(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Ученик</label>
-            <select id="hwStudentSelect" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Название задания</label>
-            <input id="hwTitle" type="text" required placeholder="Вариант №4, задачи 1–12" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Описание / условия / ссылки</label>
-            <textarea id="hwDesc" rows="3" placeholder="Решить в тетради и прикрепить ссылку на фото или написать ответ здесь..." class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"></textarea>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Срок сдачи</label>
-            <input id="hwDueDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
-          </div>
-          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
-            Отправить задание ученику
-          </button>
-        </form>
-      </div>
-
-      <div class="lg:col-span-2 space-y-4">
-        <h2 class="text-lg font-bold text-slate-900">Все домашние задания</h2>
-        <div id="tutorHomeworksList" class="space-y-3"></div>
-      </div>
-    </section>
-
-    <!-- ВКЛАДКА 4: ЭЛЕКТРОННАЯ ДОСКА (ОБЩАЯ ДЛЯ РЕПЕТИТОРА И УЧЕНИКА) -->
-    <section id="tutorTab-board" class="hidden"></section>
-  </main>
-
-  <!-- ==================== КАБИНЕТ УЧЕНИКА ==================== -->
-  <main id="studentView" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <!-- Шапка выбора ученика (если зашли без персональной ссылки) -->
-    <div id="studentSelectorBar" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <span class="text-sm font-semibold text-slate-700">Вы вошли как ученик:</span>
-        <select id="activeStudentDropdown" onchange="selectActiveStudent(this.value)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-indigo-700 bg-indigo-50 focus:outline-none"></select>
-      </div>
-      <span class="text-xs text-slate-500">Персональную ссылку можно скопировать в кабинете репетитора</span>
     </div>
+  </div>
 
-    <!-- Виджеты ученика: Баланс и Прогресс -->
-    <div class="grid md:grid-cols-3 gap-4">
-      <div class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-6 rounded-2xl shadow-sm">
-        <div class="text-xs uppercase tracking-wider text-indigo-100 font-semibold">Оплаченный баланс</div>
-        <div class="flex items-baseline gap-2 mt-2">
-          <span id="stuBalance" class="text-4xl font-bold">0</span>
-          <span class="text-indigo-100 text-sm">занятий осталось</span>
+  <!-- ==================== РАБОЧЕЕ ПРОСТРАНСТВО (ПОСЛЕ ВХОДА) ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    
+    <!-- Боковая панель (Sidebar) -->
+    <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between shrink-0">
+      <div>
+        <!-- Логотип -->
+        <div class="h-16 px-6 flex items-center justify-between border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-display font-extrabold text-base shadow-sm">T</div>
+            <span class="font-display font-bold text-slate-900 text-lg tracking-tight">TutorSpace</span>
+          </div>
+          <button onclick="logout()" class="lg:hidden text-xs font-semibold text-slate-500 hover:text-rose-600">Выйти</button>
         </div>
-        <div id="stuBalanceHint" class="text-xs text-indigo-100 mt-2">Пополнение через репетитора</div>
+
+        <!-- Карточка текущего пользователя -->
+        <div class="p-4 mx-3 mt-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+          <div class="flex items-center gap-3">
+            <div id="userAvatar" class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0">
+              U
+            </div>
+            <div class="min-w-0">
+              <div id="userDisplayName" class="text-sm font-bold text-slate-900 truncate">Пользователь</div>
+              <div id="userRoleBadge" class="text-[11px] font-semibold text-indigo-600">Кабинет</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Меню навигации (заполняется под роль) -->
+        <nav id="sidebarNav" class="p-3 space-y-1 flex lg:block overflow-x-auto"></nav>
       </div>
 
-      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Мой прогресс</div>
-        <div class="flex items-baseline justify-between mt-2">
-          <span id="stuProgressText" class="text-2xl font-bold text-slate-900">0%</span>
-          <span id="stuProgressCount" class="text-xs text-slate-500">0 уроков пройдено</span>
-        </div>
-        <div class="w-full bg-slate-100 h-2.5 rounded-full mt-3 overflow-hidden">
-          <div id="stuProgressBar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
-        </div>
-      </div>
-
-      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-        <div>
-          <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Онлайн-класс</div>
-          <div class="text-sm font-medium text-slate-700 mt-1">Совместная интерактивная доска с репетитором</div>
-        </div>
-        <button onclick="openStudentBoard()" class="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-xl text-sm transition">
-          Открыть интерактивную доску
+      <!-- Кнопка выхода на десктопе -->
+      <div class="hidden lg:block p-4 border-t border-slate-100">
+        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          Выйти из аккаунта
         </button>
       </div>
+    </aside>
+
+    <!-- Основная контентная область -->
+    <div class="flex-1 min-w-0">
+
+      <!-- ==================== ПАНЕЛЬ РЕПЕТИТОРА ==================== -->
+      <main id="tutorView" class="hidden max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+        
+        <!-- Верхняя сводка KPI -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Доход</div>
+            <div id="statIncome" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1.5">0 ₽</div>
+            <div class="text-xs text-slate-400 mt-1">За проведенные и оплаты</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Проведено</div>
+            <div id="statCompleted" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5">0</div>
+            <div class="text-xs text-slate-400 mt-1">Завершенных уроков</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">В плане</div>
+            <div id="statScheduled" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 mt-1.5">0</div>
+            <div class="text-xs text-slate-400 mt-1">Предстоящих занятий</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Ученики</div>
+            <div id="statStudents" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5">0</div>
+            <div class="text-xs text-slate-400 mt-1">Активных профилей</div>
+          </div>
+        </div>
+
+        <!-- ВКЛАДКА 1: РАСПИСАНИЕ -->
+        <section id="tutorTab-schedule" class="grid lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Назначить занятие</h2>
+            <form onsubmit="createLesson(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ученик</label>
+                <select id="lessonStudentSelect" required onchange="onLessonStudentChange()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Тема урока</label>
+                <input id="lessonTitle" type="text" required placeholder="Например: Производная и графики" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Дата и время</label>
+                <input id="lessonDate" type="datetime-local" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Стоимость (₽)</label>
+                <input id="lessonPrice" type="number" value="1000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-sm">
+                + Добавить в расписание
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-slate-900">Расписание уроков</h2>
+              <button onclick="loadAllData()" class="text-xs text-indigo-600 hover:underline font-semibold">Обновить</button>
+            </div>
+            <div id="tutorLessonsList" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ВКЛАДКА 2: УЧЕНИКИ -->
+        <section id="tutorTab-students" class="hidden grid lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Добавить ученика</h2>
+            <p class="text-xs text-slate-400 mb-4">Если указать почту ученика, его данные свяжутся автоматически при регистрации.</p>
+            <form onsubmit="createStudent(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Имя и фамилия</label>
+                <input id="studentName" type="text" required placeholder="Иван Петров" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Email ученика (необязательно)</label>
+                <input id="studentEmail" type="email" placeholder="student@mail.ru" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Ставка (₽)</label>
+                  <input id="studentRate" type="number" value="1000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Уроков оплачено</label>
+                  <input id="studentBalance" type="number" value="4" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+                </div>
+              </div>
+              <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+                + Сохранить ученика
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4">
+            <h2 class="text-lg font-bold text-slate-900">База учеников и абонементы</h2>
+            <div id="tutorStudentsList" class="grid sm:grid-cols-2 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- ВКЛАДКА 3: ДОМАШНИЕ ЗАДАНИЯ -->
+        <section id="tutorTab-homeworks" class="hidden grid lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Выдать домашку</h2>
+            <form onsubmit="createHomework(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ученик</label>
+                <select id="hwStudentSelect" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Название</label>
+                <input id="hwTitle" type="text" required placeholder="Тест по теме №3" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Условие задания</label>
+                <textarea id="hwDesc" rows="3" placeholder="Опишите задания или вставьте ссылку на файл..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Дедлайн</label>
+                <input id="hwDueDate" type="date" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+                Отправить ученику
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4">
+            <h2 class="text-lg font-bold text-slate-900">Проверка домашних работ</h2>
+            <div id="tutorHomeworksList" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ВКЛАДКА 4: ДОСКА РЕПЕТИТОРА -->
+        <section id="tutorTab-board" class="hidden"></section>
+      </main>
+
+      <!-- ==================== КАБИНЕТ УЧЕНИКА ==================== -->
+      <main id="studentView" class="hidden max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+        
+        <!-- Виджеты ученика -->
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white p-6 rounded-2xl shadow-sm">
+            <div class="text-xs uppercase tracking-wider text-indigo-100 font-semibold">Мой баланс</div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <span id="stuBalance" class="text-4xl font-extrabold">0</span>
+              <span class="text-indigo-100 text-sm">оплаченных уроков</span>
+            </div>
+            <div id="stuBalanceHint" class="text-xs text-indigo-100 mt-2">Активный абонемент</div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Прогресс обучения</div>
+            <div class="flex items-baseline justify-between mt-2">
+              <span id="stuProgressText" class="text-2xl font-extrabold text-slate-900">0%</span>
+              <span id="stuProgressCount" class="text-xs text-slate-500">0 уроков пройдено</span>
+            </div>
+            <div class="w-full bg-slate-100 h-2.5 rounded-full mt-3 overflow-hidden">
+              <div id="stuProgressBar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Онлайн-класс</div>
+              <div class="text-sm font-medium text-slate-700 mt-1">Совместная доска с преподавателем</div>
+            </div>
+            <button onclick="switchStudentTab('board')" class="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+              Перейти на доску
+            </button>
+          </div>
+        </div>
+
+        <!-- Вкладка ученика 1: Обзор (Расписание + Домашка) -->
+        <section id="studentTab-overview" class="grid lg:grid-cols-2 gap-6">
+          <div class="space-y-4">
+            <h2 class="text-lg font-bold text-slate-900">Мои занятия и конспекты</h2>
+            <div id="studentLessonsList" class="space-y-3"></div>
+          </div>
+
+          <div class="space-y-4">
+            <h2 class="text-lg font-bold text-slate-900">Мои домашние задания</h2>
+            <div id="studentHomeworksList" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- Вкладка ученика 2: Интерактивная доска -->
+        <section id="studentTab-board" class="hidden"></section>
+      </main>
     </div>
+  </div>
 
-    <!-- Контейнер для доски в режиме ученика -->
-    <div id="studentBoardContainer" class="hidden"></div>
-
-    <!-- Расписание и Домашка ученика -->
-    <div class="grid lg:grid-cols-2 gap-6">
-      <div class="space-y-4">
-        <h2 class="text-lg font-bold text-slate-900">Мое расписание и конспекты</h2>
-        <div id="studentLessonsList" class="space-y-3"></div>
-      </div>
-
-      <div class="space-y-4">
-        <h2 class="text-lg font-bold text-slate-900">Мои домашние задания</h2>
-        <div id="studentHomeworksList" class="space-y-3"></div>
-      </div>
-    </div>
-  </main>
-
-  <!-- Модальное окно просмотра сохраненного конспекта доски -->
-  <div id="noteModal" class="hidden fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-4xl w-full p-5 space-y-4 shadow-xl">
+  <!-- Модальное окно конспекта -->
+  <div id="noteModal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 id="noteModalTitle" class="font-bold text-lg text-slate-900">Конспект урока</h3>
-        <button onclick="closeNoteModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl px-2">&times;</button>
+        <button onclick="closeNoteModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 font-bold text-xl">&times;</button>
       </div>
       <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
         <img id="noteModalImg" src="" alt="Конспект доски" class="w-full h-auto" />
@@ -272,31 +376,38 @@
 
   <script>
     // =========================================================================
-    // ВСТАВЬ СВОИ ДВА КЛЮЧА ИЗ SUPABASE (Project Settings -> API) В КАВЫЧКИ НИЖЕ:
+    // 1. ВСТАВЬ СВОИ ДВА КЛЮЧА ИЗ SUPABASE (Project Settings -> API):
     // =========================================================================
-    const SUPABASE_URL = 'https://obwmxkytjjrsjnscjiro.supabase.co/rest/v1/
-';
+    const SUPABASE_URL = 'https://obwmxkytjjrsjnscjiro.supabase.co/rest/v1/';
     const SUPABASE_ANON_KEY = 'sb_publishable_-twQtdWJxxZG2mrfxIcmnw_-t6ihWrl';
+
+    // 2. СЕКРЕТНЫЙ КОД ДЛЯ РЕГИСТРАЦИИ РЕПЕТИТОРА (МОЖЕШЬ ПОМЕНЯТЬ НА СВОЙ):
+    const TUTOR_SECRET_CODE = 'TUTOR2026';
     // =========================================================================
 
     let sb = null;
+    let authMode = 'login';
+    let signupRole = 'student';
+
     let state = {
-      role: 'tutor',
+      session: null,
+      profile: null,
       tutorTab: 'schedule',
+      studentTab: 'overview',
       students: [],
       lessons: [],
       homeworks: [],
       payments: [],
-      activeStudentId: null,
       activeBoardLessonId: 'general-room',
       activeBoardLessonTitle: 'Общая доска'
     };
 
-    // Инициализация Supabase
     if (SUPABASE_URL.startsWith('http') && SUPABASE_ANON_KEY.length > 20) {
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     } else {
       document.getElementById('configWarning').classList.remove('hidden');
+      document.getElementById('loadingScreen').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
     }
 
     function escapeHtml(str) {
@@ -310,91 +421,322 @@
 
     function formatDateTime(iso) {
       if (!iso) return '';
-      const d = new Date(iso);
-      return d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return new Date(iso).toLocaleString('ru-RU', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
     }
 
-    // Загрузка всех данных из Supabase
-    async function loadAllData() {
+    // ==================== АВТОРИЗАЦИЯ ====================
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById('authError').classList.add('hidden');
+      const isSignup = mode === 'signup';
+      document.getElementById('signupFields').classList.toggle('hidden', !isSignup);
+      document.getElementById('authName').required = isSignup;
+      document.getElementById('authSubmitBtn').textContent = isSignup ? 'Создать аккаунт' : 'Войти';
+
+      document.getElementById('authTabLogin').className = !isSignup
+        ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition'
+        : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+
+      document.getElementById('authTabSignup').className = isSignup
+        ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition'
+        : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+    }
+
+    function setSignupRole(role) {
+      signupRole = role;
+      const isTutor = role === 'tutor';
+      document.getElementById('tutorCodeBox').classList.toggle('hidden', !isTutor);
+
+      document.getElementById('rolePickStudent').className = !isTutor
+        ? 'py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition'
+        : 'py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 transition';
+
+      document.getElementById('rolePickTutor').className = isTutor
+        ? 'py-2 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition'
+        : 'py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 transition';
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById('authError');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
       if (!sb) return;
-      const [resProfiles, resLessons, resHomeworks, resPayments] = await Promise.all([
-        sb.from('profiles').select('*').eq('role', 'student').order('created_at', { ascending: true }),
-        sb.from('lessons').select('*').order('scheduled_at', { ascending: true }),
-        sb.from('homeworks').select('*').order('created_at', { ascending: false }),
-        sb.from('payments').select('*').order('created_at', { ascending: false })
-      ]);
+      document.getElementById('authError').classList.add('hidden');
 
-      state.students = resProfiles.data || [];
-      state.lessons = resLessons.data || [];
-      state.homeworks = resHomeworks.data || [];
-      state.payments = resPayments.data || [];
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const btn = document.getElementById('authSubmitBtn');
+      btn.disabled = true;
 
-      // Проверка параметра ?student=ID в ссылке
-      const urlParams = new URLSearchParams(window.location.search);
-      const paramStudent = urlParams.get('student');
-      if (paramStudent && state.students.some(s => s.id === paramStudent)) {
-        state.activeStudentId = paramStudent;
-        if (state.role !== 'student') switchRole('student');
-      } else if (!state.activeStudentId && state.students.length > 0) {
-        state.activeStudentId = state.students[0].id;
+      try {
+        if (authMode === 'login') {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+        } else {
+          const fullName = document.getElementById('authName').value.trim();
+          if (!fullName) throw new Error('Введите ваше имя и фамилию');
+
+          if (signupRole === 'tutor') {
+            const code = document.getElementById('authTutorCode').value.trim();
+            if (code !== TUTOR_SECRET_CODE) {
+              throw new Error('Неверный код доступа репетитора');
+            }
+          }
+
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: fullName, role: signupRole } }
+          });
+          if (error) throw error;
+          if (data.user) {
+            await ensureUserProfile(data.user, fullName, signupRole);
+          }
+        }
+        await checkSessionAndBoot();
+      } catch (err) {
+        const text = err.message === 'Invalid login credentials'
+          ? 'Неверная почта или пароль'
+          : err.message;
+        showAuthError(text);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function ensureUserProfile(user, fallbackName = '', fallbackRole = 'student') {
+      // 1. Ищем профиль по user_id
+      const { data: existingById } = await sb
+        .from('profiles')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (existingById) return existingById;
+
+      // 2. Проверяем, не создал ли репетитор заранее карточку ученика с этим email
+      if (user.email) {
+        const { data: existingByEmail } = await sb
+          .from('profiles')
+          .select('*')
+          .eq('email', user.email.toLowerCase())
+          .is('user_id', null)
+          .maybeSingle();
+
+        if (existingByEmail) {
+          const { data: updated } = await sb
+            .from('profiles')
+            .update({ user_id: user.id })
+            .eq('id', existingByEmail.id)
+            .select()
+            .single();
+          return updated;
+        }
       }
 
-      renderAll();
+      // 3. Создаем новый профиль
+      const meta = user.user_metadata || {};
+      const fullName = fallbackName || meta.full_name || user.email.split('@')[0];
+      const role = fallbackRole || meta.role || 'student';
+
+      const { data: created } = await sb
+        .from('profiles')
+        .insert([{
+          user_id: user.id,
+          email: user.email ? user.email.toLowerCase() : null,
+          full_name: fullName,
+          role: role,
+          balance_lessons: 0,
+          hourly_rate: 1000
+        }])
+        .select()
+        .single();
+
+      return created;
     }
 
-    function renderAll() {
-      renderStats();
-      renderSelects();
-      renderTutorLessons();
-      renderTutorStudents();
-      renderTutorHomeworks();
-      renderStudentCabinet();
+    async function logout() {
+      if (!sb) return;
+      await sb.auth.signOut();
+      state.session = null;
+      state.profile = null;
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
     }
 
-    // Статистика репетитора
+    async function checkSessionAndBoot() {
+      if (!sb) return;
+      const { data: { session } } = await sb.auth.getSession();
+
+      document.getElementById('loadingScreen').classList.add('hidden');
+
+      if (!session) {
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('authScreen').classList.remove('hidden');
+        return;
+      }
+
+      state.session = session;
+      state.profile = await ensureUserProfile(session.user);
+
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+
+      setupShellForRole();
+      await loadAllData();
+    }
+
+    function setupShellForRole() {
+      const p = state.profile;
+      const isTutor = p.role === 'tutor';
+
+      document.getElementById('userDisplayName').textContent = p.full_name;
+      document.getElementById('userAvatar').textContent = (p.full_name || 'U')[0].toUpperCase();
+      document.getElementById('userRoleBadge').textContent = isTutor ? 'Репетитор' : 'Ученик';
+
+      document.getElementById('tutorView').classList.toggle('hidden', !isTutor);
+      document.getElementById('studentView').classList.toggle('hidden', isTutor);
+
+      const nav = document.getElementById('sidebarNav');
+      if (isTutor) {
+        nav.innerHTML = `
+          <button onclick="switchTutorTab('schedule')" id="nav-schedule" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>Расписание</span>
+          </button>
+          <button onclick="switchTutorTab('students')" id="nav-students" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>Ученики и оплаты</span>
+          </button>
+          <button onclick="switchTutorTab('homeworks')" id="nav-homeworks" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>Домашние задания</span>
+          </button>
+          <button onclick="switchTutorTab('board')" id="nav-board" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>Электронная доска</span>
+          </button>
+        `;
+        switchTutorTab(state.tutorTab);
+      } else {
+        nav.innerHTML = `
+          <button onclick="switchStudentTab('overview')" id="snav-overview" class="snav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>Расписание и ДЗ</span>
+          </button>
+          <button onclick="switchStudentTab('board')" id="snav-board" class="snav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>Онлайн-доска</span>
+          </button>
+        `;
+        switchStudentTab(state.studentTab);
+      }
+    }
+
+    function switchTutorTab(tab) {
+      state.tutorTab = tab;
+      ['schedule', 'students', 'homeworks', 'board'].forEach(t => {
+        document.getElementById('tutorTab-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('nav-' + t);
+        if (btn) {
+          btn.className = t === tab
+            ? 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 text-indigo-700 transition'
+            : 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition';
+        }
+      });
+      if (tab === 'board') mountBoard('tutorTab-board');
+    }
+
+    function switchStudentTab(tab) {
+      state.studentTab = tab;
+      ['overview', 'board'].forEach(t => {
+        document.getElementById('studentTab-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('snav-' + t);
+        if (btn) {
+          btn.className = t === tab
+            ? 'snav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 text-indigo-700 transition'
+            : 'snav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition';
+        }
+      });
+      if (tab === 'board') mountBoard('studentTab-board');
+    }
+
+    // ==================== ДАННЫЕ ====================
+
+    async function loadAllData() {
+      if (!sb || !state.profile) return;
+
+      if (state.profile.role === 'tutor') {
+        const [resProfiles, resLessons, resHomeworks, resPayments] = await Promise.all([
+          sb.from('profiles').select('*').eq('role', 'student').order('created_at', { ascending: true }),
+          sb.from('lessons').select('*').order('scheduled_at', { ascending: true }),
+          sb.from('homeworks').select('*').order('created_at', { ascending: false }),
+          sb.from('payments').select('*').order('created_at', { ascending: false })
+        ]);
+        state.students = resProfiles.data || [];
+        state.lessons = resLessons.data || [];
+        state.homeworks = resHomeworks.data || [];
+        state.payments = resPayments.data || [];
+
+        renderStats();
+        renderSelects();
+        renderTutorLessons();
+        renderTutorStudents();
+        renderTutorHomeworks();
+      } else {
+        const myId = state.profile.id;
+        const [resMe, resLessons, resHomeworks] = await Promise.all([
+          sb.from('profiles').select('*').eq('id', myId).single(),
+          sb.from('lessons').select('*').eq('student_id', myId).order('scheduled_at', { ascending: true }),
+          sb.from('homeworks').select('*').eq('student_id', myId).order('created_at', { ascending: false })
+        ]);
+        if (resMe.data) state.profile = resMe.data;
+        state.lessons = resLessons.data || [];
+        state.homeworks = resHomeworks.data || [];
+        renderStudentCabinet();
+      }
+    }
+
+    // ==================== РЕПЕТИТОР: РЕНДЕР И ДЕЙСТВИЯ ====================
+
     function renderStats() {
-      const completedLessons = state.lessons.filter(l => l.status === 'completed');
-      const scheduledLessons = state.lessons.filter(l => l.status === 'scheduled');
-      const earnedFromLessons = completedLessons.reduce((sum, l) => sum + (l.price || 0), 0);
-      const earnedFromPayments = state.payments.reduce((sum, p) => sum + (p.amount || 0), 0);
-      const totalIncome = Math.max(earnedFromLessons, earnedFromPayments);
+      const completed = state.lessons.filter(l => l.status === 'completed');
+      const scheduled = state.lessons.filter(l => l.status === 'scheduled');
+      const fromLessons = completed.reduce((s, l) => s + (l.price || 0), 0);
+      const fromPayments = state.payments.reduce((s, p) => s + (p.amount || 0), 0);
+      const total = Math.max(fromLessons, fromPayments);
 
-      document.getElementById('statIncome').textContent = totalIncome.toLocaleString('ru-RU') + ' ₽';
-      document.getElementById('statCompleted').textContent = completedLessons.length;
-      document.getElementById('statScheduled').textContent = scheduledLessons.length;
+      document.getElementById('statIncome').textContent = total.toLocaleString('ru-RU') + ' ₽';
+      document.getElementById('statCompleted').textContent = completed.length;
+      document.getElementById('statScheduled').textContent = scheduled.length;
       document.getElementById('statStudents').textContent = state.students.length;
     }
 
     function renderSelects() {
-      const optionsHtml = state.students.map(s =>
-        `<option value="${s.id}" ${s.id === state.activeStudentId ? 'selected' : ''}>${escapeHtml(s.full_name)} (${s.balance_lessons} ур.)</option>`
+      const html = state.students.map(s =>
+        `<option value="${s.id}">${escapeHtml(s.full_name)} (${s.balance_lessons} ур.)</option>`
       ).join('');
-
-      document.getElementById('lessonStudentSelect').innerHTML = optionsHtml || '<option value="">Сначала добавь ученика</option>';
-      document.getElementById('hwStudentSelect').innerHTML = optionsHtml || '<option value="">Сначала добавь ученика</option>';
-      document.getElementById('activeStudentDropdown').innerHTML = optionsHtml;
+      document.getElementById('lessonStudentSelect').innerHTML = html || '<option value="">Сначала добавь ученика</option>';
+      document.getElementById('hwStudentSelect').innerHTML = html || '<option value="">Сначала добавь ученика</option>';
       onLessonStudentChange();
     }
 
     function onLessonStudentChange() {
       const sid = document.getElementById('lessonStudentSelect').value;
       const st = state.students.find(s => s.id === sid);
-      if (st) {
-        document.getElementById('lessonPrice').value = st.hourly_rate || 1000;
-      }
+      if (st) document.getElementById('lessonPrice').value = st.hourly_rate || 1000;
     }
-
-    // ==================== ДЕЙСТВИЯ РЕПЕТИТОРА ====================
 
     async function createStudent(e) {
       e.preventDefault();
-      if (!sb) return;
       const full_name = document.getElementById('studentName').value.trim();
+      const email = document.getElementById('studentEmail').value.trim().toLowerCase() || null;
       const hourly_rate = parseInt(document.getElementById('studentRate').value, 10) || 1000;
       const balance_lessons = parseInt(document.getElementById('studentBalance').value, 10) || 0;
 
       const { data, error } = await sb.from('profiles').insert([{
-        full_name, role: 'student', hourly_rate, balance_lessons
+        full_name, email, role: 'student', hourly_rate, balance_lessons
       }]).select();
 
       if (!error && data && data[0] && balance_lessons > 0) {
@@ -410,128 +752,103 @@
       await loadAllData();
     }
 
-    async function topUpStudent(studentId, lessonsToAdd) {
-      if (!sb) return;
+    async function topUpStudent(studentId, count) {
       const st = state.students.find(s => s.id === studentId);
       if (!st) return;
-      const amount = lessonsToAdd * (st.hourly_rate || 1000);
-
-      await sb.from('profiles')
-        .update({ balance_lessons: (st.balance_lessons || 0) + lessonsToAdd })
-        .eq('id', studentId);
-
-      await sb.from('payments').insert([{
-        student_id: studentId,
-        amount,
-        lessons_added: lessonsToAdd
-      }]);
-
+      await sb.from('profiles').update({ balance_lessons: (st.balance_lessons || 0) + count }).eq('id', studentId);
+      await sb.from('payments').insert([{ student_id: studentId, amount: count * (st.hourly_rate || 1000), lessons_added: count }]);
       await loadAllData();
     }
 
     async function createLesson(e) {
       e.preventDefault();
-      if (!sb) return;
       const student_id = document.getElementById('lessonStudentSelect').value;
       const title = document.getElementById('lessonTitle').value.trim();
       const rawDate = document.getElementById('lessonDate').value;
       const price = parseInt(document.getElementById('lessonPrice').value, 10) || 1000;
 
       await sb.from('lessons').insert([{
-        student_id,
-        title,
-        scheduled_at: new Date(rawDate).toISOString(),
-        price,
-        status: 'scheduled'
+        student_id, title, scheduled_at: new Date(rawDate).toISOString(), price, status: 'scheduled'
       }]);
-
       document.getElementById('lessonTitle').value = '';
       await loadAllData();
     }
 
     async function completeLesson(lessonId) {
-      if (!sb) return;
       const lesson = state.lessons.find(l => l.id === lessonId);
       if (!lesson || lesson.status === 'completed') return;
-
       await sb.from('lessons').update({ status: 'completed' }).eq('id', lessonId);
-
       const st = state.students.find(s => s.id === lesson.student_id);
       if (st) {
-        await sb.from('profiles')
-          .update({ balance_lessons: (st.balance_lessons || 0) - 1 })
-          .eq('id', st.id);
+        await sb.from('profiles').update({ balance_lessons: (st.balance_lessons || 0) - 1 }).eq('id', st.id);
       }
       await loadAllData();
     }
 
     async function cancelLesson(lessonId) {
-      if (!sb) return;
       await sb.from('lessons').update({ status: 'cancelled' }).eq('id', lessonId);
       await loadAllData();
     }
 
     async function createHomework(e) {
       e.preventDefault();
-      if (!sb) return;
       const student_id = document.getElementById('hwStudentSelect').value;
       const title = document.getElementById('hwTitle').value.trim();
       const description = document.getElementById('hwDesc').value.trim();
       const due_date = document.getElementById('hwDueDate').value || null;
 
-      await sb.from('homeworks').insert([{
-        student_id, title, description, due_date, status: 'assigned'
-      }]);
-
+      await sb.from('homeworks').insert([{ student_id, title, description, due_date, status: 'assigned' }]);
       e.target.reset();
       await loadAllData();
     }
 
     async function checkHomework(hwId) {
-      if (!sb) return;
-      const feedback = document.getElementById(`fb-${hwId}`).value.trim();
+      const fb = document.getElementById('fb-' + hwId).value.trim();
       await sb.from('homeworks').update({
         status: 'checked',
-        tutor_feedback: feedback || 'Отличная работа, зачтено!'
+        tutor_feedback: fb || 'Отличная работа, зачтено!'
       }).eq('id', hwId);
       await loadAllData();
     }
 
-    // ==================== ОТРИСОВКА СПИСКОВ РЕПЕТИТОРА ====================
+    function openBoardFromBtn(btn, isStudent = false) {
+      state.activeBoardLessonId = btn.dataset.lessonId || 'general-room';
+      state.activeBoardLessonTitle = btn.dataset.lessonTitle || 'Общая доска';
+      if (isStudent) switchStudentTab('board');
+      else switchTutorTab('board');
+    }
 
     function renderTutorLessons() {
-      const container = document.getElementById('tutorLessonsList');
+      const el = document.getElementById('tutorLessonsList');
       if (state.lessons.length === 0) {
-        container.innerHTML = '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">Расписание пока пустое. Добавь первый урок слева!</div>';
+        el.innerHTML = '<div class="bg-white p-8 rounded-2xl border border-slate-200/80 text-center text-sm text-slate-400">Пока нет уроков в расписании.</div>';
         return;
       }
-
-      container.innerHTML = state.lessons.map(l => {
+      el.innerHTML = state.lessons.map(l => {
         const st = state.students.find(s => s.id === l.student_id);
-        const stName = st ? escapeHtml(st.full_name) : 'Ученик';
-        const statusBadge = l.status === 'completed'
-          ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Проведен (+' + l.price + ' ₽)</span>'
+        const badge = l.status === 'completed'
+          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Проведен (+${l.price} ₽)</span>`
           : l.status === 'cancelled'
-          ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">Отменен</span>'
-          : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Запланирован</span>';
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">Отменен</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Запланирован</span>';
 
         return `
-          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-bold text-slate-900">${escapeHtml(l.title)}</span>
-                ${statusBadge}
+                ${badge}
               </div>
-              <div class="text-sm text-slate-500 mt-1">
-                Ученик: <b class="text-slate-700">${stName}</b> &bull; ${formatDateTime(l.scheduled_at)} &bull; ${l.price} ₽
+              <div class="text-xs text-slate-500 mt-1.5">
+                Ученик: <b class="text-slate-700">${st ? escapeHtml(st.full_name) : 'Ученик'}</b> &bull; ${formatDateTime(l.scheduled_at)} &bull; ${l.price} ₽
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="openLessonBoard('${l.id}', '${escapeHtml(l.title)}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
-                Открыть доску
+              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, false)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                Доска
               </button>
               ${l.status === 'scheduled' ? `
-                <button onclick="completeLesson('${l.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+                <button onclick="completeLesson('${l.id}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">
                   Проведен
                 </button>
                 <button onclick="cancelLesson('${l.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
@@ -545,198 +862,137 @@
     }
 
     function renderTutorStudents() {
-      const container = document.getElementById('tutorStudentsList');
+      const el = document.getElementById('tutorStudentsList');
       if (state.students.length === 0) {
-        container.innerHTML = '<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">Пока нет учеников.</div>';
+        el.innerHTML = '<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200/80 text-center text-sm text-slate-400">Список учеников пуст.</div>';
         return;
       }
-
-      container.innerHTML = state.students.map(st => {
-        const lowBalance = st.balance_lessons <= 1;
+      el.innerHTML = state.students.map(st => {
+        const low = st.balance_lessons <= 1;
         return `
-          <div class="bg-white p-5 rounded-2xl border ${lowBalance ? 'border-rose-300' : 'border-slate-200'} shadow-sm space-y-4">
-            <div class="flex items-start justify-between">
+          <div class="bg-white p-5 rounded-2xl border ${low ? 'border-rose-300' : 'border-slate-200/80'} shadow-sm space-y-4">
+            <div class="flex items-start justify-between gap-2">
               <div>
-                <h3 class="font-bold text-slate-900 text-base">${escapeHtml(st.full_name)}</h3>
-                <div class="text-xs text-slate-500 mt-0.5">Ставка: ${st.hourly_rate} ₽ / урок</div>
+                <h3 class="font-bold text-slate-900">${escapeHtml(st.full_name)}</h3>
+                <div class="text-xs text-slate-400 mt-0.5">${st.email ? escapeHtml(st.email) : 'Аккаунт еще не привязан'} &bull; ${st.hourly_rate} ₽</div>
               </div>
-              <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${lowBalance ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
-                Осталось: ${st.balance_lessons} ур.
+              <span class="px-2.5 py-1 rounded-xl text-xs font-bold shrink-0 ${low ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
+                ${st.balance_lessons} ур.
               </span>
             </div>
-
-            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-              <button onclick="topUpStudent('${st.id}', 1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
-                +1 урок
-              </button>
-              <button onclick="topUpStudent('${st.id}', 8)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
-                +8 (абонемент)
-              </button>
-              <button onclick="copyStudentLink('${st.id}', this)" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
-                Ссылка ученику
-              </button>
+            <div class="flex gap-2 pt-3 border-t border-slate-100">
+              <button onclick="topUpStudent('${st.id}', 1)" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">+1 урок</button>
+              <button onclick="topUpStudent('${st.id}', 8)" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">+8 абонемент</button>
             </div>
           </div>
         `;
       }).join('');
     }
 
-    function copyStudentLink(studentId, btn) {
-      const url = window.location.origin + window.location.pathname + '?student=' + studentId;
-      navigator.clipboard.writeText(url);
-      const old = btn.textContent;
-      btn.textContent = 'Скопировано!';
-      setTimeout(() => btn.textContent = old, 2000);
-    }
-
     function renderTutorHomeworks() {
-      const container = document.getElementById('tutorHomeworksList');
+      const el = document.getElementById('tutorHomeworksList');
       if (state.homeworks.length === 0) {
-        container.innerHTML = '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">Домашних заданий пока нет.</div>';
+        el.innerHTML = '<div class="bg-white p-8 rounded-2xl border border-slate-200/80 text-center text-sm text-slate-400">Заданий пока нет.</div>';
         return;
       }
-
-      container.innerHTML = state.homeworks.map(hw => {
+      el.innerHTML = state.homeworks.map(hw => {
         const st = state.students.find(s => s.id === hw.student_id);
-        const stName = st ? escapeHtml(st.full_name) : 'Ученик';
-        const statusMap = {
+        const badges = {
           assigned: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Выдано</span>',
-          submitted: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Сдано на проверку</span>',
+          submitted: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">На проверке</span>',
           checked: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Проверено</span>'
         };
-
         return `
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <span class="font-bold text-slate-900">${escapeHtml(hw.title)}</span>
-                <span class="text-xs text-slate-500 ml-2">Ученик: <b>${stName}</b></span>
+                <span class="text-xs text-slate-400 ml-2">${st ? escapeHtml(st.full_name) : ''}</span>
               </div>
-              ${statusMap[hw.status] || ''}
+              ${badges[hw.status] || ''}
             </div>
             ${hw.description ? `<p class="text-sm text-slate-600">${escapeHtml(hw.description)}</p>` : ''}
-
             ${hw.student_answer ? `
               <div class="bg-indigo-50/70 p-3 rounded-xl text-sm">
                 <div class="text-xs font-semibold text-indigo-800 mb-1">Ответ ученика:</div>
                 <div class="text-slate-800">${escapeHtml(hw.student_answer)}</div>
               </div>
             ` : ''}
-
             ${hw.status === 'submitted' ? `
-              <div class="flex gap-2 pt-2">
-                <input id="fb-${hw.id}" type="text" placeholder="Комментарий ученику (например: Молодец, 5!)" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                <button onclick="checkHomework('${hw.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
-                  Зачесть ДЗ
-                </button>
+              <div class="flex gap-2 pt-1">
+                <input id="fb-${hw.id}" type="text" placeholder="Комментарий ученику..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <button onclick="checkHomework('${hw.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">Зачесть</button>
               </div>
             ` : ''}
-
-            ${hw.tutor_feedback ? `
-              <div class="text-xs text-emerald-700 font-medium">Твой комментарий: ${escapeHtml(hw.tutor_feedback)}</div>
-            ` : ''}
+            ${hw.tutor_feedback ? `<div class="text-xs text-emerald-700 font-medium">Комментарий: ${escapeHtml(hw.tutor_feedback)}</div>` : ''}
           </div>
         `;
       }).join('');
     }
 
-    // ==================== КАБИНЕТ УЧЕНИКА ====================
-
-    function selectActiveStudent(id) {
-      state.activeStudentId = id;
-      renderStudentCabinet();
-    }
+    // ==================== УЧЕНИК: РЕНДЕР И ДЕЙСТВИЯ ====================
 
     async function submitStudentHomework(hwId) {
-      if (!sb) return;
-      const answer = document.getElementById(`ans-${hwId}`).value.trim();
+      const answer = document.getElementById('ans-' + hwId).value.trim();
       if (!answer) return;
-      await sb.from('homeworks').update({
-        student_answer: answer,
-        status: 'submitted'
-      }).eq('id', hwId);
+      await sb.from('homeworks').update({ student_answer: answer, status: 'submitted' }).eq('id', hwId);
       await loadAllData();
     }
 
     function renderStudentCabinet() {
-      const st = state.students.find(s => s.id === state.activeStudentId);
-      if (!st) return;
+      const p = state.profile;
+      document.getElementById('stuBalance').textContent = p.balance_lessons;
+      document.getElementById('stuBalanceHint').textContent = p.balance_lessons <= 1
+        ? 'Баланс заканчивается — пора пополнить'
+        : 'Доступно для занятий';
 
-      document.getElementById('stuBalance').textContent = st.balance_lessons;
-      document.getElementById('stuBalanceHint').textContent = st.balance_lessons <= 1
-        ? 'Остался последний урок — напомни родителям о пополнении'
-        : 'Доступно для занятий по расписанию';
-
-      const myLessons = state.lessons.filter(l => l.student_id === st.id);
-      const completedCount = myLessons.filter(l => l.status === 'completed').length;
-      const myHomeworks = state.homeworks.filter(h => h.student_id === st.id);
-      const checkedHw = myHomeworks.filter(h => h.status === 'checked').length;
-
-      const totalSteps = Math.max(myLessons.length + myHomeworks.length, 1);
-      const doneSteps = completedCount + checkedHw;
-      const pct = Math.min(100, Math.round((doneSteps / totalSteps) * 100));
+      const doneLessons = state.lessons.filter(l => l.status === 'completed').length;
+      const doneHw = state.homeworks.filter(h => h.status === 'checked').length;
+      const total = Math.max(state.lessons.length + state.homeworks.length, 1);
+      const pct = Math.min(100, Math.round(((doneLessons + doneHw) / total) * 100));
 
       document.getElementById('stuProgressText').textContent = pct + '%';
-      document.getElementById('stuProgressCount').textContent = `${completedCount} ур. и ${checkedHw} ДЗ выполнено`;
+      document.getElementById('stuProgressCount').textContent = `${doneLessons} ур. и ${doneHw} ДЗ выполнено`;
       document.getElementById('stuProgressBar').style.width = pct + '%';
 
-      // Расписание ученика
       const lessonsEl = document.getElementById('studentLessonsList');
-      lessonsEl.innerHTML = myLessons.length === 0
-        ? '<div class="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">Занятий пока нет.</div>'
-        : myLessons.map(l => `
-          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      lessonsEl.innerHTML = state.lessons.length === 0
+        ? '<div class="bg-white p-6 rounded-2xl border border-slate-200/80 text-sm text-slate-400">Занятий пока не назначено.</div>'
+        : state.lessons.map(l => `
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="font-bold text-slate-900">${escapeHtml(l.title)}</div>
-              <div class="text-xs text-slate-500 mt-1">${formatDateTime(l.scheduled_at)} &bull; ${l.status === 'completed' ? 'Завершен' : 'Запланирован'}</div>
+              <div class="text-xs text-slate-500 mt-1">${formatDateTime(l.scheduled_at)} &bull; ${l.status === 'completed' ? 'Проведен' : 'Запланирован'}</div>
             </div>
             <div class="flex gap-2">
-              ${l.board_notes ? `
-                <button onclick="openNoteModal('${l.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100">
-                  Конспект доски
-                </button>
-              ` : ''}
-              <button onclick="openStudentBoard('${l.id}', '${escapeHtml(l.title)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">
-                Войти на доску
-              </button>
+              ${l.board_notes ? `<button onclick="openNoteModal('${l.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100">Конспект</button>` : ''}
+              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, true)" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700">На доску</button>
             </div>
           </div>
         `).join('');
 
-      // Домашки ученика
       const hwEl = document.getElementById('studentHomeworksList');
-      hwEl.innerHTML = myHomeworks.length === 0
-        ? '<div class="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">Домашних заданий пока нет.</div>'
-        : myHomeworks.map(hw => `
-          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+      hwEl.innerHTML = state.homeworks.length === 0
+        ? '<div class="bg-white p-6 rounded-2xl border border-slate-200/80 text-sm text-slate-400">Домашних заданий пока нет.</div>'
+        : state.homeworks.map(hw => `
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
               <span class="font-bold text-slate-900">${escapeHtml(hw.title)}</span>
               <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                 hw.status === 'checked' ? 'bg-emerald-100 text-emerald-800' :
                 hw.status === 'submitted' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
               }">
-                ${hw.status === 'checked' ? 'Проверено' : hw.status === 'submitted' ? 'На проверке' : 'Нужно сделать'}
+                ${hw.status === 'checked' ? 'Проверено' : hw.status === 'submitted' ? 'На проверке' : 'Сделать'}
               </span>
             </div>
             ${hw.description ? `<p class="text-sm text-slate-600">${escapeHtml(hw.description)}</p>` : ''}
-            ${hw.due_date ? `<div class="text-xs text-slate-400">Сдать до: ${hw.due_date}</div>` : ''}
-
             ${hw.status === 'assigned' ? `
               <div class="flex gap-2 pt-1">
-                <input id="ans-${hw.id}" type="text" placeholder="Напиши ответ или вставь ссылку на фото..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                <button onclick="submitStudentHomework('${hw.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
-                  Сдать ДЗ
-                </button>
+                <input id="ans-${hw.id}" type="text" placeholder="Ответ или ссылка на фото решения..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <button onclick="submitStudentHomework('${hw.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">Сдать</button>
               </div>
-            ` : `
-              <div class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">Твой ответ: <b>${escapeHtml(hw.student_answer)}</b></div>
-            `}
-
-            ${hw.tutor_feedback ? `
-              <div class="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl font-medium">
-                Комментарий репетитора: ${escapeHtml(hw.tutor_feedback)}
-              </div>
-            ` : ''}
+            ` : `<div class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">Ваш ответ: <b>${escapeHtml(hw.student_answer)}</b></div>`}
+            ${hw.tutor_feedback ? `<div class="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl font-medium">Преподаватель: ${escapeHtml(hw.tutor_feedback)}</div>` : ''}
           </div>
         `).join('');
     }
@@ -753,55 +1009,7 @@
       document.getElementById('noteModal').classList.add('hidden');
     }
 
-    // ==================== НАВИГАЦИЯ ====================
-
-    function switchRole(role) {
-      state.role = role;
-      const isTutor = role === 'tutor';
-      document.getElementById('tutorView').classList.toggle('hidden', !isTutor);
-      document.getElementById('studentView').classList.toggle('hidden', isTutor);
-
-      document.getElementById('btnRoleTutor').className = isTutor
-        ? 'px-3.5 py-1.5 rounded-lg text-sm font-medium transition bg-white text-indigo-600 shadow-sm'
-        : 'px-3.5 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900';
-
-      document.getElementById('btnRoleStudent').className = !isTutor
-        ? 'px-3.5 py-1.5 rounded-lg text-sm font-medium transition bg-white text-indigo-600 shadow-sm'
-        : 'px-3.5 py-1.5 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900';
-
-      if (isTutor && state.tutorTab === 'board') {
-        mountBoard('tutorTab-board');
-      }
-    }
-
-    function switchTutorTab(tab) {
-      state.tutorTab = tab;
-      ['schedule', 'students', 'homeworks', 'board'].forEach(t => {
-        document.getElementById('tutorTab-' + t).classList.toggle('hidden', t !== tab);
-        document.getElementById('tabBtn-' + t).className = t === tab
-          ? 'tutor-tab px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white'
-          : 'tutor-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
-      });
-      if (tab === 'board') {
-        mountBoard('tutorTab-board');
-      }
-    }
-
-    function openLessonBoard(lessonId, title) {
-      state.activeBoardLessonId = lessonId;
-      state.activeBoardLessonTitle = title;
-      switchTutorTab('board');
-    }
-
-    function openStudentBoard(lessonId = 'general-room', title = 'Совместная доска') {
-      state.activeBoardLessonId = lessonId;
-      state.activeBoardLessonTitle = title;
-      const box = document.getElementById('studentBoardContainer');
-      box.classList.remove('hidden');
-      mountBoard('studentBoardContainer');
-    }
-
-    // ==================== ЖИВАЯ ЭЛЕКТРОННАЯ ДОСКА (REALTIME) ====================
+    // ==================== ИНТЕРАКТИВНАЯ ДОСКА ====================
 
     let boardChannel = null;
     let boardState = {
@@ -816,21 +1024,26 @@
 
     function mountBoard(containerId) {
       const container = document.getElementById(containerId);
+      const isTutor = state.profile && state.profile.role === 'tutor';
       const isRealLesson = state.activeBoardLessonId && state.activeBoardLessonId !== 'general-room';
 
       container.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg">
-                Доска: ${escapeHtml(state.activeBoardLessonTitle)}
+                ${escapeHtml(state.activeBoardLessonTitle)}
               </span>
 
-              <!-- Инструменты -->
-              <button onclick="setBoardTool('pen')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100">Карандаш</button>
-              <button onclick="setBoardTool('eraser')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100">Ластик</button>
+              <button onclick="setBoardTool('pen')" id="toolBtnPen" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">Карандаш</button>
+              <button onclick="setBoardTool('eraser')" id="toolBtnEraser" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Ластик</button>
 
-              <!-- Цвета -->
+              <select onchange="boardState.size = Number(this.value)" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
+                <option value="2">Тонкий</option>
+                <option value="3" selected>Средний</option>
+                <option value="7">Маркер</option>
+              </select>
+
               <div class="flex items-center gap-1.5 px-2">
                 <button onclick="setBoardColor('#1e293b')" class="w-6 h-6 rounded-full bg-slate-800 border-2 border-white shadow"></button>
                 <button onclick="setBoardColor('#2563eb')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow"></button>
@@ -838,21 +1051,20 @@
                 <button onclick="setBoardColor('#16a34a')" class="w-6 h-6 rounded-full bg-green-600 border-2 border-white shadow"></button>
               </div>
 
-              <!-- Фон -->
               <select onchange="setBoardBg(this.value)" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                <option value="board-grid">Фон: Клетка</option>
-                <option value="board-lines">Фон: Линейка</option>
-                <option value="bg-white">Фон: Белый</option>
+                <option value="board-grid">Клетка</option>
+                <option value="board-lines">Линейка</option>
+                <option value="bg-white">Белый лист</option>
               </select>
             </div>
 
             <div class="flex items-center gap-2">
-              <button onclick="clearBoard(true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">
+              <button onclick="clearBoard(true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
                 Очистить
               </button>
-              ${state.role === 'tutor' && isRealLesson ? `
-                <button onclick="saveBoardSnapshot(this)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">
-                  Сохранить конспект в урок
+              ${isTutor && isRealLesson ? `
+                <button onclick="saveBoardSnapshot(this)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+                  Сохранить конспект
                 </button>
               ` : ''}
             </div>
@@ -870,28 +1082,36 @@
 
     function setBoardTool(tool) {
       boardState.tool = tool;
+      const pen = document.getElementById('toolBtnPen');
+      const er = document.getElementById('toolBtnEraser');
+      if (pen && er) {
+        pen.className = tool === 'pen'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+        er.className = tool === 'eraser'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+      }
     }
 
     function setBoardColor(color) {
-      boardState.tool = 'pen';
+      setBoardTool('pen');
       boardState.color = color;
     }
 
     function setBoardBg(bgClass) {
       boardState.bg = bgClass;
       const canvas = document.getElementById('liveCanvas');
-      if (canvas) {
-        canvas.className = `w-full h-auto cursor-crosshair touch-none ${bgClass}`;
-      }
+      if (canvas) canvas.className = `w-full h-auto cursor-crosshair touch-none ${bgClass}`;
     }
 
     function getCanvasCoords(canvas, e) {
       const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
       return {
-        x: (clientX - rect.left) * (canvas.width / rect.width),
-        y: (clientY - rect.top) * (canvas.height / rect.height)
+        x: (cx - rect.left) * (canvas.width / rect.width),
+        y: (cy - rect.top) * (canvas.height / rect.height)
       };
     }
 
@@ -920,8 +1140,7 @@
     function clearBoard(broadcast = false) {
       const canvas = document.getElementById('liveCanvas');
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
       if (broadcast && boardChannel) {
         boardChannel.send({ type: 'broadcast', event: 'clear', payload: {} });
       }
@@ -945,7 +1164,6 @@
         const pos = getCanvasCoords(canvas, e);
         const isEraser = boardState.tool === 'eraser';
         drawSegment(boardState.lastX, boardState.lastY, pos.x, pos.y, boardState.color, boardState.size, isEraser);
-
         if (boardChannel) {
           boardChannel.send({
             type: 'broadcast',
@@ -966,7 +1184,6 @@
       canvas.addEventListener('mousedown', start);
       canvas.addEventListener('mousemove', move);
       window.addEventListener('mouseup', end);
-
       canvas.addEventListener('touchstart', start, { passive: false });
       canvas.addEventListener('touchmove', move, { passive: false });
       window.addEventListener('touchend', end);
@@ -974,16 +1191,12 @@
 
     function connectBoardRealtime() {
       if (!sb) return;
-      if (boardChannel) {
-        sb.removeChannel(boardChannel);
-      }
+      if (boardChannel) sb.removeChannel(boardChannel);
       boardChannel = sb.channel('room-' + state.activeBoardLessonId)
         .on('broadcast', { event: 'draw' }, ({ payload }) => {
           drawSegment(payload.x1, payload.y1, payload.x2, payload.y2, payload.color, payload.size, payload.isEraser);
         })
-        .on('broadcast', { event: 'clear' }, () => {
-          clearBoard(false);
-        })
+        .on('broadcast', { event: 'clear' }, () => clearBoard(false))
         .subscribe();
     }
 
@@ -999,8 +1212,8 @@
       setTimeout(() => btn.textContent = old, 2000);
     }
 
-    // Старт приложения
-    loadAllData();
+    // Запуск проверки сессии при открытии
+    checkSessionAndBoot();
   </script>
 </body>
 </html>
