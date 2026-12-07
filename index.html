@@ -2140,7 +2140,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
     function closeNoteModal() { document.getElementById('noteModal').classList.add('hidden'); }
 
-    // ==================== ПРОКАЧАННАЯ ЭЛЕКТРОННАЯ ДОСКА (ГЕОМЕТРИЯ + ЛИСТЫ + ПРИМЕРЫ + ТОЛЩИНА 1-5) ====================
+    // ==================== УЛУЧШЕННАЯ ЭЛЕКТРОННАЯ ДОСКА (ОТДЕЛЬНЫЕ ВКЛАДКИ ДЛЯ ФИГУР И ТОЛЩИНЫ) ====================
 
     let boardChannel = null;
     let boardState = {
@@ -2159,10 +2159,28 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       pages: [{ id: 1, title: 'Лист 1', dataUrl: null, history: [] }],
       currentPage: 0,
       pendingImage: null,
-      inlineTextPos: null
+      inlineTextPos: null,
+      openPopover: null // 'shapes' | 'thickness' | 'examples' | null
     };
 
     const SHAPE_TOOLS = ['line', 'arrow', 'rect', 'circle', 'triangle', 'right_triangle', 'axes'];
+    const SHAPE_CATALOG = [
+      { id: 'line', icon: '╱', label: 'Линия', hint: 'Отрезок прямой' },
+      { id: 'arrow', icon: '↗', label: 'Стрелка', hint: 'Вектор или указатель' },
+      { id: 'rect', icon: '▭', label: 'Прямоугольник', hint: 'С Shift — квадрат' },
+      { id: 'circle', icon: '◯', label: 'Круг / Овал', hint: 'С Shift — ровный круг' },
+      { id: 'triangle', icon: '△', label: 'Треугольник', hint: 'Равнобедренный' },
+      { id: 'right_triangle', icon: '⊿', label: 'Прямоуг. △', hint: 'С углом 90°' },
+      { id: 'axes', icon: '┼', label: 'Оси X / Y', hint: 'С делениями по сетке' }
+    ];
+
+    const THICKNESS_LEVELS = [
+      { val: 1, name: 'Тонкая (1)', desc: 'Для мелких подписей и графиков' },
+      { val: 2, name: 'Обычная (2)', desc: 'Стандартная толщина для письма' },
+      { val: 3, name: 'Средняя (3)', desc: 'Для схем и ключевых формул' },
+      { val: 4, name: 'Толстая (4)', desc: 'Для акцентов и выделения' },
+      { val: 5, name: 'Жирная (5)', desc: 'Максимально крупная линия' }
+    ];
 
     function getBoardStorageKey(roomId) {
       return 'tutorspace_board_v2_' + (roomId || 'general-room');
@@ -2207,8 +2225,8 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       const isRealLesson = state.activeBoardLessonId && !state.activeBoardLessonId.startsWith('student-room-') && state.activeBoardLessonId !== 'general-room';
 
       loadRoomPagesFromStorage(state.activeBoardLessonId);
+      boardState.openPopover = null;
 
-      // Список комнат: для репетитора — личная доска каждого ученика + уроки; для ученика — его личная доска + его уроки
       let roomOptions = '';
       if (isTutor) {
         const studentRooms = state.students.map(st => {
@@ -2233,59 +2251,140 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         `;
       }
 
+      const presetColors = [
+        { hex: '#1e293b', name: 'Чёрный' },
+        { hex: '#4f46e5', name: 'Синий' },
+        { hex: '#e11d48', name: 'Красный' },
+        { hex: '#059669', name: 'Зелёный' },
+        { hex: '#d97706', name: 'Оранжевый' }
+      ];
+
       container.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <!-- ВЕРХНЯЯ ПАНЕЛЬ: КОМНАТА, РИСОВАНИЕ, ТОЛЩИНА 1-5, ЦВЕТ, ФОН -->
-          <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <select onchange="switchBoardRoom(this.value)" class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-1.5 focus:outline-none max-w-[230px]">
-                ${roomOptions}
-              </select>
-
-              <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
-
-              <button onclick="setBoardTool('pen')" id="toolBtn-pen" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">Карандаш</button>
-              <button onclick="setBoardTool('marker')" id="toolBtn-marker" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Маркер</button>
-              <button onclick="setBoardTool('text')" id="toolBtn-text" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Текст</button>
-              <button onclick="setBoardTool('eraser')" id="toolBtn-eraser" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Ластик</button>
-
-              <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
-
-              <!-- ТОЛЩИНА ЛИНИЙ ОТ 1 ДО 5 -->
-              <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5" title="Толщина линии (1–5)">
-                <span class="text-[10px] font-bold text-slate-400 px-1.5 uppercase">Толщ.</span>
-                ${[1, 2, 3, 4, 5].map(sz => `
-                  <button type="button" onclick="setBoardSize(${sz})" id="sizeBtn-${sz}" class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center transition ${boardState.size === sz ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">${sz}</button>
-                `).join('')}
+        <div class="bg-white rounded-3xl border border-slate-200/90 shadow-lg overflow-hidden">
+          <!-- ЕДИНАЯ ЭРГОНОМИЧНАЯ ПАНЕЛЬ ИНСТРУМЕНТОВ -->
+          <div class="px-3.5 py-2.5 bg-slate-50/95 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            
+            <!-- ЛЕВАЯ ГРУППА: КОМНАТА -->
+            <div class="flex items-center gap-2">
+              <div class="relative flex items-center">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 absolute left-3 pointer-events-none"></span>
+                <select onchange="switchBoardRoom(this.value)" title="Переключить доску ученика или урока" class="text-xs font-bold text-slate-800 bg-white border border-slate-200 hover:border-indigo-300 rounded-xl pl-7 pr-3 py-2 focus:outline-none focus:border-indigo-500 shadow-sm max-w-[220px]">
+                  ${roomOptions}
+                </select>
               </div>
-
-              <!-- ЦВЕТА -->
-              <div class="flex items-center gap-1.5 px-1.5">
-                <button onclick="setBoardColor('#1e293b')" class="w-5 h-5 rounded-full bg-slate-800 border-2 border-white shadow hover:scale-110 transition" title="Чёрный"></button>
-                <button onclick="setBoardColor('#4f46e5')" class="w-5 h-5 rounded-full bg-indigo-600 border-2 border-white shadow hover:scale-110 transition" title="Синий"></button>
-                <button onclick="setBoardColor('#e11d48')" class="w-5 h-5 rounded-full bg-rose-600 border-2 border-white shadow hover:scale-110 transition" title="Красный"></button>
-                <button onclick="setBoardColor('#059669')" class="w-5 h-5 rounded-full bg-emerald-600 border-2 border-white shadow hover:scale-110 transition" title="Зелёный"></button>
-                <button onclick="setBoardColor('#d97706')" class="w-5 h-5 rounded-full bg-amber-600 border-2 border-white shadow hover:scale-110 transition" title="Оранжевый"></button>
-              </div>
-
-              <select onchange="setBoardBg(this.value)" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
-                <option value="board-grid" ${boardState.bg === 'board-grid' ? 'selected' : ''}>Клетка</option>
-                <option value="board-lines" ${boardState.bg === 'board-lines' ? 'selected' : ''}>Линейка</option>
-                <option value="bg-white" ${boardState.bg === 'bg-white' ? 'selected' : ''}>Белый лист</option>
-              </select>
             </div>
 
+            <!-- ЦЕНТРАЛЬНАЯ ГРУППА: ОСНОВНЫЕ ИНСТРУМЕНТЫ + ОТДЕЛЬНЫЕ ВКЛАДКИ (ФИГУРЫ, ТОЛЩИНА) + ЦВЕТ -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-2xl border border-slate-200/90 shadow-sm">
+              <button type="button" onclick="setBoardTool('pen')" id="toolBtn-pen" class="btool px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                <span>✎</span><span>Карандаш</span>
+              </button>
+              <button type="button" onclick="setBoardTool('marker')" id="toolBtn-marker" class="btool px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                <span>🖍</span><span>Маркер</span>
+              </button>
+              <button type="button" onclick="setBoardTool('text')" id="toolBtn-text" class="btool px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                <span>T</span><span>Текст</span>
+              </button>
+              <button type="button" onclick="setBoardTool('eraser')" id="toolBtn-eraser" class="btool px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                <span>⌫</span><span>Ластик</span>
+              </button>
+
+              <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+              <!-- ОТДЕЛЬНАЯ ВКЛАДКА: ГЕОМЕТРИЧЕСКИЕ ФИГУРЫ -->
+              <div class="relative board-popover-root">
+                <button type="button" onclick="toggleBoardPopover('shapes')" id="tabBtn-shapes" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5">
+                  <span id="shapesTabIcon">△</span>
+                  <span id="shapesTabLabel">Фигуры</span>
+                  <span class="text-[10px] opacity-75">▾</span>
+                </button>
+
+                <div id="popover-shapes" class="hidden absolute left-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-40">
+                  <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Геометрические фигуры</span>
+                    <span class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">Shift = ровно</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    ${SHAPE_CATALOG.map(sh => `
+                      <button type="button" onclick="selectShapeFromTab('${sh.id}')" id="shapeCard-${sh.id}" class="shape-card p-2 rounded-xl border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50/60 text-left transition flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-800 font-bold text-sm flex items-center justify-center shrink-0">${sh.icon}</span>
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-slate-800 truncate">${sh.label}</div>
+                          <div class="text-[10px] text-slate-400 truncate">${sh.hint}</div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- ОТДЕЛЬНАЯ ВКЛАДКА: ТОЛЩИНА МАРКЕРА И ПЕРА -->
+              <div class="relative board-popover-root">
+                <button type="button" onclick="toggleBoardPopover('thickness')" id="tabBtn-thickness" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2">
+                  <span id="thicknessBtnDot" class="inline-block rounded-full bg-slate-800" style="width: 8px; height: 8px;"></span>
+                  <span>Толщина: <b id="thicknessBtnVal">${boardState.size}</b></span>
+                  <span class="text-[10px] opacity-75">▾</span>
+                </button>
+
+                <div id="popover-thickness" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Толщина маркера и пера</span>
+                    <span class="text-xs font-extrabold text-indigo-600"><span id="thicknessPopoverNum">${boardState.size}</span> / 5</span>
+                  </div>
+
+                  <!-- Переключатель Перо / Маркер прямо внутри вкладки -->
+                  <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                    <button type="button" onclick="setBoardTool('pen')" id="thickMode-pen" class="py-1.5 rounded-lg text-xs font-bold transition">Карандаш</button>
+                    <button type="button" onclick="setBoardTool('marker')" id="thickMode-marker" class="py-1.5 rounded-lg text-xs font-semibold transition">Маркер (выделитель)</button>
+                  </div>
+
+                  <!-- Живой предпросмотр линии -->
+                  <div class="h-11 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center px-4">
+                    <div id="thicknessLivePreview" class="w-full rounded-full transition-all" style="height: ${boardState.size * 2}px; background-color: ${boardState.color}; opacity: ${boardState.tool === 'marker' ? '0.35' : '1'};"></div>
+                  </div>
+
+                  <!-- Кнопки выбора толщины 1–5 -->
+                  <div class="space-y-1">
+                    ${THICKNESS_LEVELS.map(lv => `
+                      <button type="button" onclick="setBoardSize(${lv.val}, true)" id="sizeRow-${lv.val}" class="w-full px-3 py-2 rounded-xl border text-left transition flex items-center justify-between gap-2">
+                        <div>
+                          <div class="text-xs font-bold">${lv.name}</div>
+                          <div class="text-[10px] opacity-75">${lv.desc}</div>
+                        </div>
+                        <span class="w-12 flex items-center justify-end">
+                          <span class="w-full rounded-full bg-current" style="height: ${lv.val * 1.8}px;"></span>
+                        </span>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+              <!-- ПАЛИТРА ЦВЕТОВ -->
+              <div class="flex items-center gap-1.5 px-1.5">
+                ${presetColors.map(c => `
+                  <button type="button" onclick="setBoardColor('${c.hex}')" data-color-swatch="${c.hex}" title="${c.name}" class="color-swatch w-5 h-5 rounded-full border-2 border-white shadow transition hover:scale-110" style="background-color: ${c.hex};"></button>
+                `).join('')}
+                <label title="Выбрать любой оттенок" class="w-5 h-5 rounded-full border border-slate-300 bg-gradient-to-tr from-rose-500 via-amber-400 to-indigo-600 cursor-pointer shadow-sm hover:scale-110 transition overflow-hidden relative">
+                  <input type="color" value="${boardState.color}" oninput="setBoardColor(this.value)" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+                </label>
+              </div>
+            </div>
+
+            <!-- ПРАВАЯ ГРУППА: ВСТАВКА, ПРИМЕРЫ И ДЕЙСТВИЯ -->
             <div class="flex flex-wrap items-center gap-1.5">
-              <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
+              <label class="cursor-pointer px-3 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 transition shadow-sm">
                 <span>+ Картинка</span>
                 <input type="file" accept="image/*" onchange="handleBoardImageUpload(event)" class="hidden" />
               </label>
 
-              <div class="relative">
-                <button type="button" onclick="toggleExamplesMenu()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 transition">
+              <div class="relative board-popover-root">
+                <button type="button" onclick="toggleBoardPopover('examples')" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 transition shadow-sm">
                   + Примеры ▾
                 </button>
-                <div id="boardExamplesPopover" class="hidden absolute right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-40 space-y-1">
+                <div id="popover-examples" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-40 space-y-1">
                   <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Вставить на текущий лист</div>
                   <button type="button" onclick="insertExampleTemplate('custom_formula')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 transition">
                     ✎ Ввести свой пример / формулу...
@@ -2311,31 +2410,23 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 </div>
               </div>
 
-              <button onclick="undoBoard()" title="Отменить (Cmd+Z)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">↶ Отмена</button>
-              <button onclick="downloadBoardPng()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">PNG</button>
-              <button onclick="clearBoard(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition">Очистить</button>
-              ${isTutor && isRealLesson ? `<button onclick="saveBoardSnapshot(this)" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">Сохранить конспект</button>` : ''}
+              <button type="button" onclick="undoBoard()" title="Отменить действие (Cmd+Z)" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition shadow-sm">↶</button>
+              <button type="button" onclick="downloadBoardPng()" title="Скачать лист в PNG" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition shadow-sm">PNG</button>
+              <button type="button" onclick="clearBoard(true)" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition">Очистить</button>
+              ${isTutor && isRealLesson ? `<button type="button" onclick="saveBoardSnapshot(this)" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">Сохранить конспект</button>` : ''}
             </div>
           </div>
 
-          <!-- ВТОРАЯ ПАНЕЛЬ: ТОЧНАЯ ГЕОМЕТРИЯ -->
-          <div class="px-3 py-2 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">Геометрия:</span>
-              <button onclick="setBoardTool('line')" id="toolBtn-line" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">╱ Линия</button>
-              <button onclick="setBoardTool('arrow')" id="toolBtn-arrow" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">↗ Стрелка</button>
-              <button onclick="setBoardTool('rect')" id="toolBtn-rect" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">▭ Прямоуг.</button>
-              <button onclick="setBoardTool('circle')" id="toolBtn-circle" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">◯ Круг</button>
-              <button onclick="setBoardTool('triangle')" id="toolBtn-triangle" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">△ Треуг.</button>
-              <button onclick="setBoardTool('right_triangle')" id="toolBtn-right_triangle" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">⊿ Прям. △</button>
-              <button onclick="setBoardTool('axes')" id="toolBtn-axes" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">┼ Оси X/Y</button>
-            </div>
-            <span class="text-[11px] text-slate-400 hidden md:inline"><b>Shift</b> — ровный квадрат/круг/угол &bull; <b>Cmd + V</b> — вставить скриншот</span>
-          </div>
-
-          <!-- РАБОЧИЙ ХОЛСТ С ОВЕРЛЕЯМИ ДЛЯ ТЕКСТА И КАРТИНОК -->
+          <!-- РАБОЧИЙ ХОЛСТ -->
           <div id="boardCanvasWrapper" class="relative w-full overflow-x-auto bg-white select-none">
-            <canvas id="liveCanvas" width="1280" height="660" class="w-full h-auto cursor-crosshair touch-none ${boardState.bg}"></canvas>
+            <!-- Плавающая плашка активной геометрической фигуры -->
+            <div id="activeShapeBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              <span id="activeShapeBannerText">Фигура: Линия</span>
+              <button type="button" onclick="setBoardTool('pen')" class="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-bold transition">Вернуть карандаш</button>
+            </div>
+
+            <canvas id="liveCanvas" width="1280" height="680" class="w-full h-auto cursor-crosshair touch-none ${boardState.bg}"></canvas>
 
             <!-- Встроенное поле ввода текста/примера прямо на доске -->
             <div id="boardInlineTextBox" class="hidden absolute z-30 bg-white rounded-2xl shadow-2xl border-2 border-indigo-500 p-2.5 w-80 space-y-2">
@@ -2363,22 +2454,53 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
           </div>
 
-          <!-- НИЖНЯЯ ПАНЕЛЬ ЛИСТОВ (СЛАЙДОВ) -->
-          <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <!-- НИЖНЯЯ ПАНЕЛЬ ЛИСТОВ И РАЗМЕТКИ -->
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
             <div id="boardSheetsBar" class="flex flex-wrap items-center gap-1.5"></div>
-            <div class="flex items-center gap-2 text-[11px] text-slate-500">
-              <span>Комната: <b class="text-slate-700">${escapeHtml(state.activeBoardLessonTitle)}</b></span>
-              <span class="text-emerald-600 font-semibold">● Онлайн</span>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-[11px] font-semibold">
+                <button type="button" onclick="setBoardBg('board-grid')" id="bgPill-board-grid" class="px-2.5 py-1 rounded-lg transition">Клетка</button>
+                <button type="button" onclick="setBoardBg('board-lines')" id="bgPill-board-lines" class="px-2.5 py-1 rounded-lg transition">Линейка</button>
+                <button type="button" onclick="setBoardBg('bg-white')" id="bgPill-bg-white" class="px-2.5 py-1 rounded-lg transition">Белый</button>
+              </div>
+              <span class="text-[11px] text-slate-400 hidden xl:inline"><b>Cmd+V</b> — вставить скриншот &bull; <b>2×клик</b> по листу — переименовать</span>
             </div>
           </div>
         </div>`;
 
       setBoardTool(boardState.tool);
+      setBoardSize(boardState.size, false);
+      updateColorSwatchUI();
+      updateBgPillUI();
       renderBoardSheetsBar();
       restoreCurrentSheetCanvas();
       initCanvasEvents();
       initGlobalBoardListenersOnce();
       connectBoardRealtime();
+    }
+
+    // Управление отдельными вкладками-поповерами (Фигуры / Толщина / Примеры)
+    function toggleBoardPopover(name) {
+      const next = boardState.openPopover === name ? null : name;
+      boardState.openPopover = next;
+      ['shapes', 'thickness', 'examples'].forEach(p => {
+        const el = document.getElementById('popover-' + p);
+        if (el) el.classList.toggle('hidden', p !== next);
+      });
+    }
+
+    function closeAllBoardPopovers() {
+      boardState.openPopover = null;
+      ['shapes', 'thickness', 'examples'].forEach(p => {
+        const el = document.getElementById('popover-' + p);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    function selectShapeFromTab(shapeId) {
+      setBoardTool(shapeId);
+      closeAllBoardPopovers();
     }
 
     function renderBoardSheetsBar() {
@@ -2387,7 +2509,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       const tabsHtml = boardState.pages.map((p, idx) => {
         const active = idx === boardState.currentPage;
         return `
-          <div class="inline-flex items-center rounded-xl border ${active ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'} overflow-hidden">
+          <div ondblclick="renameBoardSheet(${idx})" title="Двойной клик, чтобы переименовать лист" class="inline-flex items-center rounded-xl border ${active ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'} overflow-hidden">
             <button type="button" onclick="switchBoardSheet(${idx}, true)" class="px-3 py-1.5 text-xs font-bold transition">
               ${escapeHtml(p.title)}
             </button>
@@ -2402,6 +2524,39 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           + Новый лист
         </button>
       `;
+    }
+
+    function renameBoardSheet(idx) {
+      const sheet = boardState.pages[idx];
+      if (!sheet) return;
+      const bar = document.getElementById('boardSheetsBar');
+      if (!bar) return;
+      const existingInput = document.getElementById('sheetRenameInline');
+      if (existingInput) existingInput.remove();
+
+      const input = document.createElement('input');
+      input.id = 'sheetRenameInline';
+      input.type = 'text';
+      input.value = sheet.title;
+      input.className = 'px-2.5 py-1 rounded-xl border-2 border-indigo-500 text-xs font-bold text-slate-900 bg-white focus:outline-none w-32';
+      bar.appendChild(input);
+      input.focus();
+      input.select();
+
+      const save = () => {
+        const val = input.value.trim();
+        if (val) {
+          sheet.title = val;
+          persistCurrentRoomPages();
+          if (boardChannel) broadcastFullBoardSync();
+        }
+        renderBoardSheetsBar();
+      };
+      input.addEventListener('blur', save);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') save();
+        if (e.key === 'Escape') renderBoardSheetsBar();
+      });
     }
 
     function saveCurrentCanvasToActiveSheet() {
@@ -2464,7 +2619,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
     function deleteBoardSheet(idx) {
       if (boardState.pages.length <= 1) return;
       boardState.pages.splice(idx, 1);
-      boardState.pages.forEach((p, i) => { p.title = 'Лист ' + (i + 1); });
+      boardState.pages.forEach((p, i) => {
+        if (/^Лист \d+$/.test(p.title)) p.title = 'Лист ' + (i + 1);
+      });
       if (boardState.currentPage >= boardState.pages.length) {
         boardState.currentPage = boardState.pages.length - 1;
       }
@@ -2524,44 +2681,135 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
     function setBoardTool(tool) {
       boardState.tool = tool;
-      const allTools = ['pen', 'marker', 'text', 'eraser', ...SHAPE_TOOLS];
-      allTools.forEach(t => {
+      const basicTools = ['pen', 'marker', 'text', 'eraser'];
+      basicTools.forEach(t => {
         const btn = document.getElementById('toolBtn-' + t);
         if (!btn) return;
-        const isShape = SHAPE_TOOLS.includes(t);
-        if (t === tool) {
-          btn.className = isShape
-            ? 'btool px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
-            : 'btool px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm transition';
-        } else {
-          btn.className = isShape
-            ? 'btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition'
-            : 'btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
-        }
+        btn.className = t === tool
+          ? 'btool px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition flex items-center gap-1.5'
+          : 'btool px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition flex items-center gap-1.5';
       });
+
+      // Подсветка вкладки «Фигуры» и карточки фигуры внутри неё
+      const isShape = SHAPE_TOOLS.includes(tool);
+      const shapesTabBtn = document.getElementById('tabBtn-shapes');
+      const shapesTabIcon = document.getElementById('shapesTabIcon');
+      const shapesTabLabel = document.getElementById('shapesTabLabel');
+      const activeShapeMeta = SHAPE_CATALOG.find(s => s.id === tool);
+
+      if (shapesTabBtn) {
+        shapesTabBtn.className = isShape
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-600 bg-indigo-600 text-white shadow-sm transition flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-1.5';
+      }
+      if (shapesTabIcon && shapesTabLabel) {
+        shapesTabIcon.textContent = activeShapeMeta ? activeShapeMeta.icon : '△';
+        shapesTabLabel.textContent = activeShapeMeta ? activeShapeMeta.label : 'Фигуры';
+      }
+
+      SHAPE_CATALOG.forEach(sh => {
+        const card = document.getElementById('shapeCard-' + sh.id);
+        if (!card) return;
+        card.className = sh.id === tool
+          ? 'shape-card p-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition flex items-center gap-2.5'
+          : 'shape-card p-2 rounded-xl border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50/60 text-left transition flex items-center gap-2.5';
+      });
+
+      // Плавающая плашка над холстом при выбранной фигуре
+      const banner = document.getElementById('activeShapeBanner');
+      const bannerTxt = document.getElementById('activeShapeBannerText');
+      if (banner && bannerTxt) {
+        if (isShape && activeShapeMeta) {
+          bannerTxt.textContent = `Фигура: ${activeShapeMeta.label} (${activeShapeMeta.hint})`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      // Синхронизация переключателя Перо / Маркер внутри вкладки «Толщина»
+      const tmPen = document.getElementById('thickMode-pen');
+      const tmMarker = document.getElementById('thickMode-marker');
+      if (tmPen && tmMarker) {
+        tmPen.className = tool !== 'marker'
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+        tmMarker.className = tool === 'marker'
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
+          : 'py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+      }
+      updateThicknessPreviewUI();
     }
 
-    function setBoardSize(sz) {
+    function setBoardSize(sz, closeAfter = false) {
       boardState.size = Math.min(5, Math.max(1, sz));
+      updateThicknessPreviewUI();
+      if (closeAfter) closeAllBoardPopovers();
+    }
+
+    function updateThicknessPreviewUI() {
+      const sz = boardState.size;
+      const btnVal = document.getElementById('thicknessBtnVal');
+      const popNum = document.getElementById('thicknessPopoverNum');
+      const btnDot = document.getElementById('thicknessBtnDot');
+      const livePrev = document.getElementById('thicknessLivePreview');
+
+      if (btnVal) btnVal.textContent = sz;
+      if (popNum) popNum.textContent = sz;
+      if (btnDot) {
+        const dotPx = 4 + sz * 2;
+        btnDot.style.width = dotPx + 'px';
+        btnDot.style.height = dotPx + 'px';
+        btnDot.style.backgroundColor = boardState.color;
+      }
+      if (livePrev) {
+        const barH = boardState.tool === 'marker' ? (6 + sz * 2.5) : (sz * 2.2);
+        livePrev.style.height = barH + 'px';
+        livePrev.style.backgroundColor = boardState.color;
+        livePrev.style.opacity = boardState.tool === 'marker' ? '0.35' : '1';
+      }
+
       [1, 2, 3, 4, 5].forEach(n => {
-        const btn = document.getElementById('sizeBtn-' + n);
-        if (btn) {
-          btn.className = n === boardState.size
-            ? 'w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center bg-indigo-600 text-white shadow-sm transition'
-            : 'w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center text-slate-600 hover:bg-slate-100 transition';
-        }
+        const row = document.getElementById('sizeRow-' + n);
+        if (!row) return;
+        row.className = n === sz
+          ? 'w-full px-3 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-left transition flex items-center justify-between gap-2'
+          : 'w-full px-3 py-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 text-slate-700 text-left transition flex items-center justify-between gap-2';
       });
     }
 
     function setBoardColor(color) {
       if (boardState.tool === 'eraser') setBoardTool('pen');
       boardState.color = color;
+      updateColorSwatchUI();
+      updateThicknessPreviewUI();
+    }
+
+    function updateColorSwatchUI() {
+      document.querySelectorAll('.color-swatch').forEach(btn => {
+        const isCurrent = btn.dataset.colorSwatch && btn.dataset.colorSwatch.toLowerCase() === boardState.color.toLowerCase();
+        btn.classList.toggle('ring-2', isCurrent);
+        btn.classList.toggle('ring-indigo-500', isCurrent);
+        btn.classList.toggle('ring-offset-1', isCurrent);
+        btn.classList.toggle('scale-110', isCurrent);
+      });
     }
 
     function setBoardBg(bgClass) {
       boardState.bg = bgClass;
       const canvas = document.getElementById('liveCanvas');
       if (canvas) canvas.className = `w-full h-auto cursor-crosshair touch-none ${bgClass}`;
+      updateBgPillUI();
+    }
+
+    function updateBgPillUI() {
+      ['board-grid', 'board-lines', 'bg-white'].forEach(bg => {
+        const pill = document.getElementById('bgPill-' + bg);
+        if (!pill) return;
+        pill.className = bg === boardState.bg
+          ? 'px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold transition'
+          : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      });
     }
 
     function getCanvasCoords(canvas, e) {
@@ -2664,7 +2912,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         ctx.lineTo(x2, y2);
         ctx.closePath();
         ctx.stroke();
-        // Маркер прямого угла 90°
         const m = Math.min(18, Math.abs(x2 - x1) * 0.2, Math.abs(y2 - y1) * 0.2);
         if (m >= 6) {
           const sx = x2 >= x1 ? 1 : -1;
@@ -2680,15 +2927,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         const maxX = Math.max(x1, x2);
         const minY = Math.min(y1, y2);
         const maxY = Math.max(y1, y2);
-        // Привязка центра осей к сетке 24px
         const cx = Math.round(((minX + maxX) / 2) / 24) * 24;
         const cy = Math.round(((minY + maxY) / 2) / 24) * 24;
         if (maxX - minX > 30 && maxY - minY > 30) {
-          // Ось X
           drawArrowHelper(ctx, minX, cy, maxX, cy, size);
-          // Ось Y
           drawArrowHelper(ctx, cx, maxY, cx, minY, size);
-          // Деления по сетке 24px
           ctx.lineWidth = Math.max(1, size - 0.5);
           for (let tx = cx + 24; tx < maxX - 16; tx += 24) {
             ctx.beginPath(); ctx.moveTo(tx, cy - 4); ctx.lineTo(tx, cy + 4); ctx.stroke();
@@ -2739,7 +2982,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       ctx.restore();
     }
 
-    // Встроенный ввод текста и примеров прямо на доске (без prompt)
     function openInlineBoardText(canvasX, canvasY) {
       const box = document.getElementById('boardInlineTextBox');
       const textarea = document.getElementById('boardInlineTextarea');
@@ -2785,15 +3027,8 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
     }
 
-    // Меню готовых примеров и шаблонов
-    function toggleExamplesMenu() {
-      const pop = document.getElementById('boardExamplesPopover');
-      if (pop) pop.classList.toggle('hidden');
-    }
-
     function insertExampleTemplate(type) {
-      const pop = document.getElementById('boardExamplesPopover');
-      if (pop) pop.classList.add('hidden');
+      closeAllBoardPopovers();
       const canvas = document.getElementById('liveCanvas');
       if (!canvas) return;
 
@@ -2843,7 +3078,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       showToast('Шаблон добавлен на лист');
     }
 
-    // Интерактивная вставка, перемещение и изменение размера картинки
     function drawImageOnBoard(dataUrl, x = 40, y = 40, w = null, h = null) {
       const canvas = document.getElementById('liveCanvas');
       if (!canvas) return;
@@ -2986,6 +3220,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       const start = (e) => {
         if (e.button && e.button !== 0) return;
         e.preventDefault();
+        closeAllBoardPopovers();
         const pos = getCanvasCoords(canvas, e);
 
         if (boardState.tool === 'text') {
@@ -3037,7 +3272,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       canvas.addEventListener('touchstart', start, { passive: false });
       canvas.addEventListener('touchmove', move, { passive: false });
 
-      // Перетаскивание файла картинки прямо на доску
       if (wrapper) {
         wrapper.addEventListener('dragover', (e) => { e.preventDefault(); });
         wrapper.addEventListener('drop', (e) => {
@@ -3051,6 +3285,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
     function initGlobalBoardListenersOnce() {
       if (window._boardGlobalListenersAttached) return;
       window._boardGlobalListenersAttached = true;
+
+      document.addEventListener('click', (e) => {
+        if (boardState.openPopover && !e.target.closest('.board-popover-root')) {
+          closeAllBoardPopovers();
+        }
+      });
 
       const finishStroke = (e) => {
         if (!boardState.drawing) return;
@@ -3098,6 +3338,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           e.preventDefault();
           commitPlacedImage();
         } else if (e.key === 'Escape') {
+          if (boardState.openPopover) closeAllBoardPopovers();
           if (boardState.pendingImage) cancelPlacedImage();
           if (boardState.inlineTextPos) cancelInlineBoardText();
         }
