@@ -27,6 +27,16 @@
       background-size: 40px 40px;
     }
 
+    /* Убираем стрелки у числовых инпутов в калькуляторе */
+    input[type="number"].no-spin::-webkit-inner-spin-button,
+    input[type="number"].no-spin::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"].no-spin {
+      -moz-appearance: textfield;
+    }
+
     /* Кастомные ползунки для калькулятора */
     input[type="range"].calc-slider {
       -webkit-appearance: none;
@@ -127,7 +137,7 @@
           <button onclick="openAuthFromLanding('login')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition">
             Войти
           </button>
-          <button onclick="openAuthFromLanding('signup')" class="btn-shimmer px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">
+          <button onclick="openAuthFromLanding('signup', 'tutor')" class="btn-shimmer px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">
             Попробовать
           </button>
         </div>
@@ -158,12 +168,12 @@
         </p>
 
         <div class="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button onclick="openAuthFromLanding('signup')" class="w-full sm:w-auto btn-shimmer px-8 py-4 rounded-2xl text-base font-bold text-white flex items-center justify-center gap-2">
+          <button onclick="openAuthFromLanding('signup', 'tutor')" class="w-full sm:w-auto btn-shimmer px-8 py-4 rounded-2xl text-base font-bold text-white flex items-center justify-center gap-2">
             <span>Попробовать бесплатно</span>
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
           </button>
           <a href="#calculator" class="w-full sm:w-auto px-8 py-4 rounded-2xl text-base font-semibold bg-white/5 hover:bg-white/10 border border-white/15 text-white transition">
-            Рассчитать стоимость / доход
+            Калькулятор дохода ↓
           </a>
         </div>
 
@@ -328,73 +338,170 @@
       </div>
     </section>
 
-    <!-- ==================== 3. ИНТЕРАКТИВНЫЙ КАЛЬКУЛЯТОР ==================== -->
+    <!-- ==================== 3. ИНТЕРАКТИВНЫЙ КАЛЬКУЛЯТОР ДЛЯ РЕПЕТИТОРА ==================== -->
     <section id="calculator" class="py-20 sm:py-28 border-t border-white/10 relative overflow-hidden">
       <div class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-600/15 rounded-full blur-3xl"></div>
 
       <div class="relative max-w-6xl mx-auto px-4 sm:px-6">
         <div class="text-center max-w-2xl mx-auto reveal">
-          <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Интерактивный расчет</span>
-          <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Рассчитайте выгоду в пару кликов</h2>
-          <p class="text-slate-400 mt-4 text-base sm:text-lg">Выберите сценарий: экономия на абонементе для ученика или рост дохода для репетитора.</p>
+          <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Интерактивный калькулятор</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Рассчитайте свой доход и стоимость занятий</h2>
+          <p class="text-slate-400 mt-4 text-base sm:text-lg">Укажите любую цену за урок — калькулятор мгновенно покажет доход в месяц или сумму абонемента для ученика.</p>
 
-          <!-- Переключатель режимов калькулятора -->
+          <!-- Переключатель режимов калькулятора (по умолчанию открыт режим репетитора) -->
           <div class="mt-8 inline-flex bg-slate-900 p-1.5 rounded-2xl border border-white/10 shadow-xl">
-            <button type="button" onclick="switchCalcMode('student')" id="calcTab-student" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition">
-              Для учеников: расчёт абонемента
+            <button type="button" onclick="switchCalcMode('tutor')" id="calcTab-tutor" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition">
+              Для репетитора: мой доход
             </button>
-            <button type="button" onclick="switchCalcMode('tutor')" id="calcTab-tutor" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
-              Для репетиторов: рост дохода
+            <button type="button" onclick="switchCalcMode('student')" id="calcTab-student" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
+              Для ученика: расчёт абонемента
             </button>
           </div>
         </div>
 
-        <!-- РЕЖИМ 1: КАЛЬКУЛЯТОР ДЛЯ УЧЕНИКОВ И РОДИТЕЛЕЙ -->
-        <div id="calcBody-student" class="reveal mt-12 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
+        <!-- РЕЖИМ 1 (ОСНОВНОЙ): КАЛЬКУЛЯТОР ДОХОДА РЕПЕТИТОРА С ЛЮБОЙ ЦЕНОЙ -->
+        <div id="calcBody-tutor" class="reveal mt-12 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
           <div class="lg:col-span-7 space-y-7">
-            <!-- Формат занятий -->
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">1. Формат занятий</label>
-              <div class="grid sm:grid-cols-2 gap-3">
-                <button type="button" onclick="setStudentCalcFormat('ind')" id="sCalcFmt-ind" class="p-4 rounded-2xl border-2 border-indigo-500 bg-indigo-500/15 text-left transition">
-                  <div class="font-bold text-white text-sm">Индивидуально 1-на-1</div>
-                  <div class="text-xs text-indigo-300 mt-1">1 000 ₽ / урок &bull; Персональный темп</div>
-                </button>
-                <button type="button" onclick="setStudentCalcFormat('grp')" id="sCalcFmt-grp" class="p-4 rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-left transition">
-                  <div class="font-bold text-white text-sm">Мини-группа (2–4 чел.)</div>
-                  <div class="text-xs text-slate-400 mt-1">700 ₽ / урок &bull; Живая динамика</div>
-                </button>
+            
+            <!-- 1. Ввод цены за индивидуальный урок + быстрые пресеты + ползунок -->
+            <div class="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <label for="tCalcRateInput" class="text-xs font-bold uppercase tracking-wider text-slate-300">1. Ваша цена за 1 индивидуальный урок</label>
+                <div class="flex items-center bg-slate-950 border border-indigo-500/60 rounded-xl px-3.5 py-2 focus-within:border-indigo-400 shadow-inner">
+                  <input id="tCalcRateInput" type="number" min="100" max="50000" step="50" value="1000" oninput="onTutorRateInputChange()" class="no-spin w-24 bg-transparent text-right font-display font-extrabold text-xl text-emerald-400 focus:outline-none" />
+                  <span class="ml-2 text-sm font-bold text-slate-400">₽ / час</span>
+                </div>
+              </div>
+
+              <input id="tCalcRateRange" type="range" min="500" max="5000" step="100" value="1000" oninput="onTutorRateSliderChange()" class="w-full calc-slider" />
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <span class="text-[11px] text-slate-500 mr-1">Быстрый выбор:</span>
+                <button type="button" onclick="setTutorRatePreset(800)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">800 ₽</button>
+                <button type="button" onclick="setTutorRatePreset(1000)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">1 000 ₽</button>
+                <button type="button" onclick="setTutorRatePreset(1500)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">1 500 ₽</button>
+                <button type="button" onclick="setTutorRatePreset(2000)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">2 000 ₽</button>
+                <button type="button" onclick="setTutorRatePreset(3000)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">3 000 ₽</button>
               </div>
             </div>
 
-            <!-- Ползунок уроков в месяц -->
+            <!-- 2. Индивидуальные уроки в неделю -->
             <div>
               <div class="flex items-center justify-between mb-3">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Занятий в месяц</label>
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Индивидуальных уроков в неделю</label>
+                <span class="px-3 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-display font-bold text-sm">
+                  <span id="tCalcIndVal">12</span> уроков / нед.
+                </span>
+              </div>
+              <input id="tCalcIndRange" type="range" min="0" max="35" step="1" value="12" oninput="updateTutorCalc()" class="w-full calc-slider" />
+            </div>
+
+            <!-- 3. Мини-группы в неделю + редактируемая цена с ученика в группе -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Мини-групп в неделю (по 3 ученика)</label>
+                <span class="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 font-display font-bold text-sm">
+                  <span id="tCalcGrpVal">4</span> группы / нед.
+                </span>
+              </div>
+              <input id="tCalcGrpRange" type="range" min="0" max="15" step="1" value="4" oninput="updateTutorCalc()" class="w-full calc-slider" />
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-400">
+                <span>Цена в группе с 1 ученика (можно изменить):</span>
+                <div class="flex items-center bg-slate-950 border border-white/15 rounded-lg px-2.5 py-1 focus-within:border-indigo-400">
+                  <input id="tCalcGrpRateInput" type="number" min="100" max="30000" step="50" value="700" oninput="tCalcGrpCustom = true; updateTutorCalc();" class="no-spin w-20 bg-transparent text-right font-bold text-sm text-indigo-300 focus:outline-none" />
+                  <span class="ml-1.5 text-slate-500">₽ / чел.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Итоговая карточка репетитора -->
+          <div class="lg:col-span-5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 border border-indigo-500/30 p-7 text-white shadow-xl space-y-6">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Прогноз дохода в месяц</div>
+              <div id="tCalcMonthly" class="font-display text-4xl sm:text-5xl font-extrabold text-emerald-400 mt-1.5">81 600 ₽</div>
+              <div class="text-xs text-slate-400 mt-1.5">Или <b id="tCalcYearly" class="text-white">979 200 ₽</b> в год при загрузке <span id="tCalcHoursWeek">16</span> ч/нед.</div>
+            </div>
+
+            <!-- Структура дохода -->
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300">Индивидуальные: <b id="tCalcIndIncome" class="text-white">48 000 ₽</b></span>
+                <span class="text-indigo-300">Мини-группы: <b id="tCalcGrpIncome" class="text-emerald-400">+33 600 ₽</b></span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-700 overflow-hidden flex">
+                <div id="tCalcBarInd" class="bg-indigo-500 h-full transition-all duration-300" style="width: 59%"></div>
+                <div id="tCalcBarGrp" class="bg-emerald-400 h-full transition-all duration-300" style="width: 41%"></div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
+              <span class="text-slate-300">Экономия времени на рутине (учет, ДЗ, доски):</span>
+              <span id="tCalcSavedHours" class="font-bold text-indigo-300 shrink-0 ml-2">~19 ч / мес</span>
+            </div>
+
+            <button onclick="openAuthFromLanding('signup', 'tutor')" class="w-full btn-shimmer py-3.5 rounded-xl font-bold text-sm text-white shadow-lg">
+              Создать кабинет репетитора &rarr;
+            </button>
+          </div>
+        </div>
+
+        <!-- РЕЖИМ 2: КАЛЬКУЛЯТОР АБОНЕМЕНТА ДЛЯ УЧЕНИКА С НАСТРОЙКОЙ ЦЕНЫ -->
+        <div id="calcBody-student" class="hidden mt-12 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 space-y-7">
+            
+            <!-- 1. Базовая цена 1 занятия (можно вписать любую) -->
+            <div class="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <label for="sCalcPriceInput" class="text-xs font-bold uppercase tracking-wider text-slate-300">1. Базовая цена 1 занятия</label>
+                <div class="flex items-center bg-slate-950 border border-indigo-500/60 rounded-xl px-3.5 py-2 focus-within:border-indigo-400">
+                  <input id="sCalcPriceInput" type="number" min="100" max="50000" step="50" value="1000" oninput="updateStudentCalc()" class="no-spin w-24 bg-transparent text-right font-display font-extrabold text-xl text-white focus:outline-none" />
+                  <span class="ml-2 text-sm font-bold text-slate-400">₽ / урок</span>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <span class="text-[11px] text-slate-500 mr-1">Пресеты:</span>
+                <button type="button" onclick="setStudentPricePreset(700)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">700 ₽ (группа)</button>
+                <button type="button" onclick="setStudentPricePreset(1000)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">1 000 ₽</button>
+                <button type="button" onclick="setStudentPricePreset(1500)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">1 500 ₽</button>
+                <button type="button" onclick="setStudentPricePreset(2000)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-indigo-500/20 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">2 000 ₽</button>
+              </div>
+            </div>
+
+            <!-- 2. Ползунок уроков в месяц -->
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Количество занятий в пакете</label>
                 <span class="px-3 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-display font-bold text-sm">
                   <span id="sCalcLessonsVal">8</span> уроков (~<span id="sCalcPerWeek">2</span> в неделю)
                 </span>
               </div>
-              <input id="sCalcLessonsRange" type="range" min="4" max="20" step="2" value="8" oninput="updateStudentCalc()" class="w-full calc-slider" />
+              <input id="sCalcLessonsRange" type="range" min="4" max="24" step="2" value="8" oninput="updateStudentCalc()" class="w-full calc-slider" />
               <div class="flex justify-between text-[11px] text-slate-500 mt-2">
-                <span>4 урока (база)</span>
-                <span>8 уроков (оптимум)</span>
-                <span>16+ (подготовка к экзамену)</span>
+                <span>4 урока</span>
+                <span>8 уроков</span>
+                <span>16 уроков</span>
+                <span>24 урока</span>
               </div>
             </div>
 
-            <!-- Выбор пакета -->
+            <!-- 3. Выбор скидки за абонемент -->
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">3. Способ оплаты</label>
-              <div class="grid grid-cols-3 gap-2.5">
-                <button type="button" onclick="setStudentCalcDiscount(0)" id="sCalcDisc-0" class="py-3 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition">
-                  Разово (0%)
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">3. Скидка при покупке абонемента</label>
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" onclick="setStudentCalcDiscount(0)" id="sCalcDisc-0" class="py-2.5 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition">
+                  Без скидки
                 </button>
-                <button type="button" onclick="setStudentCalcDiscount(10)" id="sCalcDisc-10" class="py-3 px-2 rounded-xl border-2 border-indigo-500 bg-indigo-500/15 text-xs font-bold text-white transition relative">
-                  Абонемент 8 (-10%)
+                <button type="button" onclick="setStudentCalcDiscount(10)" id="sCalcDisc-10" class="py-2.5 px-2 rounded-xl border-2 border-indigo-500 bg-indigo-500/15 text-xs font-bold text-white transition">
+                  -10%
                 </button>
-                <button type="button" onclick="setStudentCalcDiscount(15)" id="sCalcDisc-15" class="py-3 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition">
-                  Пакет 16 (-15%)
+                <button type="button" onclick="setStudentCalcDiscount(15)" id="sCalcDisc-15" class="py-2.5 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition">
+                  -15%
+                </button>
+                <button type="button" onclick="setStudentCalcDiscount(20)" id="sCalcDisc-20" class="py-2.5 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition">
+                  -20%
                 </button>
               </div>
             </div>
@@ -404,7 +511,7 @@
           <div class="lg:col-span-5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 p-7 text-white shadow-xl space-y-6">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Стоимость 1 занятия</div>
+                <div class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Цена 1 занятия в пакете</div>
                 <div class="flex items-baseline gap-2.5 mt-1">
                   <span id="sCalcUnitFinal" class="font-display text-4xl font-extrabold">900 ₽</span>
                   <span id="sCalcUnitOld" class="text-base text-indigo-200 line-through">1 000 ₽</span>
@@ -423,80 +530,11 @@
             <ul class="space-y-2 text-xs text-indigo-100 pt-2">
               <li class="flex items-center gap-2"><span class="text-emerald-300 font-bold">&#10003;</span> Доступ к интерактивной доске и архиву конспектов</li>
               <li class="flex items-center gap-2"><span class="text-emerald-300 font-bold">&#10003;</span> Проверка домашних работ и трекер прогресса</li>
-              <li class="flex items-center gap-2"><span class="text-emerald-300 font-bold">&#10003;</span> Бесплатный перенос урока при предупреждении за 4 часа</li>
+              <li class="flex items-center gap-2"><span class="text-emerald-300 font-bold">&#10003;</span> Прозрачный баланс уроков в личном кабинете</li>
             </ul>
 
             <button onclick="openAuthFromLanding('signup', 'student')" class="w-full py-3.5 rounded-xl bg-white text-indigo-700 hover:bg-slate-100 font-bold text-sm shadow-lg transition">
               Зарегистрироваться и начать &rarr;
-            </button>
-          </div>
-        </div>
-
-        <!-- РЕЖИМ 2: КАЛЬКУЛЯТОР РОСТА ДОХОДА РЕПЕТИТОРА -->
-        <div id="calcBody-tutor" class="hidden mt-12 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
-          <div class="lg:col-span-7 space-y-7">
-            <!-- Ставка за 1 урок -->
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Ваша ставка за индивидуальный урок</label>
-                <span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-display font-bold text-sm">
-                  <span id="tCalcRateVal">1 000</span> ₽ / час
-                </span>
-              </div>
-              <input id="tCalcRateRange" type="range" min="500" max="3000" step="100" value="1000" oninput="updateTutorCalc()" class="w-full calc-slider" />
-            </div>
-
-            <!-- Индивидуальные уроки в неделю -->
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Индивидуальных уроков в неделю</label>
-                <span class="px-3 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-display font-bold text-sm">
-                  <span id="tCalcIndVal">12</span> уроков / нед.
-                </span>
-              </div>
-              <input id="tCalcIndRange" type="range" min="2" max="30" step="1" value="12" oninput="updateTutorCalc()" class="w-full calc-slider" />
-            </div>
-
-            <!-- Мини-группы в неделю -->
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Мини-групп в неделю (по 3 ученика)</label>
-                <span class="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 font-display font-bold text-sm">
-                  <span id="tCalcGrpVal">4</span> группы / нед.
-                </span>
-              </div>
-              <input id="tCalcGrpRange" type="range" min="0" max="15" step="1" value="4" oninput="updateTutorCalc()" class="w-full calc-slider" />
-              <p class="text-[11px] text-slate-500 mt-2">В мини-группе каждый из 3 учеников платит 70% от вашей ставки — вы зарабатываете 210% за тот же час работы.</p>
-            </div>
-          </div>
-
-          <!-- Итоговая карточка репетитора -->
-          <div class="lg:col-span-5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 border border-indigo-500/30 p-7 text-white shadow-xl space-y-6">
-            <div>
-              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Прогноз дохода в месяц</div>
-              <div id="tCalcMonthly" class="font-display text-4xl sm:text-5xl font-extrabold text-emerald-400 mt-1.5">81 600 ₽</div>
-              <div class="text-xs text-slate-400 mt-1">Или <b id="tCalcYearly" class="text-white">979 200 ₽</b> в год при загрузке <span id="tCalcHoursWeek">16</span> ч/нед.</div>
-            </div>
-
-            <!-- Структура дохода -->
-            <div class="space-y-2">
-              <div class="flex justify-between text-xs">
-                <span class="text-slate-300">Индивидуальные: <b id="tCalcIndIncome" class="text-white">48 000 ₽</b></span>
-                <span class="text-indigo-300">Мини-группы: <b id="tCalcGrpIncome" class="text-emerald-400">+33 600 ₽</b></span>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-slate-700 overflow-hidden flex">
-                <div id="tCalcBarInd" class="bg-indigo-500 h-full transition-all duration-300" style="width: 59%"></div>
-                <div id="tCalcBarGrp" class="bg-emerald-400 h-full transition-all duration-300" style="width: 41%"></div>
-              </div>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
-              <span class="text-slate-300">Экономия времени на рутине (учет, ДЗ, доски):</span>
-              <span id="tCalcSavedHours" class="font-bold text-indigo-300 shrink-0 ml-2">~16 ч / мес</span>
-            </div>
-
-            <button onclick="openAuthFromLanding('signup', 'tutor')" class="w-full btn-shimmer py-3.5 rounded-xl font-bold text-sm text-white shadow-lg">
-              Создать кабинет репетитора &rarr;
             </button>
           </div>
         </div>
@@ -550,7 +588,7 @@
             Создайте аккаунт прямо сейчас и проведите первый урок на современной платформе.
           </p>
           <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button onclick="openAuthFromLanding('signup')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white text-indigo-700 hover:bg-slate-100 font-bold text-base shadow-xl transition">
+            <button onclick="openAuthFromLanding('signup', 'tutor')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white text-indigo-700 hover:bg-slate-100 font-bold text-base shadow-xl transition">
               Попробовать бесплатно
             </button>
             <button onclick="openAuthFromLanding('login')" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-indigo-950/40 hover:bg-indigo-950/60 border border-white/20 text-white font-semibold text-base transition">
@@ -908,11 +946,11 @@
 
       initScrollAnimations();
       initHeroCanvas();
-      updateStudentCalc();
       updateTutorCalc();
+      updateStudentCalc();
     }
 
-    function openAuthFromLanding(mode = 'signup', role = 'student') {
+    function openAuthFromLanding(mode = 'signup', role = 'tutor') {
       document.getElementById('landingScreen').classList.add('hidden');
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
@@ -933,90 +971,67 @@
       document.getElementById('appShell').classList.remove('hidden');
     }
 
-    // Интерактивный калькулятор на обложке
-    let studentCalcState = { baseRate: 1000, discount: 10 };
+    // Интерактивный калькулятор с настраиваемой ценой
+    let studentCalcDiscount = 10;
+    let tCalcGrpCustom = false;
 
     function switchCalcMode(mode) {
-      const isStudent = mode === 'student';
-      document.getElementById('calcBody-student').classList.toggle('hidden', !isStudent);
-      document.getElementById('calcBody-tutor').classList.toggle('hidden', isStudent);
+      const isTutor = mode === 'tutor';
+      document.getElementById('calcBody-tutor').classList.toggle('hidden', !isTutor);
+      document.getElementById('calcBody-student').classList.toggle('hidden', isTutor);
 
-      document.getElementById('calcTab-student').className = isStudent
+      document.getElementById('calcTab-tutor').className = isTutor
         ? 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition'
         : 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition';
 
-      document.getElementById('calcTab-tutor').className = !isStudent
+      document.getElementById('calcTab-student').className = !isTutor
         ? 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition'
         : 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition';
     }
 
-    function setStudentCalcFormat(fmt) {
-      studentCalcState.baseRate = fmt === 'ind' ? 1000 : 700;
-      document.getElementById('sCalcFmt-ind').className = fmt === 'ind'
-        ? 'p-4 rounded-2xl border-2 border-indigo-500 bg-indigo-500/15 text-left transition'
-        : 'p-4 rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-left transition';
-      document.getElementById('sCalcFmt-grp').className = fmt === 'grp'
-        ? 'p-4 rounded-2xl border-2 border-indigo-500 bg-indigo-500/15 text-left transition'
-        : 'p-4 rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] text-left transition';
-      updateStudentCalc();
-    }
-
-    function setStudentCalcDiscount(disc) {
-      studentCalcState.discount = disc;
-      [0, 10, 15].forEach(d => {
-        const btn = document.getElementById('sCalcDisc-' + d);
-        if (btn) {
-          btn.className = d === disc
-            ? 'py-3 px-2 rounded-xl border-2 border-indigo-500 bg-indigo-500/15 text-xs font-bold text-white transition'
-            : 'py-3 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition';
-        }
-      });
-      updateStudentCalc();
-    }
-
-    function updateStudentCalc() {
-      const range = document.getElementById('sCalcLessonsRange');
-      if (!range) return;
-      const count = parseInt(range.value, 10);
-      const base = studentCalcState.baseRate;
-      const disc = studentCalcState.discount;
-
-      const finalUnit = Math.round(base * (1 - disc / 100));
-      const total = finalUnit * count;
-      const saved = (base - finalUnit) * count;
-
-      document.getElementById('sCalcLessonsVal').textContent = count;
-      document.getElementById('sCalcPerWeek').textContent = (count / 4).toFixed(count % 4 === 0 ? 0 : 1);
-      document.getElementById('sCalcSummaryCount').textContent = count;
-      document.getElementById('sCalcUnitFinal').textContent = finalUnit.toLocaleString('ru-RU') + ' ₽';
-      document.getElementById('sCalcTotalPrice').textContent = total.toLocaleString('ru-RU') + ' ₽';
-
-      const oldEl = document.getElementById('sCalcUnitOld');
-      const badgeEl = document.getElementById('sCalcSaveBadge');
-      if (disc > 0) {
-        oldEl.textContent = base.toLocaleString('ru-RU') + ' ₽';
-        oldEl.classList.remove('hidden');
-        badgeEl.textContent = 'Экономия ' + saved.toLocaleString('ru-RU') + ' ₽';
-        badgeEl.classList.remove('hidden');
-      } else {
-        oldEl.classList.add('hidden');
-        badgeEl.classList.add('hidden');
+    function onTutorRateInputChange() {
+      const input = document.getElementById('tCalcRateInput');
+      const range = document.getElementById('tCalcRateRange');
+      const val = Math.max(0, parseInt(input.value, 10) || 0);
+      if (range) range.value = Math.min(5000, Math.max(500, val));
+      if (!tCalcGrpCustom) {
+        document.getElementById('tCalcGrpRateInput').value = Math.round(val * 0.7);
       }
+      updateTutorCalc();
+    }
+
+    function onTutorRateSliderChange() {
+      const range = document.getElementById('tCalcRateRange');
+      const val = parseInt(range.value, 10) || 1000;
+      document.getElementById('tCalcRateInput').value = val;
+      if (!tCalcGrpCustom) {
+        document.getElementById('tCalcGrpRateInput').value = Math.round(val * 0.7);
+      }
+      updateTutorCalc();
+    }
+
+    function setTutorRatePreset(val) {
+      document.getElementById('tCalcRateInput').value = val;
+      document.getElementById('tCalcRateRange').value = Math.min(5000, Math.max(500, val));
+      if (!tCalcGrpCustom) {
+        document.getElementById('tCalcGrpRateInput').value = Math.round(val * 0.7);
+      }
+      updateTutorCalc();
     }
 
     function updateTutorCalc() {
-      const rateEl = document.getElementById('tCalcRateRange');
-      if (!rateEl) return;
-      const rate = parseInt(rateEl.value, 10);
-      const indWeek = parseInt(document.getElementById('tCalcIndRange').value, 10);
-      const grpWeek = parseInt(document.getElementById('tCalcGrpRange').value, 10);
+      const rateInput = document.getElementById('tCalcRateInput');
+      if (!rateInput) return;
 
-      document.getElementById('tCalcRateVal').textContent = rate.toLocaleString('ru-RU');
+      const rate = Math.max(0, parseInt(rateInput.value, 10) || 0);
+      const grpUnitRate = Math.max(0, parseInt(document.getElementById('tCalcGrpRateInput').value, 10) || 0);
+      const indWeek = parseInt(document.getElementById('tCalcIndRange').value, 10) || 0;
+      const grpWeek = parseInt(document.getElementById('tCalcGrpRange').value, 10) || 0;
+
       document.getElementById('tCalcIndVal').textContent = indWeek;
       document.getElementById('tCalcGrpVal').textContent = grpWeek;
 
       const indMonth = indWeek * rate * 4;
-      const grpUnitRate = Math.round(rate * 0.7);
       const grpMonth = grpWeek * 3 * grpUnitRate * 4;
       const totalMonth = indMonth + grpMonth;
       const totalYear = totalMonth * 12;
@@ -1035,6 +1050,56 @@
       const indPct = totalMonth > 0 ? Math.round((indMonth / totalMonth) * 100) : 100;
       document.getElementById('tCalcBarInd').style.width = indPct + '%';
       document.getElementById('tCalcBarGrp').style.width = (100 - indPct) + '%';
+    }
+
+    function setStudentPricePreset(val) {
+      document.getElementById('sCalcPriceInput').value = val;
+      updateStudentCalc();
+    }
+
+    function setStudentCalcDiscount(disc) {
+      studentCalcDiscount = disc;
+      [0, 10, 15, 20].forEach(d => {
+        const btn = document.getElementById('sCalcDisc-' + d);
+        if (btn) {
+          btn.className = d === disc
+            ? 'py-2.5 px-2 rounded-xl border-2 border-indigo-500 bg-indigo-500/15 text-xs font-bold text-white transition'
+            : 'py-2.5 px-2 rounded-xl border border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300 transition';
+        }
+      });
+      updateStudentCalc();
+    }
+
+    function updateStudentCalc() {
+      const range = document.getElementById('sCalcLessonsRange');
+      const priceInput = document.getElementById('sCalcPriceInput');
+      if (!range || !priceInput) return;
+
+      const count = parseInt(range.value, 10) || 8;
+      const base = Math.max(0, parseInt(priceInput.value, 10) || 0);
+      const disc = studentCalcDiscount;
+
+      const finalUnit = Math.round(base * (1 - disc / 100));
+      const total = finalUnit * count;
+      const saved = (base - finalUnit) * count;
+
+      document.getElementById('sCalcLessonsVal').textContent = count;
+      document.getElementById('sCalcPerWeek').textContent = (count / 4).toFixed(count % 4 === 0 ? 0 : 1);
+      document.getElementById('sCalcSummaryCount').textContent = count;
+      document.getElementById('sCalcUnitFinal').textContent = finalUnit.toLocaleString('ru-RU') + ' ₽';
+      document.getElementById('sCalcTotalPrice').textContent = total.toLocaleString('ru-RU') + ' ₽';
+
+      const oldEl = document.getElementById('sCalcUnitOld');
+      const badgeEl = document.getElementById('sCalcSaveBadge');
+      if (disc > 0 && base > 0) {
+        oldEl.textContent = base.toLocaleString('ru-RU') + ' ₽';
+        oldEl.classList.remove('hidden');
+        badgeEl.textContent = 'Экономия ' + saved.toLocaleString('ru-RU') + ' ₽';
+        badgeEl.classList.remove('hidden');
+      } else {
+        oldEl.classList.add('hidden');
+        badgeEl.classList.add('hidden');
+      }
     }
 
     function initScrollAnimations() {
@@ -1255,7 +1320,7 @@
       state.profile = null;
       document.getElementById('landingAuthButtons').innerHTML = `
         <button onclick="openAuthFromLanding('login')" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/10 transition">Войти</button>
-        <button onclick="openAuthFromLanding('signup')" class="btn-shimmer px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">Попробовать</button>
+        <button onclick="openAuthFromLanding('signup', 'tutor')" class="btn-shimmer px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">Попробовать</button>
       `;
       showLandingScreen();
     }
