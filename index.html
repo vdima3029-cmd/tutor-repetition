@@ -126,11 +126,12 @@
           <span class="font-display font-bold text-xl tracking-tight text-white">TutorSpace</span>
         </a>
 
-        <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+        <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
           <a href="#demo" class="hover:text-white transition">Интерактив</a>
+          <a href="#subjects" class="hover:text-white transition">Предметы</a>
           <a href="#features" class="hover:text-white transition">Возможности</a>
-          <a href="#calculator" class="hover:text-white transition text-indigo-300 font-semibold">Калькулятор</a>
-          <a href="#workflow" class="hover:text-white transition">Как это работает</a>
+          <a href="#calculator" class="hover:text-white transition">Калькулятор</a>
+          <a href="#pricing" class="hover:text-white transition text-indigo-300 font-semibold">Тарифы</a>
         </nav>
 
         <div id="landingAuthButtons" class="flex items-center gap-2.5 sm:gap-3">
@@ -172,8 +173,8 @@
             <span>Попробовать бесплатно</span>
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
           </button>
-          <a href="#calculator" class="w-full sm:w-auto px-8 py-4 rounded-2xl text-base font-semibold bg-white/5 hover:bg-white/10 border border-white/15 text-white transition">
-            Калькулятор дохода ↓
+          <a href="#pricing" class="w-full sm:w-auto px-8 py-4 rounded-2xl text-base font-semibold bg-white/5 hover:bg-white/10 border border-white/15 text-white transition">
+            Смотреть тарифы ↓
           </a>
         </div>
 
@@ -285,8 +286,185 @@
       </div>
     </section>
 
-    <!-- ==================== 2. BENTO-СЕТКА ВОЗМОЖНОСТЕЙ ==================== -->
-    <section id="features" class="py-20 sm:py-28 bg-slate-900/60 border-t border-white/10">
+    <!-- ==================== 2. ИНТЕРАКТИВНЫЙ БЛОК «АДАПТИРУЕТСЯ ПОД ВАШ ПРЕДМЕТ» ==================== -->
+    <section id="subjects" class="py-20 sm:py-24 bg-slate-900/60 border-t border-white/10">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="text-center max-w-2xl mx-auto reveal">
+          <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Гибкое рабочее пространство</span>
+          <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Адаптируется под ваш предмет</h2>
+          <p class="text-slate-400 mt-3 text-base sm:text-lg">Переключайте формат листа, задания и трекер прогресса под специфику ваших уроков.</p>
+        </div>
+
+        <!-- Вкладки предметов -->
+        <div class="reveal mt-8 flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" onclick="switchSubjectTab('math')" id="subjTab-math" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition">
+            Математика и физика
+          </button>
+          <button type="button" onclick="switchSubjectTab('lang')" id="subjTab-lang" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition">
+            Английский и языки
+          </button>
+          <button type="button" onclick="switchSubjectTab('exam')" id="subjTab-exam" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition">
+            Подготовка к ЕГЭ / ОГЭ
+          </button>
+          <button type="button" onclick="switchSubjectTab('code')" id="subjTab-code" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition">
+            Информатика и код
+          </button>
+        </div>
+
+        <!-- Карточка-превью выбранного предмета -->
+        <div class="reveal mt-8 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
+          
+          <!-- Предмет 1: Математика и физика -->
+          <div id="subjPane-math" class="grid lg:grid-cols-12 gap-7 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold">Клетчатая сетка &bull; Графики и формулы</span>
+              <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Чертите графики и разбирайте задачи поверх сетки</h3>
+              <p class="text-slate-300 text-sm leading-relaxed">
+                Идеальная разметка в клетку для алгебры, геометрии и физики. Ученик видит построение осей, парабол и векторов в реальном времени, а после урока забирает готовый конспект себе в кабинет.
+              </p>
+              <ul class="space-y-2 text-xs text-slate-300 pt-1">
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Удобная работа со стилусом iPad и графическим планшетом</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Мгновенное сохранение разбора сложных вариантов</li>
+              </ul>
+              <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+                Открыть доску в клетку &rarr;
+              </button>
+            </div>
+            <div class="lg:col-span-7 rounded-2xl bg-white text-slate-800 p-5 border border-slate-200 board-grid shadow-inner">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-4">
+                <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">Урок: Исследование квадратичной функции</span>
+                <span class="text-[11px] font-semibold text-emerald-600">● Синхронизировано с учеником</span>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-4 items-center">
+                <div class="bg-white/95 p-3 rounded-xl border border-slate-200 shadow-sm">
+                  <svg viewBox="0 0 220 160" class="w-full h-36">
+                    <line x1="20" y1="115" x2="205" y2="115" stroke="#94a3b8" stroke-width="1.5"/>
+                    <line x1="55" y1="15" x2="55" y2="148" stroke="#94a3b8" stroke-width="1.5"/>
+                    <path d="M 65 25 Q 115 185 165 25" fill="none" stroke="#4f46e5" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="115" cy="105" r="4.5" fill="#e11d48"/>
+                    <text x="122" y="102" font-size="11" font-weight="bold" fill="#e11d48">Вершина (2; -1)</text>
+                    <text x="168" y="32" font-size="11" font-weight="bold" fill="#4f46e5">y = x² - 4x + 3</text>
+                  </svg>
+                </div>
+                <div class="space-y-2.5 text-xs">
+                  <div class="p-3 rounded-xl bg-indigo-50/90 border border-indigo-100">
+                    <div class="font-bold text-indigo-900">1. Находим вершину параболы:</div>
+                    <div class="text-slate-700 mt-1 font-mono">x₀ = -b / 2a = 4 / 2 = 2</div>
+                    <div class="text-slate-700 font-mono">y₀ = 4 - 8 + 3 = -1</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-emerald-50/90 border border-emerald-100">
+                    <div class="font-bold text-emerald-900">2. Точки пересечения с Ox:</div>
+                    <div class="text-slate-700 mt-1 font-mono">x₁ = 1, x₂ = 3</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Предмет 2: Английский и языки -->
+          <div id="subjPane-lang" class="hidden grid lg:grid-cols-12 gap-7 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">Лист в линейку &bull; Словарь и грамматика</span>
+              <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Разбирайте тексты, правила и новую лексику</h3>
+              <p class="text-slate-300 text-sm leading-relaxed">
+                Переключите доску в режим линейки для конспектов по грамматике, выписывайте новые фразы и отправляйте ученику интерактивные задания на закрепление слов.
+              </p>
+              <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                Попробовать для языков &rarr;
+              </button>
+            </div>
+            <div class="lg:col-span-7 rounded-2xl bg-white text-slate-800 p-5 border border-slate-200 board-lines shadow-inner space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">Кликни по карточке ниже, чтобы перевести:</span>
+                <span class="text-[11px] text-slate-400">Vocabulary &bull; B2</span>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <button type="button" onclick="toggleLangCard(this, 'To figure out', 'Разобраться / понять')" class="p-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-left transition">
+                  <div class="text-[10px] uppercase font-bold text-indigo-500">Нажми для перевода ↻</div>
+                  <div class="font-display text-base font-bold text-slate-900 mt-1 card-word">To figure out</div>
+                </button>
+                <button type="button" onclick="toggleLangCard(this, 'Keep up the pace', 'Поддерживать темп')" class="p-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition">
+                  <div class="text-[10px] uppercase font-bold text-emerald-600">Нажми для перевода ↻</div>
+                  <div class="font-display text-base font-bold text-slate-900 mt-1 card-word">Keep up the pace</div>
+                </button>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                <b>Grammar rule:</b> Present Perfect используется, когда важен результат к текущему моменту (<i>I have already completed the homework</i>).
+              </div>
+            </div>
+          </div>
+
+          <!-- Предмет 3: Подготовка к ЕГЭ / ОГЭ -->
+          <div id="subjPane-exam" class="hidden grid lg:grid-cols-12 gap-7 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">Шкала прогресса &bull; Пробники и дедлайны</span>
+              <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Контроль подготовки к экзаменам для ученика и родителей</h3>
+              <p class="text-slate-300 text-sm leading-relaxed">
+                Выдавайте пробные варианты с дедлайном, фиксируйте разбор второй части в конспектах и наглядно показывайте рост процента выполненных тем.
+              </p>
+              <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
+                Начать подготовку к ЕГЭ &rarr;
+              </button>
+            </div>
+            <div class="lg:col-span-7 rounded-2xl bg-slate-800/90 border border-white/10 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-slate-400">Прогресс ученика по кодификатору</div>
+                  <div class="font-display text-xl font-bold text-white mt-0.5">Профильная математика &bull; Цель 84+</div>
+                </div>
+                <span class="px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold text-sm">76% пройдено</span>
+              </div>
+              <div class="space-y-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-white/5 flex items-center justify-between">
+                  <span>Задания 1–12 (Первая часть)</span>
+                  <span class="text-emerald-400 font-bold">12 / 12 баллов</span>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5 flex items-center justify-between">
+                  <span>Задание 13 и 15 (Уравнения и неравенства)</span>
+                  <span class="text-emerald-400 font-bold">Зачтено</span>
+                </div>
+                <div class="p-3 rounded-xl bg-white/5 flex items-center justify-between">
+                  <span>Задание 16 (Экономическая задача)</span>
+                  <span class="text-amber-300 font-bold">В работе</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Предмет 4: Информатика и программирование -->
+          <div id="subjPane-code" class="hidden grid lg:grid-cols-12 gap-7 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <span class="inline-block px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold">Алгоритмы &bull; Блок-схемы и разбор кода</span>
+              <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Визуализируйте алгоритмы и проверяйте решения</h3>
+              <p class="text-slate-300 text-sm leading-relaxed">
+                Рисуйте графы, деревья рекурсии и таблицы истинности на доске, а домашние задания с кодом принимайте и комментируйте в единой ленте без потери версий.
+              </p>
+              <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition">
+                Создать класс по IT &rarr;
+              </button>
+            </div>
+            <div class="lg:col-span-7 rounded-2xl bg-slate-950 border border-white/10 p-5 font-mono text-xs space-y-3">
+              <div class="flex items-center justify-between text-slate-400 border-b border-white/10 pb-2">
+                <span>solution.py &bull; Python 3.11</span>
+                <span class="text-emerald-400">✓ Все тесты пройдены</span>
+              </div>
+              <pre class="text-indigo-300 overflow-x-auto leading-relaxed">def count_paths(start, end):
+    if start &gt; end or start == 15:
+        return 0
+    if start == end:
+        return 1
+    return count_paths(start + 1, end) + count_paths(start * 2, end)
+
+print(count_paths(2, 24))  # Результат: 14</pre>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. BENTO-СЕТКА ВОЗМОЖНОСТЕЙ ==================== -->
+    <section id="features" class="py-20 sm:py-24 border-t border-white/10">
       <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="text-center max-w-2xl mx-auto reveal">
           <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Возможности платформы</span>
@@ -338,8 +516,8 @@
       </div>
     </section>
 
-    <!-- ==================== 3. ИНТЕРАКТИВНЫЙ КАЛЬКУЛЯТОР ДЛЯ РЕПЕТИТОРА ==================== -->
-    <section id="calculator" class="py-20 sm:py-28 border-t border-white/10 relative overflow-hidden">
+    <!-- ==================== 4. ИНТЕРАКТИВНЫЙ КАЛЬКУЛЯТОР ДЛЯ РЕПЕТИТОРА ==================== -->
+    <section id="calculator" class="py-20 sm:py-24 bg-slate-900/60 border-t border-white/10 relative overflow-hidden">
       <div class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-600/15 rounded-full blur-3xl"></div>
 
       <div class="relative max-w-6xl mx-auto px-4 sm:px-6">
@@ -348,7 +526,6 @@
           <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Рассчитайте свой доход и стоимость занятий</h2>
           <p class="text-slate-400 mt-4 text-base sm:text-lg">Укажите любую цену за урок — калькулятор мгновенно покажет доход в месяц или сумму абонемента для ученика.</p>
 
-          <!-- Переключатель режимов калькулятора (по умолчанию открыт режим репетитора) -->
           <div class="mt-8 inline-flex bg-slate-900 p-1.5 rounded-2xl border border-white/10 shadow-xl">
             <button type="button" onclick="switchCalcMode('tutor')" id="calcTab-tutor" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow transition">
               Для репетитора: мой доход
@@ -359,11 +536,9 @@
           </div>
         </div>
 
-        <!-- РЕЖИМ 1 (ОСНОВНОЙ): КАЛЬКУЛЯТОР ДОХОДА РЕПЕТИТОРА С ЛЮБОЙ ЦЕНОЙ -->
-        <div id="calcBody-tutor" class="reveal mt-12 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
+        <!-- РЕЖИМ 1 (ОСНОВНОЙ): КАЛЬКУЛЯТОР ДОХОДА РЕПЕТИТОРА -->
+        <div id="calcBody-tutor" class="reveal mt-10 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
           <div class="lg:col-span-7 space-y-7">
-            
-            <!-- 1. Ввод цены за индивидуальный урок + быстрые пресеты + ползунок -->
             <div class="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <label for="tCalcRateInput" class="text-xs font-bold uppercase tracking-wider text-slate-300">1. Ваша цена за 1 индивидуальный урок</label>
@@ -385,7 +560,6 @@
               </div>
             </div>
 
-            <!-- 2. Индивидуальные уроки в неделю -->
             <div>
               <div class="flex items-center justify-between mb-3">
                 <label class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Индивидуальных уроков в неделю</label>
@@ -396,7 +570,6 @@
               <input id="tCalcIndRange" type="range" min="0" max="35" step="1" value="12" oninput="updateTutorCalc()" class="w-full calc-slider" />
             </div>
 
-            <!-- 3. Мини-группы в неделю + редактируемая цена с ученика в группе -->
             <div class="space-y-3">
               <div class="flex items-center justify-between">
                 <label class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Мини-групп в неделю (по 3 ученика)</label>
@@ -416,7 +589,6 @@
             </div>
           </div>
 
-          <!-- Итоговая карточка репетитора -->
           <div class="lg:col-span-5 rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 border border-indigo-500/30 p-7 text-white shadow-xl space-y-6">
             <div>
               <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Прогноз дохода в месяц</div>
@@ -424,7 +596,6 @@
               <div class="text-xs text-slate-400 mt-1.5">Или <b id="tCalcYearly" class="text-white">979 200 ₽</b> в год при загрузке <span id="tCalcHoursWeek">16</span> ч/нед.</div>
             </div>
 
-            <!-- Структура дохода -->
             <div class="space-y-2">
               <div class="flex justify-between text-xs">
                 <span class="text-slate-300">Индивидуальные: <b id="tCalcIndIncome" class="text-white">48 000 ₽</b></span>
@@ -447,11 +618,9 @@
           </div>
         </div>
 
-        <!-- РЕЖИМ 2: КАЛЬКУЛЯТОР АБОНЕМЕНТА ДЛЯ УЧЕНИКА С НАСТРОЙКОЙ ЦЕНЫ -->
-        <div id="calcBody-student" class="hidden mt-12 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
+        <!-- РЕЖИМ 2: КАЛЬКУЛЯТОР АБОНЕМЕНТА ДЛЯ УЧЕНИКА -->
+        <div id="calcBody-student" class="hidden mt-10 rounded-3xl bg-slate-900/90 border border-white/15 p-6 sm:p-10 shadow-2xl backdrop-blur-xl grid lg:grid-cols-12 gap-8 items-center">
           <div class="lg:col-span-7 space-y-7">
-            
-            <!-- 1. Базовая цена 1 занятия (можно вписать любую) -->
             <div class="p-5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <label for="sCalcPriceInput" class="text-xs font-bold uppercase tracking-wider text-slate-300">1. Базовая цена 1 занятия</label>
@@ -470,7 +639,6 @@
               </div>
             </div>
 
-            <!-- 2. Ползунок уроков в месяц -->
             <div>
               <div class="flex items-center justify-between mb-3">
                 <label class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Количество занятий в пакете</label>
@@ -487,7 +655,6 @@
               </div>
             </div>
 
-            <!-- 3. Выбор скидки за абонемент -->
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">3. Скидка при покупке абонемента</label>
               <div class="grid grid-cols-4 gap-2">
@@ -507,7 +674,6 @@
             </div>
           </div>
 
-          <!-- Итоговая карточка ученика -->
           <div class="lg:col-span-5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 p-7 text-white shadow-xl space-y-6">
             <div class="flex items-start justify-between gap-2">
               <div>
@@ -541,15 +707,126 @@
       </div>
     </section>
 
-    <!-- ==================== 4. КАК ЭТО РАБОТАЕТ (ШАГИ) ==================== -->
-    <section id="workflow" class="py-20 sm:py-28 bg-slate-900/60 border-t border-white/10">
+    <!-- ==================== 5. ТАРИФЫ (В ОДИН СЛАЙД — 3 ВАРИАНТА) ==================== -->
+    <section id="pricing" class="py-14 sm:py-16 border-t border-white/10 relative">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6">
+        <!-- Компактная шапка и переключатель периода -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 reveal">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Прозрачные тарифы</span>
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold mt-1.5">Выберите свой темп работы</h2>
+          </div>
+
+          <div class="inline-flex items-center bg-slate-900 p-1 rounded-xl border border-white/10 self-start md:self-auto">
+            <button type="button" onclick="setBillingCycle('monthly')" id="billTab-monthly" class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">
+              Помесячно
+            </button>
+            <button type="button" onclick="setBillingCycle('yearly')" id="billTab-yearly" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+              <span>На год</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">-20%</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 карточки строго в один ряд (один слайд на экране) -->
+        <div class="reveal mt-7 grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+          
+          <!-- Вариант 1: Старт (0 ₽) -->
+          <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-6 flex flex-col justify-between hover:border-white/25 transition">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-display text-lg font-bold text-white">Старт</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300 text-[11px] font-semibold">Бесплатно</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1.5">Для старта и первых онлайн-занятий</p>
+
+              <div class="mt-4 pb-4 border-b border-white/10 flex items-baseline gap-1.5">
+                <span class="font-display text-4xl font-extrabold text-white">0 ₽</span>
+                <span class="text-xs text-slate-400">/ навсегда</span>
+              </div>
+
+              <ul class="mt-4 space-y-2.5 text-xs text-slate-300">
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> До 3 активных учеников</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Интерактивная доска в реальном времени</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Расписание и базовый учет уроков</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Личные кабинеты для учеников</li>
+              </ul>
+            </div>
+
+            <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-6 w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs transition">
+              Начать бесплатно
+            </button>
+          </div>
+
+          <!-- Вариант 2: Репетитор Про (390 ₽ / мес) -->
+          <div class="rounded-2xl bg-gradient-to-b from-indigo-600/25 via-slate-900 to-slate-900 border-2 border-indigo-500 p-6 flex flex-col justify-between shadow-xl shadow-indigo-950/60 relative">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-display text-lg font-bold text-white">Репетитор Про</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-500 text-white text-[11px] font-bold">Популярный</span>
+              </div>
+              <p class="text-xs text-indigo-200 mt-1.5">Для активной частной практики без ограничений</p>
+
+              <div class="mt-4 pb-4 border-b border-white/10 flex items-baseline gap-2">
+                <span id="priceProAmount" class="font-display text-4xl font-extrabold text-white">390 ₽</span>
+                <span class="text-xs text-slate-300">/ мес</span>
+                <span id="priceProOld" class="hidden text-xs text-slate-400 line-through ml-1">390 ₽</span>
+              </div>
+
+              <ul class="mt-4 space-y-2.5 text-xs text-slate-200">
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> <b>Безлимит учеников</b> и занятий</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Сохранение конспектов досок в 1 клик</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Учет абонементов и автосписание баланса</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Домашние задания с проверкой и комментариями</li>
+              </ul>
+            </div>
+
+            <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-6 w-full btn-shimmer py-2.5 rounded-xl text-white font-bold text-xs shadow-lg">
+              Подключить Репетитор Про
+            </button>
+          </div>
+
+          <!-- Вариант 3: Подписка Про (890 ₽ / мес) -->
+          <div class="rounded-2xl bg-white/[0.04] border border-violet-500/40 p-6 flex flex-col justify-between hover:border-violet-400 transition">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-display text-lg font-bold text-white">Подписка Про</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[11px] font-bold">Максимум</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1.5">Для мини-групп, максимального дохода и аналитики</p>
+
+              <div class="mt-4 pb-4 border-b border-white/10 flex items-baseline gap-2">
+                <span id="priceMaxAmount" class="font-display text-4xl font-extrabold text-emerald-400">890 ₽</span>
+                <span class="text-xs text-slate-400">/ мес</span>
+                <span id="priceMaxOld" class="hidden text-xs text-slate-500 line-through ml-1">890 ₽</span>
+              </div>
+
+              <ul class="mt-4 space-y-2.5 text-xs text-slate-300">
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Всё из тарифа «Репетитор Про»</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Проведение <b>мини-групп</b> на общей доске</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Расширенная финансовая аналитика дохода</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Приоритетная поддержка и ранний доступ к новинкам</li>
+              </ul>
+            </div>
+
+            <button onclick="openAuthFromLanding('signup', 'tutor')" class="mt-6 w-full py-2.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/40 border border-violet-500/40 text-violet-200 font-bold text-xs transition">
+              Выбрать Подписку Про
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. КАК ЭТО РАБОТАЕТ (ШАГИ) ==================== -->
+    <section id="workflow" class="py-20 sm:py-24 bg-slate-900/60 border-t border-white/10">
       <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="text-center max-w-2xl mx-auto reveal">
           <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Простой старт</span>
           <h2 class="font-display text-3xl sm:text-5xl font-extrabold mt-3">Запуск за 3 простых шага</h2>
         </div>
 
-        <div class="mt-14 grid md:grid-cols-3 gap-8">
+        <div class="mt-12 grid md:grid-cols-3 gap-8">
           <div class="reveal relative p-8 rounded-3xl bg-white/[0.04] border border-white/10">
             <span class="font-display text-5xl font-extrabold text-indigo-500/30">01</span>
             <h3 class="font-display text-xl font-bold mt-4">Создайте аккаунт</h3>
@@ -577,7 +854,7 @@
       </div>
     </section>
 
-    <!-- ==================== 5. ФИНАЛЬНЫЙ ПРИЗЫВ К ДЕЙСТВИЮ ==================== -->
+    <!-- ==================== 7. ФИНАЛЬНЫЙ ПРИЗЫВ К ДЕЙСТВИЮ ==================== -->
     <section id="scaling" class="py-20 px-4 sm:px-6 border-t border-white/10">
       <div class="reveal max-w-5xl mx-auto rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700 p-8 sm:p-14 text-center relative overflow-hidden shadow-2xl shadow-indigo-900/50">
         <div class="relative z-10 max-w-2xl mx-auto">
@@ -928,7 +1205,7 @@
       w.classList.remove('hidden');
     }
 
-    // ==================== УПРАВЛЕНИЕ ОБЛОЖКОЙ И КАЛЬКУЛЯТОРОМ ====================
+    // ==================== УПРАВЛЕНИЕ ОБЛОЖКОЙ, ПРЕДМЕТАМИ И ТАРИФАМИ ====================
 
     function showLandingScreen() {
       document.getElementById('loadingScreen').classList.add('hidden');
@@ -969,6 +1246,46 @@
     function enterCabinetFromLanding() {
       document.getElementById('landingScreen').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
+    }
+
+    // Переключение вкладок предметов
+    function switchSubjectTab(subj) {
+      ['math', 'lang', 'exam', 'code'].forEach(s => {
+        const pane = document.getElementById('subjPane-' + s);
+        const btn = document.getElementById('subjTab-' + s);
+        if (pane) pane.classList.toggle('hidden', s !== subj);
+        if (btn) {
+          btn.className = s === subj
+            ? 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition'
+            : 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition';
+        }
+      });
+    }
+
+    // Переворот карточек слов в английском
+    function toggleLangCard(btn, enText, ruText) {
+      const wordEl = btn.querySelector('.card-word');
+      if (!wordEl) return;
+      const flipped = btn.dataset.flipped === '1';
+      wordEl.textContent = flipped ? enText : ruText;
+      btn.dataset.flipped = flipped ? '0' : '1';
+    }
+
+    // Переключение периода оплаты в тарифах (390 ₽ и 890 ₽)
+    function setBillingCycle(cycle) {
+      const isYearly = cycle === 'yearly';
+      document.getElementById('billTab-monthly').className = !isYearly
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition'
+        : 'px-4 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+      document.getElementById('billTab-yearly').className = isYearly
+        ? 'px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition flex items-center gap-1.5'
+        : 'px-4 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5';
+
+      document.getElementById('priceProAmount').textContent = isYearly ? '312 ₽' : '390 ₽';
+      document.getElementById('priceProOld').classList.toggle('hidden', !isYearly);
+
+      document.getElementById('priceMaxAmount').textContent = isYearly ? '712 ₽' : '890 ₽';
+      document.getElementById('priceMaxOld').classList.toggle('hidden', !isYearly);
     }
 
     // Интерактивный калькулятор с настраиваемой ценой
@@ -1107,7 +1424,7 @@
         entries.forEach(entry => {
           if (entry.isIntersecting) entry.target.classList.add('visible');
         });
-      }, { threshold: 0.12 });
+      }, { threshold: 0.1 });
       document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
     }
 
