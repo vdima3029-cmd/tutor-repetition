@@ -27,7 +27,6 @@
       background-size: 40px 40px;
     }
 
-    /* Убираем стрелки у числовых инпутов */
     input[type="number"].no-spin::-webkit-inner-spin-button,
     input[type="number"].no-spin::-webkit-outer-spin-button {
       -webkit-appearance: none;
@@ -37,7 +36,6 @@
       -moz-appearance: textfield;
     }
 
-    /* Кастомные ползунки для калькулятора */
     input[type="range"].calc-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -62,7 +60,6 @@
       transform: scale(1.15);
     }
 
-    /* Анимации обложки */
     @keyframes floatSlow {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
       50% { transform: translateY(-12px) rotate(1deg); }
@@ -89,7 +86,6 @@
       box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.45);
     }
 
-    /* Плавное появление блоков при скролле */
     .reveal {
       opacity: 0;
       transform: translateY(28px);
@@ -461,9 +457,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         <div class="mt-14 grid md:grid-cols-3 gap-6">
           <div class="reveal md:col-span-2 p-8 rounded-3xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 hover:border-indigo-500/40 transition group">
-            <h3 class="font-display text-2xl font-bold text-white">Интерактивная доска с вставкой скриншотов и конспектами</h3>
+            <h3 class="font-display text-2xl font-bold text-white">Интерактивная доска с геометрией, листами и вставкой задач</h3>
             <p class="text-slate-300 mt-3 leading-relaxed max-w-xl">
-              Пишите формулы, чертите фигуры и вставляйте скриншоты задач по Cmd+V — ученик видит всё в реальном времени. В конце занятия сохраните доску в один клик.
+              Чертите фигуры, оси координат, создавайте несколько листов в одном уроке и вставляйте скриншоты задач по Cmd+V — ученик видит всё в реальном времени.
             </p>
           </div>
 
@@ -482,9 +478,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           </div>
 
           <div class="reveal md:col-span-2 p-8 rounded-3xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/10 hover:border-amber-500/40 transition group">
-            <h3 class="font-display text-2xl font-bold text-white">Личный кабинет для каждого ученика и родителей</h3>
+            <h3 class="font-display text-2xl font-bold text-white">Персональная доска и кабинет для каждого ученика</h3>
             <p class="text-slate-300 mt-3 leading-relaxed max-w-xl">
-              Каждый ученик регистрируется под своим аккаунтом, видит только свои занятия, остаток оплаченных уроков, шкалу прогресса и кнопку входа на доску в один клик.
+              У каждого ученика есть своя отдельная онлайн-доска, расписание, остаток оплаченных занятий, шкала прогресса и архив конспектов.
             </p>
           </div>
         </div>
@@ -635,7 +631,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       </div>
     </section>
 
-    <!-- ТАРИФЫ В ОДИН СЛАЙД -->
+    <!-- ТАРИФЫ -->
     <section id="pricing" class="py-14 sm:py-16 border-t border-white/10 relative">
       <div class="max-w-6xl mx-auto px-4 sm:px-6">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 reveal">
@@ -689,7 +685,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               </div>
               <ul class="mt-4 space-y-2.5 text-xs text-slate-200">
                 <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> <b>Безлимит учеников</b> и занятий</li>
-                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Сохранение конспектов досок в 1 клик</li>
+                <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Многолистовые доски и сохранение конспектов</li>
                 <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Учет абонементов и автосписание баланса</li>
                 <li class="flex items-center gap-2"><span class="text-emerald-400 font-bold">&#10003;</span> Домашние задания с проверкой и комментариями</li>
               </ul>
@@ -751,7 +747,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           </p>
         </div>
         <div class="space-y-3 pt-8 border-t border-slate-800 text-xs text-slate-300">
-          <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Совместная доска с сохранением конспектов</span></div>
+          <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Отдельная доска с листами для каждого ученика</span></div>
           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-indigo-400"></span><span>Личный кабинет для каждого ученика</span></div>
           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Контроль баланса и домашних работ</span></div>
         </div>
@@ -798,11 +794,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
     </div>
   </div>
 
-  <!-- ==================== 3. ОБНОВЛЁННОЕ РАБОЧЕЕ ПРОСТРАНСТВО (КАБИНЕТЫ) ==================== -->
+  <!-- ==================== 3. РАБОЧЕЕ ПРОСТРАНСТВО (КАБИНЕТЫ) ==================== -->
   <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row bg-slate-100/90">
     
     <!-- Тёмная боковая панель навигации -->
-    <aside class="w-full lg:w-68 lg:w-72 bg-slate-950 text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800">
+    <aside class="w-full lg:w-72 bg-slate-950 text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800">
       <div>
         <div class="h-16 px-6 flex items-center justify-between border-b border-white/10">
           <div class="flex items-center gap-3">
@@ -815,7 +811,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           <button onclick="logout()" class="lg:hidden text-xs font-semibold text-slate-400 hover:text-rose-400">Выйти</button>
         </div>
 
-        <!-- Карточка профиля пользователя -->
         <div class="p-4 mx-4 mt-5 rounded-2xl bg-white/[0.05] border border-white/10">
           <div class="flex items-center gap-3">
             <div id="userAvatar" class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-display font-bold text-sm flex items-center justify-center shrink-0 shadow">U</div>
@@ -829,7 +824,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           </div>
         </div>
 
-        <!-- Меню навигации -->
         <nav id="sidebarNav" class="p-4 space-y-1.5 flex lg:block overflow-x-auto gap-2"></nav>
       </div>
 
@@ -847,7 +841,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
     <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
     <div class="flex-1 min-w-0 flex flex-col">
-      <!-- Верхняя панель контекста -->
       <header class="bg-white border-b border-slate-200/80 px-4 sm:px-8 h-16 flex items-center justify-between gap-4 sticky top-0 z-30">
         <div>
           <h1 id="workspacePageTitle" class="font-display text-lg sm:text-xl font-extrabold text-slate-900">Расписание занятий</h1>
@@ -868,8 +861,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       <!-- ==================== ПАНЕЛЬ РЕПЕТИТОРА ==================== -->
       <main id="tutorView" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
         
-        <!-- 4 Карточки аналитики -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="tutorStatsRow" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm relative overflow-hidden">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Доход всего</span>
@@ -960,7 +952,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         <section id="tutorTab-students" class="hidden grid lg:grid-cols-12 gap-6">
           <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm h-fit">
             <h2 class="font-display text-lg font-bold text-slate-900 mb-1">Добавить ученика</h2>
-            <p class="text-xs text-slate-400 mb-4">Укажите почту ученика — при регистрации его профиль свяжется с вашей карточкой автоматически.</p>
+            <p class="text-xs text-slate-400 mb-4">Укажите почту ученика — при регистрации его профиль свяжется с вашей карточкой и его личной доской автоматически.</p>
             <form onsubmit="createStudent(event)" class="space-y-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Имя и фамилия</label>
@@ -986,8 +978,8 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
           <div class="lg:col-span-8 space-y-4">
             <div class="flex items-center justify-between">
-              <h2 class="font-display text-lg font-bold text-slate-900">База учеников и абонементы</h2>
-              <span class="text-xs text-slate-400">Нажмите «Изменить», чтобы поправить ставку или баланс</span>
+              <h2 class="font-display text-lg font-bold text-slate-900">База учеников и личные доски</h2>
+              <span class="text-xs text-slate-400">У каждого ученика своя отдельная доска</span>
             </div>
             <div id="tutorStudentsList" class="grid sm:grid-cols-2 gap-4"></div>
           </div>
@@ -1038,7 +1030,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
       <!-- ==================== КАБИНЕТ УЧЕНИКА ==================== -->
       <main id="studentView" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
-        <div class="grid md:grid-cols-3 gap-4">
+        <div id="studentStatsRow" class="grid md:grid-cols-3 gap-4">
           <div class="bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-700 text-white p-6 rounded-2xl shadow-md">
             <div class="text-xs uppercase tracking-wider text-indigo-100 font-semibold">Мой баланс уроков</div>
             <div class="flex items-baseline gap-2 mt-2">
@@ -1061,10 +1053,10 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
           <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
             <div>
-              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Онлайн-класс</div>
-              <div class="text-sm font-medium text-slate-700 mt-1">Совместная доска с преподавателем в реальном времени</div>
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Моя личная доска</div>
+              <div class="text-sm font-medium text-slate-700 mt-1">Отдельная совместная доска с преподавателем</div>
             </div>
-            <button onclick="switchStudentTab('board')" class="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-sm transition">Перейти на доску &rarr;</button>
+            <button onclick="openMyPersonalStudentBoard()" class="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-sm transition">Открыть мою доску &rarr;</button>
           </div>
         </div>
 
@@ -1122,11 +1114,14 @@ print(count_paths(2, 24))  # Результат: 14</pre>
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО ПРОСМОТРА КОНСПЕКТА -->
+  <!-- МОДАЛЬНОЕ ОКНО ПРОСМОТРА КОНСПЕКТА (С ПОДДЕРЖКОЙ НЕСКОЛЬКИХ ЛИСТОВ) -->
   <div id="noteModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 id="noteModalTitle" class="font-display font-bold text-lg text-slate-900">Конспект урока</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <h3 id="noteModalTitle" class="font-display font-bold text-lg text-slate-900">Конспект урока</h3>
+          <div id="noteModalPagesNav" class="flex items-center gap-1.5"></div>
+        </div>
         <button onclick="closeNoteModal()" class="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-500 font-bold text-xl">&times;</button>
       </div>
       <div class="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50">
@@ -1563,6 +1558,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         state.session = data.session;
         state.profile = await ensureUserProfile(data.session.user);
 
+        if (state.profile && state.profile.role === 'student') {
+          state.activeBoardLessonId = 'student-room-' + state.profile.id;
+          state.activeBoardLessonTitle = 'Моя личная доска';
+        }
+
         document.getElementById('loadingScreen').classList.add('hidden');
         document.getElementById('landingScreen').classList.add('hidden');
         document.getElementById('authScreen').classList.add('hidden');
@@ -1629,9 +1629,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             <span>Расписание и ДЗ</span>
           </button>
-          <button onclick="switchStudentTab('board')" id="snav-board" class="snav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <button onclick="openMyPersonalStudentBoard()" id="snav-board" class="snav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-            <span>Онлайн-доска</span>
+            <span>Моя онлайн-доска</span>
           </button>
         `;
         switchStudentTab(state.studentTab);
@@ -1640,8 +1640,29 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
     function quickOpenGeneralBoard() {
       if (!state.profile) return;
-      if (state.profile.role === 'tutor') switchTutorTab('board');
-      else switchStudentTab('board');
+      if (state.profile.role === 'tutor') {
+        if (state.activeBoardLessonId === 'general-room' && state.students.length > 0) {
+          openStudentPersonalBoard(state.students[0].id);
+          return;
+        }
+        switchTutorTab('board');
+      } else {
+        openMyPersonalStudentBoard();
+      }
+    }
+
+    function openStudentPersonalBoard(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      state.activeBoardLessonId = 'student-room-' + studentId;
+      state.activeBoardLessonTitle = st ? ('Личная доска: ' + st.full_name) : 'Личная доска ученика';
+      switchTutorTab('board');
+    }
+
+    function openMyPersonalStudentBoard() {
+      if (!state.profile) return;
+      state.activeBoardLessonId = 'student-room-' + state.profile.id;
+      state.activeBoardLessonTitle = 'Моя личная доска';
+      switchStudentTab('board');
     }
 
     function switchTutorTab(tab) {
@@ -1653,6 +1674,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         board: 'Интерактивная доска'
       };
       document.getElementById('workspacePageTitle').textContent = titles[tab] || 'Кабинет репетитора';
+      document.getElementById('tutorStatsRow').classList.toggle('hidden', tab === 'board');
 
       ['schedule', 'students', 'homeworks', 'board'].forEach(t => {
         document.getElementById('tutorTab-' + t).classList.toggle('hidden', t !== tab);
@@ -1668,8 +1690,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
     function switchStudentTab(tab) {
       state.studentTab = tab;
-      const titles = { overview: 'Мой кабинет ученика', board: 'Онлайн-доска занятия' };
+      const titles = { overview: 'Мой кабинет ученика', board: 'Моя онлайн-доска' };
       document.getElementById('workspacePageTitle').textContent = titles[tab] || 'Кабинет ученика';
+      document.getElementById('studentStatsRow').classList.toggle('hidden', tab === 'board');
 
       ['overview', 'board'].forEach(t => {
         document.getElementById('studentTab-' + t).classList.toggle('hidden', t !== tab);
@@ -1763,7 +1786,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       if (st) document.getElementById('lessonPrice').value = st.hourly_rate || 1000;
     }
 
-    // Управление учениками (создание, редактирование, пополнение, удаление)
     async function createStudent(e) {
       e.preventDefault();
       const full_name = document.getElementById('studentName').value.trim();
@@ -1777,7 +1799,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       e.target.reset();
       document.getElementById('studentRate').value = 1000;
       document.getElementById('studentBalance').value = 4;
-      showToast('Ученик добавлен');
+      showToast('Ученик и его личная доска созданы');
       await loadAllData();
     }
 
@@ -1828,7 +1850,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       await loadAllData();
     }
 
-    // Управление уроками (с поддержкой повтора на 4 недели)
     function setLessonFilter(filter) {
       state.lessonFilter = filter;
       ['all', 'scheduled', 'completed'].forEach(f => {
@@ -1882,7 +1903,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       await loadAllData();
     }
 
-    // Управление домашками
     function setHwFilter(filter) {
       state.hwFilter = filter;
       ['all', 'submitted', 'assigned', 'checked'].forEach(f => {
@@ -1963,7 +1983,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, false)" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">Доска</button>
+              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, false)" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">Доска урока</button>
               ${l.status === 'scheduled' ? `<button onclick="completeLesson('${l.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">Проведён</button>` : ''}
               <button onclick="deleteLesson('${l.id}')" title="Удалить занятие" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -1994,10 +2014,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               </div>
               <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold shrink-0 ${low ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${st.balance_lessons} ур.</span>
             </div>
-            <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
-              <button onclick="topUpStudent('${st.id}', 1)" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">+1 урок</button>
-              <button onclick="topUpStudent('${st.id}', 8)" class="flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">+8 абонемент</button>
-              <button onclick="openEditStudentModal('${st.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Изменить</button>
+            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+              <button onclick="openStudentPersonalBoard('${st.id}')" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">Доска ученика</button>
+              <button onclick="topUpStudent('${st.id}', 1)" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">+1 ур.</button>
+              <button onclick="topUpStudent('${st.id}', 8)" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">+8 ур.</button>
+              <button onclick="openEditStudentModal('${st.id}')" class="ml-auto px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Изм.</button>
             </div>
           </div>`;
       }).join('');
@@ -2065,7 +2086,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
             <div class="flex gap-2">
               ${l.board_notes ? `<button onclick="openNoteModal('${l.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100">Конспект</button>` : ''}
-              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, true)" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">На доску</button>
+              <button data-lesson-id="${l.id}" data-lesson-title="${escapeHtml(l.title)}" onclick="openBoardFromBtn(this, true)" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">Доска урока</button>
             </div>
           </div>`).join('');
 
@@ -2086,67 +2107,165 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           </div>`).join('');
     }
 
+    // Просмотр сохранённого конспекта (1 или несколько листов)
+    let activeNotePages = [];
     function openNoteModal(lessonId) {
       const lesson = state.lessons.find(l => l.id === lessonId);
       if (!lesson || !lesson.board_notes) return;
       document.getElementById('noteModalTitle').textContent = 'Конспект: ' + lesson.title;
-      document.getElementById('noteModalImg').src = lesson.board_notes;
+      try {
+        if (lesson.board_notes.trim().startsWith('[')) {
+          activeNotePages = JSON.parse(lesson.board_notes);
+        } else {
+          activeNotePages = [lesson.board_notes];
+        }
+      } catch (_) {
+        activeNotePages = [lesson.board_notes];
+      }
+      renderNoteModalPage(0);
       document.getElementById('noteModal').classList.remove('hidden');
+    }
+
+    function renderNoteModalPage(idx) {
+      const nav = document.getElementById('noteModalPagesNav');
+      if (activeNotePages.length > 1) {
+        nav.innerHTML = activeNotePages.map((_, i) => `
+          <button onclick="renderNoteModalPage(${i})" class="px-2.5 py-1 rounded-lg text-xs font-bold ${i === idx ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">Лист ${i + 1}</button>
+        `).join('');
+      } else {
+        nav.innerHTML = '';
+      }
+      document.getElementById('noteModalImg').src = activeNotePages[idx] || '';
     }
 
     function closeNoteModal() { document.getElementById('noteModal').classList.add('hidden'); }
 
-    // ==================== ПРОКАЧАННАЯ ЭЛЕКТРОННАЯ ДОСКА ====================
+    // ==================== ПРОКАЧАННАЯ ЭЛЕКТРОННАЯ ДОСКА (ГЕОМЕТРИЯ + ЛИСТЫ + ПРИМЕРЫ + ТОЛЩИНА 1-5) ====================
 
     let boardChannel = null;
     let boardState = {
       tool: 'pen',
       color: '#1e293b',
-      size: 3,
+      size: 2, // от 1 до 5
       drawing: false,
+      shiftKey: false,
       startX: 0,
       startY: 0,
       lastX: 0,
       lastY: 0,
       bg: 'board-grid',
       snapshotBeforeShape: null,
-      history: [],
-      savedDataUrl: null
+      roomId: null,
+      pages: [{ id: 1, title: 'Лист 1', dataUrl: null, history: [] }],
+      currentPage: 0,
+      pendingImage: null,
+      inlineTextPos: null
     };
+
+    const SHAPE_TOOLS = ['line', 'arrow', 'rect', 'circle', 'triangle', 'right_triangle', 'axes'];
+
+    function getBoardStorageKey(roomId) {
+      return 'tutorspace_board_v2_' + (roomId || 'general-room');
+    }
+
+    function loadRoomPagesFromStorage(roomId) {
+      if (boardState.roomId === roomId && boardState.pages && boardState.pages.length > 0) {
+        return;
+      }
+      boardState.roomId = roomId;
+      boardState.currentPage = 0;
+      try {
+        const raw = localStorage.getItem(getBoardStorageKey(roomId));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            boardState.pages = parsed.map((p, i) => ({
+              id: p.id || (i + 1),
+              title: p.title || ('Лист ' + (i + 1)),
+              dataUrl: p.dataUrl || null,
+              history: p.dataUrl ? [p.dataUrl] : []
+            }));
+            return;
+          }
+        }
+      } catch (_) {}
+      boardState.pages = [{ id: 1, title: 'Лист 1', dataUrl: null, history: [] }];
+    }
+
+    function persistCurrentRoomPages() {
+      if (!boardState.roomId) return;
+      try {
+        const compact = boardState.pages.map(p => ({ id: p.id, title: p.title, dataUrl: p.dataUrl }));
+        localStorage.setItem(getBoardStorageKey(boardState.roomId), JSON.stringify(compact));
+      } catch (_) {}
+    }
 
     function mountBoard(containerId) {
       const container = document.getElementById(containerId);
+      if (!container) return;
       const isTutor = state.profile && state.profile.role === 'tutor';
-      const isRealLesson = state.activeBoardLessonId && state.activeBoardLessonId !== 'general-room';
+      const isRealLesson = state.activeBoardLessonId && !state.activeBoardLessonId.startsWith('student-room-') && state.activeBoardLessonId !== 'general-room';
 
-      const roomOptions = [
-        `<option value="general-room" ${state.activeBoardLessonId === 'general-room' ? 'selected' : ''}>Общая комната доски</option>`,
-        ...state.lessons.map(l => `<option value="${l.id}" ${state.activeBoardLessonId === l.id ? 'selected' : ''}>Урок: ${escapeHtml(l.title)}</option>`)
-      ].join('');
+      loadRoomPagesFromStorage(state.activeBoardLessonId);
+
+      // Список комнат: для репетитора — личная доска каждого ученика + уроки; для ученика — его личная доска + его уроки
+      let roomOptions = '';
+      if (isTutor) {
+        const studentRooms = state.students.map(st => {
+          const rid = 'student-room-' + st.id;
+          return `<option value="${rid}" ${state.activeBoardLessonId === rid ? 'selected' : ''}>Личная доска: ${escapeHtml(st.full_name)}</option>`;
+        }).join('');
+        const lessonRooms = state.lessons.map(l => {
+          const st = state.students.find(s => s.id === l.student_id);
+          return `<option value="${l.id}" ${state.activeBoardLessonId === l.id ? 'selected' : ''}>Урок: ${escapeHtml(l.title)}${st ? ' (' + escapeHtml(st.full_name) + ')' : ''}</option>`;
+        }).join('');
+        roomOptions = `
+          ${studentRooms ? `<optgroup label="Отдельные доски учеников">${studentRooms}</optgroup>` : ''}
+          ${lessonRooms ? `<optgroup label="Доски конкретных уроков">${lessonRooms}</optgroup>` : ''}
+          <option value="general-room" ${state.activeBoardLessonId === 'general-room' ? 'selected' : ''}>Общая черновая доска</option>
+        `;
+      } else {
+        const myRoomId = 'student-room-' + state.profile.id;
+        const lessonRooms = state.lessons.map(l => `<option value="${l.id}" ${state.activeBoardLessonId === l.id ? 'selected' : ''}>Урок: ${escapeHtml(l.title)}</option>`).join('');
+        roomOptions = `
+          <option value="${myRoomId}" ${state.activeBoardLessonId === myRoomId ? 'selected' : ''}>Моя личная доска с репетитором</option>
+          ${lessonRooms}
+        `;
+      }
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <!-- Панель инструментов доски -->
-          <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <!-- ВЕРХНЯЯ ПАНЕЛЬ: КОМНАТА, РИСОВАНИЕ, ТОЛЩИНА 1-5, ЦВЕТ, ФОН -->
+          <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
-              <select onchange="switchBoardRoom(this.value)" class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-1.5 focus:outline-none">
+              <select onchange="switchBoardRoom(this.value)" class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-1.5 focus:outline-none max-w-[230px]">
                 ${roomOptions}
               </select>
 
-              <div class="h-5 w-px bg-slate-200 mx-1"></div>
+              <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
 
               <button onclick="setBoardTool('pen')" id="toolBtn-pen" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">Карандаш</button>
               <button onclick="setBoardTool('marker')" id="toolBtn-marker" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Маркер</button>
-              <button onclick="setBoardTool('line')" id="toolBtn-line" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Линия</button>
-              <button onclick="setBoardTool('rect')" id="toolBtn-rect" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Рамка</button>
               <button onclick="setBoardTool('text')" id="toolBtn-text" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Текст</button>
               <button onclick="setBoardTool('eraser')" id="toolBtn-eraser" class="btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Ластик</button>
 
-              <div class="flex items-center gap-1.5 px-2">
-                <button onclick="setBoardColor('#1e293b')" class="w-5 h-5 rounded-full bg-slate-800 border-2 border-white shadow"></button>
-                <button onclick="setBoardColor('#4f46e5')" class="w-5 h-5 rounded-full bg-indigo-600 border-2 border-white shadow"></button>
-                <button onclick="setBoardColor('#e11d48')" class="w-5 h-5 rounded-full bg-rose-600 border-2 border-white shadow"></button>
-                <button onclick="setBoardColor('#059669')" class="w-5 h-5 rounded-full bg-emerald-600 border-2 border-white shadow"></button>
+              <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+              <!-- ТОЛЩИНА ЛИНИЙ ОТ 1 ДО 5 -->
+              <div class="flex items-center bg-white border border-slate-200 rounded-xl p-0.5" title="Толщина линии (1–5)">
+                <span class="text-[10px] font-bold text-slate-400 px-1.5 uppercase">Толщ.</span>
+                ${[1, 2, 3, 4, 5].map(sz => `
+                  <button type="button" onclick="setBoardSize(${sz})" id="sizeBtn-${sz}" class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center transition ${boardState.size === sz ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">${sz}</button>
+                `).join('')}
+              </div>
+
+              <!-- ЦВЕТА -->
+              <div class="flex items-center gap-1.5 px-1.5">
+                <button onclick="setBoardColor('#1e293b')" class="w-5 h-5 rounded-full bg-slate-800 border-2 border-white shadow hover:scale-110 transition" title="Чёрный"></button>
+                <button onclick="setBoardColor('#4f46e5')" class="w-5 h-5 rounded-full bg-indigo-600 border-2 border-white shadow hover:scale-110 transition" title="Синий"></button>
+                <button onclick="setBoardColor('#e11d48')" class="w-5 h-5 rounded-full bg-rose-600 border-2 border-white shadow hover:scale-110 transition" title="Красный"></button>
+                <button onclick="setBoardColor('#059669')" class="w-5 h-5 rounded-full bg-emerald-600 border-2 border-white shadow hover:scale-110 transition" title="Зелёный"></button>
+                <button onclick="setBoardColor('#d97706')" class="w-5 h-5 rounded-full bg-amber-600 border-2 border-white shadow hover:scale-110 transition" title="Оранжевый"></button>
               </div>
 
               <select onchange="setBoardBg(this.value)" class="text-xs rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium">
@@ -2157,10 +2276,41 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
+              <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
                 <span>+ Картинка</span>
                 <input type="file" accept="image/*" onchange="handleBoardImageUpload(event)" class="hidden" />
               </label>
+
+              <div class="relative">
+                <button type="button" onclick="toggleExamplesMenu()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 transition">
+                  + Примеры ▾
+                </button>
+                <div id="boardExamplesPopover" class="hidden absolute right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-40 space-y-1">
+                  <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Вставить на текущий лист</div>
+                  <button type="button" onclick="insertExampleTemplate('custom_formula')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 transition">
+                    ✎ Ввести свой пример / формулу...
+                  </button>
+                  <button type="button" onclick="insertExampleTemplate('axes')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    ┼ Координатная плоскость (X, Y)
+                  </button>
+                  <button type="button" onclick="insertExampleTemplate('number_line')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    → Числовая прямая (метод интервалов)
+                  </button>
+                  <button type="button" onclick="insertExampleTemplate('right_tri_demo')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    ⊿ Прямоугольный треугольник ABC
+                  </button>
+                  <button type="button" onclick="insertExampleTemplate('circle_demo')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    ◯ Окружность с центром O и радиусом R
+                  </button>
+                  <button type="button" onclick="insertExampleTemplate('xy_table')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    ▦ Таблица значений функции (x / y)
+                  </button>
+                  <button type="button" onclick="insertExampleTemplate('quad_formulas')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    ∑ Пример: Квадратное уравнение (D, x₁,₂)
+                  </button>
+                </div>
+              </div>
+
               <button onclick="undoBoard()" title="Отменить (Cmd+Z)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">↶ Отмена</button>
               <button onclick="downloadBoardPng()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">PNG</button>
               <button onclick="clearBoard(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition">Очистить</button>
@@ -2168,27 +2318,175 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
           </div>
 
-          <div class="px-4 py-1.5 bg-indigo-50/50 border-b border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-            <span>Подсказка: можно вставить скриншот задачи прямо из буфера обмена (<b>Cmd + V</b>) или отменить штрих (<b>Cmd + Z</b>)</span>
-            <span class="text-emerald-600 font-semibold">● Онлайн-синхронизация активна</span>
+          <!-- ВТОРАЯ ПАНЕЛЬ: ТОЧНАЯ ГЕОМЕТРИЯ -->
+          <div class="px-3 py-2 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">Геометрия:</span>
+              <button onclick="setBoardTool('line')" id="toolBtn-line" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">╱ Линия</button>
+              <button onclick="setBoardTool('arrow')" id="toolBtn-arrow" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">↗ Стрелка</button>
+              <button onclick="setBoardTool('rect')" id="toolBtn-rect" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">▭ Прямоуг.</button>
+              <button onclick="setBoardTool('circle')" id="toolBtn-circle" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">◯ Круг</button>
+              <button onclick="setBoardTool('triangle')" id="toolBtn-triangle" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">△ Треуг.</button>
+              <button onclick="setBoardTool('right_triangle')" id="toolBtn-right_triangle" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">⊿ Прям. △</button>
+              <button onclick="setBoardTool('axes')" id="toolBtn-axes" class="btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">┼ Оси X/Y</button>
+            </div>
+            <span class="text-[11px] text-slate-400 hidden md:inline"><b>Shift</b> — ровный квадрат/круг/угол &bull; <b>Cmd + V</b> — вставить скриншот</span>
           </div>
 
-          <div class="relative w-full overflow-x-auto bg-white">
+          <!-- РАБОЧИЙ ХОЛСТ С ОВЕРЛЕЯМИ ДЛЯ ТЕКСТА И КАРТИНОК -->
+          <div id="boardCanvasWrapper" class="relative w-full overflow-x-auto bg-white select-none">
             <canvas id="liveCanvas" width="1280" height="660" class="w-full h-auto cursor-crosshair touch-none ${boardState.bg}"></canvas>
+
+            <!-- Встроенное поле ввода текста/примера прямо на доске -->
+            <div id="boardInlineTextBox" class="hidden absolute z-30 bg-white rounded-2xl shadow-2xl border-2 border-indigo-500 p-2.5 w-80 space-y-2">
+              <div class="flex flex-wrap gap-1">
+                ${['√', 'x²', 'x³', 'π', '≤', '≥', '≠', 'Δ', '∠', '°', '→', '∞', '½'].map(sym => `
+                  <button type="button" onclick="appendSymbolToBoardInput('${sym}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700">${sym}</button>
+                `).join('')}
+              </div>
+              <textarea id="boardInlineTextarea" rows="2" placeholder="Введите пример, формулу или текст..." class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-sm font-medium focus:outline-none focus:border-indigo-500"></textarea>
+              <div class="flex items-center justify-end gap-1.5">
+                <button type="button" onclick="cancelInlineBoardText()" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100">Отмена</button>
+                <button type="button" onclick="confirmInlineBoardText()" class="px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">Вставить</button>
+              </div>
+            </div>
+
+            <!-- Интерактивная рамка для перемещения и масштабирования картинки -->
+            <div id="boardImagePlacer" class="hidden absolute z-30 border-2 border-dashed border-indigo-600 bg-indigo-500/5 shadow-xl cursor-move" style="left: 40px; top: 40px; width: 320px; height: 200px;">
+              <img id="boardPlacerImg" src="" alt="Превью" class="w-full h-full object-contain pointer-events-none" />
+              <div class="absolute -top-9 left-0 flex items-center gap-1.5 bg-slate-900 text-white px-2.5 py-1 rounded-xl shadow-lg text-[11px] font-semibold whitespace-nowrap">
+                <span>Перетащите и измените размер</span>
+                <button type="button" onclick="commitPlacedImage()" class="px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Закрепить ✓</button>
+                <button type="button" onclick="cancelPlacedImage()" class="px-1.5 py-0.5 rounded-lg bg-white/10 hover:bg-rose-500 text-white">✕</button>
+              </div>
+              <div id="boardImageResizeHandle" class="absolute -right-2 -bottom-2 w-4 h-4 rounded-full bg-indigo-600 border-2 border-white shadow cursor-nwse-resize"></div>
+            </div>
+          </div>
+
+          <!-- НИЖНЯЯ ПАНЕЛЬ ЛИСТОВ (СЛАЙДОВ) -->
+          <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div id="boardSheetsBar" class="flex flex-wrap items-center gap-1.5"></div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-500">
+              <span>Комната: <b class="text-slate-700">${escapeHtml(state.activeBoardLessonTitle)}</b></span>
+              <span class="text-emerald-600 font-semibold">● Онлайн</span>
+            </div>
           </div>
         </div>`;
 
-      restoreBoardCanvas();
+      setBoardTool(boardState.tool);
+      renderBoardSheetsBar();
+      restoreCurrentSheetCanvas();
       initCanvasEvents();
+      initGlobalBoardListenersOnce();
       connectBoardRealtime();
     }
 
+    function renderBoardSheetsBar() {
+      const bar = document.getElementById('boardSheetsBar');
+      if (!bar) return;
+      const tabsHtml = boardState.pages.map((p, idx) => {
+        const active = idx === boardState.currentPage;
+        return `
+          <div class="inline-flex items-center rounded-xl border ${active ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'} overflow-hidden">
+            <button type="button" onclick="switchBoardSheet(${idx}, true)" class="px-3 py-1.5 text-xs font-bold transition">
+              ${escapeHtml(p.title)}
+            </button>
+            ${boardState.pages.length > 1 ? `<button type="button" onclick="deleteBoardSheet(${idx})" title="Удалить лист" class="pr-2 pl-0.5 py-1.5 text-[11px] opacity-75 hover:opacity-100">&times;</button>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      bar.innerHTML = `
+        ${tabsHtml}
+        <button type="button" onclick="addBoardSheet(true)" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-dashed border-indigo-300 text-indigo-700 hover:bg-indigo-50 transition">
+          + Новый лист
+        </button>
+      `;
+    }
+
+    function saveCurrentCanvasToActiveSheet() {
+      const canvas = document.getElementById('liveCanvas');
+      if (!canvas || !boardState.pages[boardState.currentPage]) return;
+      const url = canvas.toDataURL();
+      boardState.pages[boardState.currentPage].dataUrl = url;
+      persistCurrentRoomPages();
+    }
+
+    function pushBoardHistory() {
+      const canvas = document.getElementById('liveCanvas');
+      const sheet = boardState.pages[boardState.currentPage];
+      if (!canvas || !sheet) return;
+      const url = canvas.toDataURL();
+      sheet.dataUrl = url;
+      sheet.history.push(url);
+      if (sheet.history.length > 20) sheet.history.shift();
+      persistCurrentRoomPages();
+    }
+
+    function restoreCurrentSheetCanvas() {
+      const canvas = document.getElementById('liveCanvas');
+      const sheet = boardState.pages[boardState.currentPage];
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (sheet && sheet.dataUrl) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = sheet.dataUrl;
+      }
+    }
+
+    function switchBoardSheet(idx, broadcast = false) {
+      if (idx < 0 || idx >= boardState.pages.length || idx === boardState.currentPage) return;
+      saveCurrentCanvasToActiveSheet();
+      boardState.currentPage = idx;
+      renderBoardSheetsBar();
+      restoreCurrentSheetCanvas();
+      if (broadcast && boardChannel) {
+        boardChannel.send({ type: 'broadcast', event: 'sheet_switch', payload: { index: idx } });
+      }
+    }
+
+    function addBoardSheet(broadcast = false) {
+      saveCurrentCanvasToActiveSheet();
+      const newNum = boardState.pages.length + 1;
+      boardState.pages.push({ id: Date.now(), title: 'Лист ' + newNum, dataUrl: null, history: [] });
+      boardState.currentPage = boardState.pages.length - 1;
+      persistCurrentRoomPages();
+      renderBoardSheetsBar();
+      restoreCurrentSheetCanvas();
+      if (broadcast && boardChannel) {
+        boardChannel.send({ type: 'broadcast', event: 'sheet_add', payload: { title: 'Лист ' + newNum } });
+      }
+      showToast('Добавлен Лист ' + newNum);
+    }
+
+    function deleteBoardSheet(idx) {
+      if (boardState.pages.length <= 1) return;
+      boardState.pages.splice(idx, 1);
+      boardState.pages.forEach((p, i) => { p.title = 'Лист ' + (i + 1); });
+      if (boardState.currentPage >= boardState.pages.length) {
+        boardState.currentPage = boardState.pages.length - 1;
+      }
+      persistCurrentRoomPages();
+      renderBoardSheetsBar();
+      restoreCurrentSheetCanvas();
+      if (boardChannel) broadcastFullBoardSync();
+    }
+
     function switchBoardRoom(roomId) {
-      boardState.savedDataUrl = null;
-      boardState.history = [];
+      saveCurrentCanvasToActiveSheet();
       state.activeBoardLessonId = roomId;
       if (roomId === 'general-room') {
-        state.activeBoardLessonTitle = 'Общая доска';
+        state.activeBoardLessonTitle = 'Общая черновая доска';
+      } else if (roomId.startsWith('student-room-')) {
+        const sid = roomId.replace('student-room-', '');
+        if (state.profile && state.profile.id === sid) {
+          state.activeBoardLessonTitle = 'Моя личная доска';
+        } else {
+          const st = state.students.find(s => s.id === sid);
+          state.activeBoardLessonTitle = st ? ('Личная доска: ' + st.full_name) : 'Личная доска ученика';
+        }
       } else {
         const l = state.lessons.find(item => item.id === roomId);
         state.activeBoardLessonTitle = l ? l.title : 'Урок';
@@ -2197,29 +2495,14 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       mountBoard(targetId);
     }
 
-    function pushBoardHistory() {
-      const canvas = document.getElementById('liveCanvas');
-      if (!canvas) return;
-      const url = canvas.toDataURL();
-      boardState.savedDataUrl = url;
-      boardState.history.push(url);
-      if (boardState.history.length > 20) boardState.history.shift();
-    }
-
-    function restoreBoardCanvas() {
-      const canvas = document.getElementById('liveCanvas');
-      if (!canvas || !boardState.savedDataUrl) return;
-      const img = new Image();
-      img.onload = () => canvas.getContext('2d').drawImage(img, 0, 0);
-      img.src = boardState.savedDataUrl;
-    }
-
     function undoBoard() {
       const canvas = document.getElementById('liveCanvas');
-      if (!canvas || boardState.history.length === 0) return;
-      boardState.history.pop();
-      const prev = boardState.history[boardState.history.length - 1] || null;
-      boardState.savedDataUrl = prev;
+      const sheet = boardState.pages[boardState.currentPage];
+      if (!canvas || !sheet || sheet.history.length === 0) return;
+      sheet.history.pop();
+      const prev = sheet.history[sheet.history.length - 1] || null;
+      sheet.dataUrl = prev;
+      persistCurrentRoomPages();
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (prev) {
@@ -2227,25 +2510,45 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         img.onload = () => ctx.drawImage(img, 0, 0);
         img.src = prev;
       }
+      if (boardChannel) broadcastFullBoardSync();
     }
 
     function downloadBoardPng() {
       const canvas = document.getElementById('liveCanvas');
       if (!canvas) return;
       const link = document.createElement('a');
-      link.download = 'tutorspace-board.png';
+      link.download = `tutorspace-sheet-${boardState.currentPage + 1}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     }
 
     function setBoardTool(tool) {
       boardState.tool = tool;
-      ['pen', 'marker', 'line', 'rect', 'text', 'eraser'].forEach(t => {
+      const allTools = ['pen', 'marker', 'text', 'eraser', ...SHAPE_TOOLS];
+      allTools.forEach(t => {
         const btn = document.getElementById('toolBtn-' + t);
-        if (btn) {
-          btn.className = t === tool
-            ? 'btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition'
+        if (!btn) return;
+        const isShape = SHAPE_TOOLS.includes(t);
+        if (t === tool) {
+          btn.className = isShape
+            ? 'btool px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
+            : 'btool px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm transition';
+        } else {
+          btn.className = isShape
+            ? 'btool px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition'
             : 'btool px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+        }
+      });
+    }
+
+    function setBoardSize(sz) {
+      boardState.size = Math.min(5, Math.max(1, sz));
+      [1, 2, 3, 4, 5].forEach(n => {
+        const btn = document.getElementById('sizeBtn-' + n);
+        if (btn) {
+          btn.className = n === boardState.size
+            ? 'w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center bg-indigo-600 text-white shadow-sm transition'
+            : 'w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center text-slate-600 hover:bg-slate-100 transition';
         }
       });
     }
@@ -2268,6 +2571,23 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
     }
 
+    function constrainShapeCoords(tool, x1, y1, x2, y2, shift) {
+      if (!shift) return { x2, y2 };
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      if (tool === 'line' || tool === 'arrow') {
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const snapped = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+        return { x2: x1 + Math.cos(snapped) * dist, y2: y1 + Math.sin(snapped) * dist };
+      }
+      if (tool === 'rect' || tool === 'circle') {
+        const side = Math.max(Math.abs(dx), Math.abs(dy));
+        return { x2: x1 + (dx >= 0 ? side : -side), y2: y1 + (dy >= 0 ? side : -side) };
+      }
+      return { x2, y2 };
+    }
+
     function drawSegment(x1, y1, x2, y2, color, size, mode) {
       const canvas = document.getElementById('liveCanvas');
       if (!canvas) return;
@@ -2275,12 +2595,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       if (mode === 'eraser') {
         ctx.globalCompositeOperation = 'destination-out';
-        ctx.lineWidth = 30;
+        ctx.lineWidth = 14 + size * 6;
       } else if (mode === 'marker') {
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 0.28;
         ctx.strokeStyle = color;
-        ctx.lineWidth = 18;
+        ctx.lineWidth = 10 + size * 4;
       } else {
         ctx.globalCompositeOperation = 'source-over';
         ctx.strokeStyle = color;
@@ -2295,36 +2615,243 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       const ctx = canvas.getContext('2d');
       ctx.save();
       ctx.strokeStyle = color;
+      ctx.fillStyle = color;
       ctx.lineWidth = size;
       ctx.lineCap = 'round';
-      ctx.beginPath();
+      ctx.lineJoin = 'round';
+
       if (type === 'line') {
+        ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
+        ctx.stroke();
+      } else if (type === 'arrow') {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const headLen = Math.max(12, size * 4.2);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
       } else if (type === 'rect') {
         ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      } else if (type === 'circle') {
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const rx = Math.abs(x2 - x1) / 2;
+        const ry = Math.abs(y2 - y1) / 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (type === 'triangle') {
+        const topX = (x1 + x2) / 2;
+        ctx.beginPath();
+        ctx.moveTo(topX, y1);
+        ctx.lineTo(x1, y2);
+        ctx.lineTo(x2, y2);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (type === 'right_triangle') {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1, y2);
+        ctx.lineTo(x2, y2);
+        ctx.closePath();
+        ctx.stroke();
+        // Маркер прямого угла 90°
+        const m = Math.min(18, Math.abs(x2 - x1) * 0.2, Math.abs(y2 - y1) * 0.2);
+        if (m >= 6) {
+          const sx = x2 >= x1 ? 1 : -1;
+          const sy = y2 >= y1 ? -1 : 1;
+          ctx.beginPath();
+          ctx.moveTo(x1, y2 + sy * m);
+          ctx.lineTo(x1 + sx * m, y2 + sy * m);
+          ctx.lineTo(x1 + sx * m, y2);
+          ctx.stroke();
+        }
+      } else if (type === 'axes') {
+        const minX = Math.min(x1, x2);
+        const maxX = Math.max(x1, x2);
+        const minY = Math.min(y1, y2);
+        const maxY = Math.max(y1, y2);
+        // Привязка центра осей к сетке 24px
+        const cx = Math.round(((minX + maxX) / 2) / 24) * 24;
+        const cy = Math.round(((minY + maxY) / 2) / 24) * 24;
+        if (maxX - minX > 30 && maxY - minY > 30) {
+          // Ось X
+          drawArrowHelper(ctx, minX, cy, maxX, cy, size);
+          // Ось Y
+          drawArrowHelper(ctx, cx, maxY, cx, minY, size);
+          // Деления по сетке 24px
+          ctx.lineWidth = Math.max(1, size - 0.5);
+          for (let tx = cx + 24; tx < maxX - 16; tx += 24) {
+            ctx.beginPath(); ctx.moveTo(tx, cy - 4); ctx.lineTo(tx, cy + 4); ctx.stroke();
+          }
+          for (let tx = cx - 24; tx > minX + 10; tx -= 24) {
+            ctx.beginPath(); ctx.moveTo(tx, cy - 4); ctx.lineTo(tx, cy + 4); ctx.stroke();
+          }
+          for (let ty = cy + 24; ty < maxY - 10; ty += 24) {
+            ctx.beginPath(); ctx.moveTo(cx - 4, ty); ctx.lineTo(cx + 4, ty); ctx.stroke();
+          }
+          for (let ty = cy - 24; ty > minY + 16; ty -= 24) {
+            ctx.beginPath(); ctx.moveTo(cx - 4, ty); ctx.lineTo(cx + 4, ty); ctx.stroke();
+          }
+          ctx.font = '700 15px Inter, sans-serif';
+          ctx.fillText('x', maxX - 14, cy + 18);
+          ctx.fillText('y', cx + 10, minY + 14);
+          ctx.font = '600 13px Inter, sans-serif';
+          ctx.fillText('0', cx - 14, cy + 16);
+        }
       }
-      ctx.stroke();
       ctx.restore();
     }
 
-    function drawTextOnBoard(text, x, y, color) {
+    function drawArrowHelper(ctx, x1, y1, x2, y2, size) {
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const headLen = Math.max(10, size * 3.8);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawTextOnBoard(text, x, y, color, size = 2) {
       const canvas = document.getElementById('liveCanvas');
       if (!canvas || !text) return;
       const ctx = canvas.getContext('2d');
       ctx.save();
       ctx.fillStyle = color;
-      ctx.font = '600 22px Inter, sans-serif';
-      ctx.fillText(text, x, y);
+      const fontSize = 16 + size * 3;
+      ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+      const lines = String(text).split('\n');
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, x, y + idx * (fontSize + 8));
+      });
       ctx.restore();
     }
 
-    function drawImageOnBoard(dataUrl, x = 40, y = 40) {
+    // Встроенный ввод текста и примеров прямо на доске (без prompt)
+    function openInlineBoardText(canvasX, canvasY) {
+      const box = document.getElementById('boardInlineTextBox');
+      const textarea = document.getElementById('boardInlineTextarea');
+      const canvas = document.getElementById('liveCanvas');
+      if (!box || !textarea || !canvas) return;
+
+      boardState.inlineTextPos = { x: canvasX, y: canvasY };
+      const cssLeft = Math.min(canvas.clientWidth - 330, Math.max(12, (canvasX / canvas.width) * canvas.clientWidth));
+      const cssTop = Math.min(canvas.clientHeight - 140, Math.max(12, (canvasY / canvas.height) * canvas.clientHeight));
+
+      box.style.left = cssLeft + 'px';
+      box.style.top = cssTop + 'px';
+      box.classList.remove('hidden');
+      textarea.value = '';
+      setTimeout(() => textarea.focus(), 30);
+    }
+
+    function appendSymbolToBoardInput(sym) {
+      const textarea = document.getElementById('boardInlineTextarea');
+      if (!textarea) return;
+      textarea.value += sym;
+      textarea.focus();
+    }
+
+    function cancelInlineBoardText() {
+      const box = document.getElementById('boardInlineTextBox');
+      if (box) box.classList.add('hidden');
+      boardState.inlineTextPos = null;
+    }
+
+    function confirmInlineBoardText() {
+      const textarea = document.getElementById('boardInlineTextarea');
+      if (!textarea || !boardState.inlineTextPos) return;
+      const txt = textarea.value.trim();
+      const { x, y } = boardState.inlineTextPos;
+      cancelInlineBoardText();
+      if (!txt) return;
+
+      drawTextOnBoard(txt, x, y + 20, boardState.color, boardState.size);
+      pushBoardHistory();
+      if (boardChannel) {
+        boardChannel.send({ type: 'broadcast', event: 'text', payload: { text: txt, x, y: y + 20, color: boardState.color, size: boardState.size } });
+      }
+    }
+
+    // Меню готовых примеров и шаблонов
+    function toggleExamplesMenu() {
+      const pop = document.getElementById('boardExamplesPopover');
+      if (pop) pop.classList.toggle('hidden');
+    }
+
+    function insertExampleTemplate(type) {
+      const pop = document.getElementById('boardExamplesPopover');
+      if (pop) pop.classList.add('hidden');
+      const canvas = document.getElementById('liveCanvas');
+      if (!canvas) return;
+
+      if (type === 'custom_formula') {
+        openInlineBoardText(120, 120);
+        return;
+      }
+
+      const c = boardState.color;
+      const sz = boardState.size;
+
+      if (type === 'axes') {
+        drawShape('axes', 360, 72, 912, 576, c, sz);
+      } else if (type === 'number_line') {
+        drawShape('arrow', 220, 312, 1040, 312, c, sz);
+        [400, 620, 840].forEach(tx => drawShape('line', tx, 300, tx, 324, c, sz));
+        drawTextOnBoard('x', 1020, 344, c, 2);
+      } else if (type === 'right_tri_demo') {
+        drawShape('right_triangle', 380, 160, 760, 480, c, sz);
+        drawTextOnBoard('A', 352, 165, c, 2);
+        drawTextOnBoard('B', 352, 495, c, 2);
+        drawTextOnBoard('C', 772, 495, c, 2);
+      } else if (type === 'circle_demo') {
+        drawShape('circle', 440, 140, 800, 500, c, sz);
+        drawShape('circle', 617, 317, 623, 323, c, 3);
+        drawShape('line', 620, 320, 800, 320, c, sz);
+        drawTextOnBoard('O', 602, 308, c, 2);
+        drawTextOnBoard('R', 705, 308, c, 2);
+      } else if (type === 'xy_table') {
+        const x0 = 280, y0 = 192, cols = 6, cw = 96, rh = 48;
+        drawShape('rect', x0, y0, x0 + cols * cw, y0 + 2 * rh, c, sz);
+        drawShape('line', x0, y0 + rh, x0 + cols * cw, y0 + rh, c, sz);
+        for (let i = 1; i < cols; i++) {
+          drawShape('line', x0 + i * cw, y0, x0 + i * cw, y0 + 2 * rh, c, sz);
+        }
+        drawTextOnBoard('x', x0 + 38, y0 + 32, c, 2);
+        drawTextOnBoard('y', x0 + 38, y0 + rh + 32, c, 2);
+      } else if (type === 'quad_formulas') {
+        drawShape('rect', 240, 120, 860, 310, '#4f46e5', 2);
+        drawTextOnBoard('Квадратное уравнение:  ax² + bx + c = 0', 270, 168, '#1e293b', 2);
+        drawTextOnBoard('Дискриминант:  D = b² - 4ac', 270, 216, '#4f46e5', 2);
+        drawTextOnBoard('Корни:  x₁,₂ = (-b ± √D) / (2a)', 270, 264, '#059669', 2);
+      }
+
+      pushBoardHistory();
+      if (boardChannel) broadcastFullBoardSync();
+      showToast('Шаблон добавлен на лист');
+    }
+
+    // Интерактивная вставка, перемещение и изменение размера картинки
+    function drawImageOnBoard(dataUrl, x = 40, y = 40, w = null, h = null) {
       const canvas = document.getElementById('liveCanvas');
       if (!canvas) return;
       const img = new Image();
       img.onload = () => {
-        canvas.getContext('2d').drawImage(img, x, y);
+        const ctx = canvas.getContext('2d');
+        if (w && h) ctx.drawImage(img, x, y, w, h);
+        else ctx.drawImage(img, x, y);
         pushBoardHistory();
       };
       img.src = dataUrl;
@@ -2335,63 +2862,145 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 680;
+          const maxW = 720;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const off = document.createElement('canvas');
           off.width = Math.round(img.width * scale);
           off.height = Math.round(img.height * scale);
           off.getContext('2d').drawImage(img, 0, 0, off.width, off.height);
-          const compressed = off.toDataURL('image/jpeg', 0.78);
-          drawImageOnBoard(compressed, 50, 50);
-          if (boardChannel) {
-            boardChannel.send({ type: 'broadcast', event: 'image', payload: { dataUrl: compressed, x: 50, y: 50 } });
-          }
-          showToast('Картинка добавлена на доску');
+          const compressed = off.toDataURL('image/jpeg', 0.8);
+          openImagePlacer(compressed, off.width, off.height);
         };
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
 
+    function openImagePlacer(dataUrl, natW, natH) {
+      const placer = document.getElementById('boardImagePlacer');
+      const imgEl = document.getElementById('boardPlacerImg');
+      const canvas = document.getElementById('liveCanvas');
+      if (!placer || !imgEl || !canvas) return;
+
+      const ratio = canvas.clientWidth / canvas.width;
+      const initW = Math.min(canvas.clientWidth * 0.55, Math.max(160, natW * ratio));
+      const initH = initW * (natH / Math.max(1, natW));
+
+      boardState.pendingImage = dataUrl;
+      imgEl.src = dataUrl;
+      placer.style.left = '48px';
+      placer.style.top = '48px';
+      placer.style.width = Math.round(initW) + 'px';
+      placer.style.height = Math.round(initH) + 'px';
+      placer.classList.remove('hidden');
+      initImagePlacerDrag();
+    }
+
+    function initImagePlacerDrag() {
+      const placer = document.getElementById('boardImagePlacer');
+      const handle = document.getElementById('boardImageResizeHandle');
+      if (!placer || !handle || placer.dataset.bound === '1') return;
+      placer.dataset.bound = '1';
+
+      let mode = null, startX = 0, startY = 0, origL = 0, origT = 0, origW = 0, origH = 0;
+
+      placer.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        mode = e.target === handle ? 'resize' : 'drag';
+        startX = e.clientX;
+        startY = e.clientY;
+        origL = parseFloat(placer.style.left) || 0;
+        origT = parseFloat(placer.style.top) || 0;
+        origW = placer.offsetWidth;
+        origH = placer.offsetHeight;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!mode) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (mode === 'drag') {
+          placer.style.left = Math.max(0, origL + dx) + 'px';
+          placer.style.top = Math.max(0, origT + dy) + 'px';
+        } else if (mode === 'resize') {
+          placer.style.width = Math.max(80, origW + dx) + 'px';
+          placer.style.height = Math.max(60, origH + dy) + 'px';
+        }
+      });
+
+      window.addEventListener('mouseup', () => { mode = null; });
+    }
+
+    function commitPlacedImage() {
+      const placer = document.getElementById('boardImagePlacer');
+      const canvas = document.getElementById('liveCanvas');
+      if (!placer || !canvas || !boardState.pendingImage) return;
+
+      const scaleX = canvas.width / canvas.clientWidth;
+      const scaleY = canvas.height / canvas.clientHeight;
+      const x = Math.round((parseFloat(placer.style.left) || 0) * scaleX);
+      const y = Math.round((parseFloat(placer.style.top) || 0) * scaleY);
+      const w = Math.round(placer.offsetWidth * scaleX);
+      const h = Math.round(placer.offsetHeight * scaleY);
+      const dataUrl = boardState.pendingImage;
+
+      cancelPlacedImage();
+      drawImageOnBoard(dataUrl, x, y, w, h);
+      if (boardChannel) {
+        boardChannel.send({ type: 'broadcast', event: 'image', payload: { dataUrl, x, y, w, h } });
+      }
+      showToast('Картинка закреплена на листе');
+    }
+
+    function cancelPlacedImage() {
+      const placer = document.getElementById('boardImagePlacer');
+      if (placer) placer.classList.add('hidden');
+      boardState.pendingImage = null;
+    }
+
     function handleBoardImageUpload(e) {
       const file = e.target.files && e.target.files[0];
       if (file) placeCompressedImageFile(file);
+      e.target.value = '';
     }
 
     function clearBoard(broadcast = false) {
       const canvas = document.getElementById('liveCanvas');
+      const sheet = boardState.pages[boardState.currentPage];
       if (!canvas) return;
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      boardState.savedDataUrl = null;
-      boardState.history = [];
+      if (sheet) {
+        sheet.dataUrl = null;
+        sheet.history = [];
+      }
+      persistCurrentRoomPages();
       if (broadcast && boardChannel) boardChannel.send({ type: 'broadcast', event: 'clear', payload: {} });
     }
 
     function initCanvasEvents() {
       const canvas = document.getElementById('liveCanvas');
+      const wrapper = document.getElementById('boardCanvasWrapper');
       if (!canvas) return;
 
       const start = (e) => {
+        if (e.button && e.button !== 0) return;
         e.preventDefault();
         const pos = getCanvasCoords(canvas, e);
 
         if (boardState.tool === 'text') {
-          const txt = prompt('Введите текст или формулу для вставки на доску:');
-          if (txt && txt.trim()) {
-            drawTextOnBoard(txt.trim(), pos.x, pos.y, boardState.color);
-            pushBoardHistory();
-            if (boardChannel) boardChannel.send({ type: 'broadcast', event: 'text', payload: { text: txt.trim(), x: pos.x, y: pos.y, color: boardState.color } });
-          }
+          openInlineBoardText(pos.x, pos.y);
           return;
         }
 
         boardState.drawing = true;
+        boardState.shiftKey = !!e.shiftKey;
         boardState.startX = pos.x;
         boardState.startY = pos.y;
         boardState.lastX = pos.x;
         boardState.lastY = pos.y;
 
-        if (boardState.tool === 'line' || boardState.tool === 'rect') {
+        if (SHAPE_TOOLS.includes(boardState.tool)) {
           boardState.snapshotBeforeShape = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
         }
       };
@@ -2399,14 +3008,16 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       const move = (e) => {
         if (!boardState.drawing) return;
         e.preventDefault();
+        boardState.shiftKey = !!e.shiftKey;
         const pos = getCanvasCoords(canvas, e);
         const tool = boardState.tool;
 
-        if (tool === 'line' || tool === 'rect') {
+        if (SHAPE_TOOLS.includes(tool)) {
           if (boardState.snapshotBeforeShape) {
             canvas.getContext('2d').putImageData(boardState.snapshotBeforeShape, 0, 0);
           }
-          drawShape(tool, boardState.startX, boardState.startY, pos.x, pos.y, boardState.color, boardState.size);
+          const endPt = constrainShapeCoords(tool, boardState.startX, boardState.startY, pos.x, pos.y, boardState.shiftKey);
+          drawShape(tool, boardState.startX, boardState.startY, endPt.x2, endPt.y2, boardState.color, boardState.size);
         } else {
           drawSegment(boardState.lastX, boardState.lastY, pos.x, pos.y, boardState.color, boardState.size, tool);
           if (boardChannel) {
@@ -2421,15 +3032,37 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
       };
 
-      const end = (e) => {
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+
+      // Перетаскивание файла картинки прямо на доску
+      if (wrapper) {
+        wrapper.addEventListener('dragover', (e) => { e.preventDefault(); });
+        wrapper.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file && file.type.startsWith('image/')) placeCompressedImageFile(file);
+        });
+      }
+    }
+
+    function initGlobalBoardListenersOnce() {
+      if (window._boardGlobalListenersAttached) return;
+      window._boardGlobalListenersAttached = true;
+
+      const finishStroke = (e) => {
         if (!boardState.drawing) return;
+        const canvas = document.getElementById('liveCanvas');
         const tool = boardState.tool;
-        if ((tool === 'line' || tool === 'rect') && boardChannel) {
-          const pos = e.changedTouches ? getCanvasCoords(canvas, { touches: e.changedTouches }) : getCanvasCoords(canvas, e);
+        if (canvas && SHAPE_TOOLS.includes(tool) && boardChannel) {
+          const rawPos = e.changedTouches ? getCanvasCoords(canvas, { touches: e.changedTouches }) : getCanvasCoords(canvas, e);
+          const endPt = constrainShapeCoords(tool, boardState.startX, boardState.startY, rawPos.x, rawPos.y, boardState.shiftKey);
           boardChannel.send({
             type: 'broadcast',
             event: 'shape',
-            payload: { type: tool, x1: boardState.startX, y1: boardState.startY, x2: pos.x, y2: pos.y, color: boardState.color, size: boardState.size }
+            payload: { type: tool, x1: boardState.startX, y1: boardState.startY, x2: endPt.x2, y2: endPt.y2, color: boardState.color, size: boardState.size }
           });
         }
         boardState.drawing = false;
@@ -2437,36 +3070,50 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         pushBoardHistory();
       };
 
-      canvas.addEventListener('mousedown', start);
-      canvas.addEventListener('mousemove', move);
-      window.addEventListener('mouseup', end);
-      canvas.addEventListener('touchstart', start, { passive: false });
-      canvas.addEventListener('touchmove', move, { passive: false });
-      window.addEventListener('touchend', end);
-    }
+      window.addEventListener('mouseup', finishStroke);
+      window.addEventListener('touchend', finishStroke);
 
-    // Горячие клавиши для доски: Cmd+V (вставка картинки) и Cmd+Z (отмена)
-    window.addEventListener('paste', (e) => {
-      const boardVisible = !document.getElementById('tutorTab-board').classList.contains('hidden') || !document.getElementById('studentTab-board').classList.contains('hidden');
-      if (!boardVisible || !e.clipboardData) return;
-      for (const item of e.clipboardData.items) {
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) placeCompressedImageFile(file);
-          break;
+      window.addEventListener('paste', (e) => {
+        const tutorBoardOpen = document.getElementById('tutorTab-board') && !document.getElementById('tutorTab-board').classList.contains('hidden');
+        const stuBoardOpen = document.getElementById('studentTab-board') && !document.getElementById('studentTab-board').classList.contains('hidden');
+        if ((!tutorBoardOpen && !stuBoardOpen) || !e.clipboardData) return;
+        for (const item of e.clipboardData.items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) placeCompressedImageFile(file);
+            break;
+          }
         }
-      }
-    });
+      });
 
-    window.addEventListener('keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        const boardVisible = !document.getElementById('tutorTab-board').classList.contains('hidden') || !document.getElementById('studentTab-board').classList.contains('hidden');
-        if (boardVisible) {
+      window.addEventListener('keydown', (e) => {
+        const tutorBoardOpen = document.getElementById('tutorTab-board') && !document.getElementById('tutorTab-board').classList.contains('hidden');
+        const stuBoardOpen = document.getElementById('studentTab-board') && !document.getElementById('studentTab-board').classList.contains('hidden');
+        if (!tutorBoardOpen && !stuBoardOpen) return;
+
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
           e.preventDefault();
           undoBoard();
+        } else if (e.key === 'Enter' && boardState.pendingImage) {
+          e.preventDefault();
+          commitPlacedImage();
+        } else if (e.key === 'Escape') {
+          if (boardState.pendingImage) cancelPlacedImage();
+          if (boardState.inlineTextPos) cancelInlineBoardText();
         }
-      }
-    });
+      });
+    }
+
+    function broadcastFullBoardSync() {
+      if (!boardChannel) return;
+      saveCurrentCanvasToActiveSheet();
+      const payloadPages = boardState.pages.map(p => ({ id: p.id, title: p.title, dataUrl: p.dataUrl }));
+      boardChannel.send({
+        type: 'broadcast',
+        event: 'sync_state',
+        payload: { pages: payloadPages, currentPage: boardState.currentPage }
+      });
+    }
 
     function connectBoardRealtime() {
       if (!sb) return;
@@ -2474,20 +3121,47 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       boardChannel = sb.channel('room-' + state.activeBoardLessonId)
         .on('broadcast', { event: 'draw' }, ({ payload }) => drawSegment(payload.x1, payload.y1, payload.x2, payload.y2, payload.color, payload.size, payload.mode))
         .on('broadcast', { event: 'shape' }, ({ payload }) => drawShape(payload.type, payload.x1, payload.y1, payload.x2, payload.y2, payload.color, payload.size))
-        .on('broadcast', { event: 'text' }, ({ payload }) => drawTextOnBoard(payload.text, payload.x, payload.y, payload.color))
-        .on('broadcast', { event: 'image' }, ({ payload }) => drawImageOnBoard(payload.dataUrl, payload.x, payload.y))
+        .on('broadcast', { event: 'text' }, ({ payload }) => drawTextOnBoard(payload.text, payload.x, payload.y, payload.color, payload.size || 2))
+        .on('broadcast', { event: 'image' }, ({ payload }) => drawImageOnBoard(payload.dataUrl, payload.x, payload.y, payload.w, payload.h))
         .on('broadcast', { event: 'clear' }, () => clearBoard(false))
-        .subscribe();
+        .on('broadcast', { event: 'sheet_switch' }, ({ payload }) => switchBoardSheet(payload.index, false))
+        .on('broadcast', { event: 'sheet_add' }, () => addBoardSheet(false))
+        .on('broadcast', { event: 'request_sync' }, () => {
+          const hasContent = boardState.pages.some(p => !!p.dataUrl);
+          if (hasContent) broadcastFullBoardSync();
+        })
+        .on('broadcast', { event: 'sync_state' }, ({ payload }) => {
+          if (payload && Array.isArray(payload.pages) && payload.pages.length > 0) {
+            boardState.pages = payload.pages.map((p, i) => ({
+              id: p.id || (i + 1),
+              title: p.title || ('Лист ' + (i + 1)),
+              dataUrl: p.dataUrl || null,
+              history: p.dataUrl ? [p.dataUrl] : []
+            }));
+            boardState.currentPage = Math.min(payload.currentPage || 0, boardState.pages.length - 1);
+            persistCurrentRoomPages();
+            renderBoardSheetsBar();
+            restoreCurrentSheetCanvas();
+          }
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED' && boardChannel) {
+            boardChannel.send({ type: 'broadcast', event: 'request_sync', payload: {} });
+          }
+        });
     }
 
     async function saveBoardSnapshot(btn) {
       if (!sb || !state.activeBoardLessonId) return;
-      const canvas = document.getElementById('liveCanvas');
-      if (!canvas) return;
-      await sb.from('lessons').update({ board_notes: canvas.toDataURL('image/png') }).eq('id', state.activeBoardLessonId);
+      saveCurrentCanvasToActiveSheet();
+      const allDataUrls = boardState.pages.map(p => p.dataUrl).filter(Boolean);
+      const serialized = allDataUrls.length > 1 ? JSON.stringify(allDataUrls) : (allDataUrls[0] || '');
+      if (!serialized) return;
+
+      await sb.from('lessons').update({ board_notes: serialized }).eq('id', state.activeBoardLessonId);
       const old = btn.textContent;
       btn.textContent = 'Сохранено!';
-      showToast('Конспект сохранён в карточку урока');
+      showToast(`Конспект (${allDataUrls.length} л.) сохранён в карточку урока`);
       await loadAllData();
       setTimeout(() => btn.textContent = old, 2000);
     }
