@@ -911,6 +911,200 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         <!-- ВКЛАДКА 1: ПОМИНУТНОЕ РАСПИСАНИЕ НА НЕДЕЛЮ -->
         <section id="tutorTab-schedule" class="space-y-5">
+          <!-- ПЕРЕКЛЮЧАТЕЛЬ ВКЛАДОК ВНУТРИ РАСПИСАНИЯ -->
+          <div class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 shadow-sm">
+            <button type="button" onclick="switchScheduleSubTab('view')" id="schedSubTabBtn-view" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition">
+              Сетка и список уроков
+            </button>
+            <button type="button" onclick="switchScheduleSubTab('create')" id="schedSubTabBtn-create" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+              + Создать урок
+            </button>
+            <button type="button" onclick="switchScheduleSubTab('past')" id="schedSubTabBtn-past" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+              + Внести прошлый урок
+            </button>
+          </div>
+
+          <!-- ФОРМА 1: СОЗДАТЬ УРОК -->
+          <div id="schedSubPane-create" class="hidden bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm max-w-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+              <div>
+                <h2 class="font-display text-lg font-bold text-slate-900">Создать новый урок</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Выберите ученика, предмет, день, точное время и настройку повтора</p>
+              </div>
+              <button type="button" onclick="switchScheduleSubTab('view')" class="text-xs font-semibold text-slate-400 hover:text-slate-700">Закрыть &times;</button>
+            </div>
+
+            <form onsubmit="submitCreateLessonTab(event)" class="space-y-4">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Ученик</label>
+                  <select id="createLessonStudentSelect" required onchange="syncLessonFormRate('create')" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500"></select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Предмет</label>
+                  <select id="createLessonSubject" onchange="toggleCustomSubject('create')" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                    <option value="Математика">Математика</option>
+                    <option value="Алгебра">Алгебра</option>
+                    <option value="Геометрия">Геометрия</option>
+                    <option value="Подготовка к ЕГЭ">Подготовка к ЕГЭ</option>
+                    <option value="Подготовка к ОГЭ">Подготовка к ОГЭ</option>
+                    <option value="Физика">Физика</option>
+                    <option value="Информатика">Информатика</option>
+                    <option value="Русский язык">Русский язык</option>
+                    <option value="Английский язык">Английский язык</option>
+                    <option value="custom">Другой предмет...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="createLessonCustomSubjectBox" class="hidden">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Название предмета</label>
+                <input id="createLessonCustomSubject" type="text" placeholder="Например: Химия или Программирование" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Тема занятия (необязательно)</label>
+                <input id="createLessonTopic" type="text" placeholder="Например: Квадратные уравнения" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <div class="grid sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">День (дата)</label>
+                  <input id="createLessonDate" type="date" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Время начала</label>
+                  <input id="createLessonTime" type="time" value="15:00" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono font-bold focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Цена (₽)</label>
+                  <input id="createLessonPrice" type="number" min="0" value="1000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-indigo-500" />
+                </div>
+              </div>
+
+              <!-- Быстрый выбор дня текущей недели -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] text-slate-400 mr-1">День текущей недели:</span>
+                <button type="button" onclick="pickCurrentWeekDay('create', 0)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Пн</button>
+                <button type="button" onclick="pickCurrentWeekDay('create', 1)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Вт</button>
+                <button type="button" onclick="pickCurrentWeekDay('create', 2)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Ср</button>
+                <button type="button" onclick="pickCurrentWeekDay('create', 3)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Чт</button>
+                <button type="button" onclick="pickCurrentWeekDay('create', 4)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Пт</button>
+                <button type="button" onclick="pickCurrentWeekDay('create', 5)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Сб</button>
+                <button type="button" onclick="pickCurrentWeekDay('create', 6)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-bold text-slate-700 transition">Вс</button>
+              </div>
+
+              <!-- Кнопка повтора каждую неделю -->
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <label class="block text-xs font-bold text-slate-700">Повторять урок каждую неделю?</label>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button type="button" id="createRepeatNoBtn" onclick="setCreateLessonRepeat(false)" class="py-2.5 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition">
+                    Нет, только один раз
+                  </button>
+                  <button type="button" id="createRepeatYesBtn" onclick="setCreateLessonRepeat(true)" class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-100 transition">
+                    Да, каждую неделю
+                  </button>
+                </div>
+                <div id="createRepeatWeeksBox" class="hidden pt-1 flex items-center justify-between gap-3">
+                  <span class="text-xs text-slate-600">На сколько недель вперёд поставить:</span>
+                  <select id="createRepeatWeeksCount" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                    <option value="4">4 недели (1 месяц)</option>
+                    <option value="8">8 недель (2 месяца)</option>
+                    <option value="12">12 недель (3 месяца)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" onclick="switchScheduleSubTab('view')" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                  Отмена
+                </button>
+                <button type="submit" class="px-6 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                  Поставить в расписание
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- ФОРМА 2: ВНЕСТИ ПРОШЛЫЙ УРОК -->
+          <div id="schedSubPane-past" class="hidden bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm max-w-2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+              <div>
+                <h2 class="font-display text-lg font-bold text-slate-900">Внести прошедший урок</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Урок сразу запишется как проведённый и учтётся в статистике дохода</p>
+              </div>
+              <button type="button" onclick="switchScheduleSubTab('view')" class="text-xs font-semibold text-slate-400 hover:text-slate-700">Закрыть &times;</button>
+            </div>
+
+            <form onsubmit="submitPastLessonTab(event)" class="space-y-4">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Ученик</label>
+                  <select id="pastLessonStudentSelect" required onchange="syncLessonFormRate('past')" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500"></select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Предмет</label>
+                  <select id="pastLessonSubject" onchange="toggleCustomSubject('past')" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                    <option value="Математика">Математика</option>
+                    <option value="Алгебра">Алгебра</option>
+                    <option value="Геометрия">Геометрия</option>
+                    <option value="Подготовка к ЕГЭ">Подготовка к ЕГЭ</option>
+                    <option value="Подготовка к ОГЭ">Подготовка к ОГЭ</option>
+                    <option value="Физика">Физика</option>
+                    <option value="Информатика">Информатика</option>
+                    <option value="Русский язык">Русский язык</option>
+                    <option value="Английский язык">Английский язык</option>
+                    <option value="custom">Другой предмет...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="pastLessonCustomSubjectBox" class="hidden">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Название предмета</label>
+                <input id="pastLessonCustomSubject" type="text" placeholder="Введите название предмета" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Тема прошедшего занятия (необязательно)</label>
+                <input id="pastLessonTopic" type="text" placeholder="Например: Разбор пробника" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <div class="grid sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Дата урока</label>
+                  <input id="pastLessonDate" type="date" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Время урока</label>
+                  <input id="pastLessonTime" type="time" value="16:00" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono font-bold focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Стоимость (₽)</label>
+                  <input id="pastLessonPrice" type="number" min="0" value="1000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-emerald-700 focus:outline-none focus:border-indigo-500" />
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 cursor-pointer select-none">
+                <input id="pastLessonDeductBalance" type="checkbox" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+                <span class="text-xs font-semibold text-emerald-950">Списать 1 занятие с баланса ученика (если на абонементе есть уроки)</span>
+              </label>
+
+              <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" onclick="switchScheduleSubTab('view')" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                  Отмена
+                </button>
+                <button type="submit" class="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                  Сохранить как проведённый (+₽)
+                </button>
+              </div>
+            </form>
+          </div>
           <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
               <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl">
@@ -3192,6 +3386,192 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       if (boardChannel) {
         boardChannel.send({ type: 'broadcast', event: 'draw', payload });
       }
+    }
+  // ==================== ДОП. ВКЛАДКИ: СОЗДАТЬ УРОК И ВНЕСТИ ПРОШЛЫЙ ====================
+    let createLessonWeeklyRepeat = false;
+
+    // Автоматически наполняем выпадающие списки учеников в новых вкладках
+    const _basePopulateStudentSelects = populateStudentSelects;
+    populateStudentSelects = function() {
+      _basePopulateStudentSelects();
+      const opts = state.students.map(s =>
+        `<option value="${s.id}">${escapeHtml(s.full_name)} (${s.hourly_rate || 1000} ₽/ч • ост. ${s.balance_lessons || 0})</option>`
+      ).join('') || '<option value="">Сначала добавьте ученика</option>';
+
+      ['createLessonStudentSelect', 'pastLessonStudentSelect'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = opts;
+        if (prev && state.students.some(s => s.id === prev)) sel.value = prev;
+      });
+
+      syncLessonFormRate('create');
+      syncLessonFormRate('past');
+    };
+
+    function switchScheduleSubTab(subTab) {
+      if ((subTab === 'create' || subTab === 'past') && state.students.length === 0) {
+        showToast('Сначала добавьте ученика во вкладке «Ученики и абонементы»');
+        switchTutorTab('students');
+        return;
+      }
+
+      const isView = subTab === 'view';
+      document.getElementById('schedSubPane-create')?.classList.toggle('hidden', subTab !== 'create');
+      document.getElementById('schedSubPane-past')?.classList.toggle('hidden', subTab !== 'past');
+
+      const gridEl = document.getElementById('scheduleGridContainer');
+      const listEl = document.getElementById('scheduleListContainer');
+      if (isView) {
+        gridEl?.classList.toggle('hidden', scheduleViewMode !== 'grid');
+        listEl?.classList.toggle('hidden', scheduleViewMode !== 'list');
+      } else {
+        gridEl?.classList.add('hidden');
+        listEl?.classList.add('hidden');
+      }
+
+      document.getElementById('schedSubTabBtn-view').className = subTab === 'view'
+        ? 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
+        : 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+
+      document.getElementById('schedSubTabBtn-create').className = subTab === 'create'
+        ? 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
+        : 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition';
+
+      document.getElementById('schedSubTabBtn-past').className = subTab === 'past'
+        ? 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition'
+        : 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition';
+
+      if (subTab === 'create') {
+        const dInp = document.getElementById('createLessonDate');
+        if (dInp && !dInp.value) dInp.value = toLocalDateInputStr(new Date());
+        syncLessonFormRate('create');
+      } else if (subTab === 'past') {
+        const dInp = document.getElementById('pastLessonDate');
+        if (dInp && !dInp.value) dInp.value = toLocalDateInputStr(new Date());
+        syncLessonFormRate('past');
+      }
+    }
+
+    function syncLessonFormRate(prefix) {
+      const sel = document.getElementById(prefix + 'LessonStudentSelect');
+      const priceInp = document.getElementById(prefix + 'LessonPrice');
+      if (!sel || !priceInp) return;
+      const st = state.students.find(s => s.id === sel.value);
+      if (st && st.hourly_rate) priceInp.value = st.hourly_rate;
+    }
+
+    function toggleCustomSubject(prefix) {
+      const sel = document.getElementById(prefix + 'LessonSubject');
+      const box = document.getElementById(prefix + 'LessonCustomSubjectBox');
+      if (!sel || !box) return;
+      box.classList.toggle('hidden', sel.value !== 'custom');
+    }
+
+    function pickCurrentWeekDay(prefix, dayIndex) {
+      const days = getWeekDays(scheduleWeekOffset);
+      const dInp = document.getElementById(prefix + 'LessonDate');
+      if (dInp && days[dayIndex]) {
+        dInp.value = toLocalDateInputStr(days[dayIndex]);
+      }
+    }
+
+    function setCreateLessonRepeat(isRepeat) {
+      createLessonWeeklyRepeat = isRepeat;
+      document.getElementById('createRepeatWeeksBox')?.classList.toggle('hidden', !isRepeat);
+
+      document.getElementById('createRepeatNoBtn').className = !isRepeat
+        ? 'py-2.5 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition'
+        : 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-100 transition';
+
+      document.getElementById('createRepeatYesBtn').className = isRepeat
+        ? 'py-2.5 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition'
+        : 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-100 transition';
+    }
+
+    function buildLessonTitle(prefix) {
+      const subjSel = document.getElementById(prefix + 'LessonSubject').value;
+      const customSubj = document.getElementById(prefix + 'LessonCustomSubject')?.value.trim();
+      const subject = subjSel === 'custom' ? (customSubj || 'Занятие') : subjSel;
+      const topic = document.getElementById(prefix + 'LessonTopic')?.value.trim();
+      return topic ? `${subject}: ${topic}` : subject;
+    }
+
+    async function submitCreateLessonTab(e) {
+      e.preventDefault();
+      if (!sb) return;
+      const student_id = document.getElementById('createLessonStudentSelect').value;
+      if (!student_id) return;
+
+      const title = buildLessonTitle('create');
+      const datePart = document.getElementById('createLessonDate').value;
+      const timePart = document.getElementById('createLessonTime').value || '15:00';
+      const price = parseInt(document.getElementById('createLessonPrice').value, 10) || 0;
+
+      const [yy, mm, dd] = datePart.split('-').map(Number);
+      const [hh, min] = timePart.split(':').map(Number);
+      const baseDate = new Date(yy, mm - 1, dd, hh || 0, min || 0, 0, 0);
+
+      const weeksCount = createLessonWeeklyRepeat
+        ? (parseInt(document.getElementById('createRepeatWeeksCount').value, 10) || 4)
+        : 1;
+
+      const rows = [];
+      for (let i = 0; i < weeksCount; i++) {
+        const dt = new Date(baseDate.getTime() + i * 7 * 24 * 60 * 60 * 1000);
+        rows.push({
+          student_id,
+          title,
+          scheduled_at: dt.toISOString(),
+          price,
+          status: 'scheduled'
+        });
+      }
+
+      await sb.from('lessons').insert(rows);
+      document.getElementById('createLessonTopic').value = '';
+      setCreateLessonRepeat(false);
+      switchScheduleSubTab('view');
+      showToast(weeksCount > 1 ? `Урок создан и повторён на ${weeksCount} нед.` : 'Урок добавлен в расписание');
+      await loadAllData();
+    }
+
+    async function submitPastLessonTab(e) {
+      e.preventDefault();
+      if (!sb) return;
+      const student_id = document.getElementById('pastLessonStudentSelect').value;
+      if (!student_id) return;
+
+      const title = buildLessonTitle('past');
+      const datePart = document.getElementById('pastLessonDate').value;
+      const timePart = document.getElementById('pastLessonTime').value || '16:00';
+      const price = parseInt(document.getElementById('pastLessonPrice').value, 10) || 0;
+      const deduct = document.getElementById('pastLessonDeductBalance').checked;
+
+      const [yy, mm, dd] = datePart.split('-').map(Number);
+      const [hh, min] = timePart.split(':').map(Number);
+      const lessonDate = new Date(yy, mm - 1, dd, hh || 0, min || 0, 0, 0);
+
+      await sb.from('lessons').insert([{
+        student_id,
+        title,
+        scheduled_at: lessonDate.toISOString(),
+        price,
+        status: 'completed'
+      }]);
+
+      if (deduct) {
+        const st = state.students.find(s => s.id === student_id);
+        if (st && (st.balance_lessons || 0) > 0) {
+          await sb.from('profiles').update({ balance_lessons: st.balance_lessons - 1 }).eq('id', st.id);
+        }
+      }
+
+      document.getElementById('pastLessonTopic').value = '';
+      switchScheduleSubTab('view');
+      showToast('Прошедший урок внесён и учтён в доходе');
+      await loadAllData();
     }
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
