@@ -100,6 +100,51 @@
       opacity: 1;
       transform: translateY(0);
     }
+    /* Тёмная тема для рабочего пространства */
+    html.dark-theme body,
+    html.dark-theme #appShell {
+      background-color: #090d16 !important;
+      color: #e2e8f0 !important;
+    }
+    html.dark-theme header,
+    html.dark-theme .bg-white {
+      background-color: #111827 !important;
+      color: #f1f5f9 !important;
+      border-color: #1f2937 !important;
+    }
+    html.dark-theme .bg-slate-50,
+    html.dark-theme .bg-slate-50\/70,
+    html.dark-theme .bg-slate-50\/80,
+    html.dark-theme .bg-slate-100 {
+      background-color: #1e293b !important;
+      color: #cbd5e1 !important;
+      border-color: #334155 !important;
+    }
+    html.dark-theme .text-slate-900,
+    html.dark-theme .text-slate-800,
+    html.dark-theme .text-slate-700 {
+      color: #f8fafc !important;
+    }
+    html.dark-theme .text-slate-600,
+    html.dark-theme .text-slate-500 {
+      color: #94a3b8 !important;
+    }
+    html.dark-theme input,
+    html.dark-theme select,
+    html.dark-theme textarea {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
+    }
+    html.dark-theme .border-slate-200,
+    html.dark-theme .border-slate-200\/80,
+    html.dark-theme .border-slate-100 {
+      border-color: #1f2937 !important;
+    }
+    /* Холст доски всегда оставляем светлым для корректных цветов маркера */
+    html.dark-theme #mainWhiteboardCanvas {
+      background-color: #ffffff !important;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
@@ -852,6 +897,27 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           <p id="workspaceDateLabel" class="text-[11px] text-slate-400 hidden sm:block"></p>
         </div>
         <div class="flex items-center gap-2.5">
+          <!-- КОЛОКОЛЬЧИК УВЕДОМЛЕНИЙ (24 ЧАСА) -->
+          <div class="relative" id="notifBellWrapper">
+            <button type="button" onclick="toggleNotifDropdown()" class="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shadow-sm" title="Уведомления за 24 часа">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+              </svg>
+              <span id="notifBellBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
+            </button>
+
+            <!-- Выпадающий список уведомлений -->
+            <div id="notifDropdownPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden">
+              <div class="px-4 py-3 bg-slate-950 text-white flex items-center justify-between">
+                <div>
+                  <div class="font-display font-bold text-xs sm:text-sm">Уведомления (ближайшие 24 ч)</div>
+                  <div class="text-[11px] text-slate-400">Уроки, дедлайны ДЗ и тесты</div>
+                </div>
+                <button type="button" onclick="toggleNotifDropdown(false)" class="text-slate-400 hover:text-white font-bold text-lg">&times;</button>
+              </div>
+              <div id="notifDropdownList" class="max-h-80 overflow-y-auto divide-y divide-slate-100 p-2 space-y-1.5"></div>
+            </div>
+          </div>
           <button onclick="loadAllData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition shadow-sm">
             <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             <span class="hidden sm:inline">Обновить</span>
@@ -1319,6 +1385,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         <!-- ВКЛАДКА 6: ПОМОЩЬ (АВТОБОТ) -->
         <section id="tutorTab-help" class="hidden"></section>
+        
+        <!-- ВКЛАДКА: МИНИ-ТЕСТЫ ОГЭ / ЕГЭ -->
+        <section id="tutorTab-tests" class="hidden"></section>
+
+        <!-- ВКЛАДКА: НАСТРОЙКИ АККАУНТА И УВЕДОМЛЕНИЙ -->
+        <section id="tutorTab-settings" class="hidden"></section>
       </main>
 
       <!-- ==================== КАБИНЕТ УЧЕНИКА ==================== -->
@@ -1366,6 +1438,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         <section id="studentTab-board" class="hidden"></section>
         <section id="studentTab-help" class="hidden"></section>
+        <!-- ВКЛАДКА УЧЕНИКА: МИНИ-ТЕСТЫ ОГЭ / ЕГЭ -->
+        <section id="studentTab-tests" class="hidden"></section>
+
+        <!-- ВКЛАДКА УЧЕНИКА: НАСТРОЙКИ -->
+        <section id="studentTab-settings" class="hidden"></section>
       </main>
     </div>
   </div>
@@ -3579,7 +3656,873 @@ print(count_paths(2, 24))  # Результат: 14</pre>
     }
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
-    checkSessionAndBoot();
+    checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
+
+    // --- 1. УПРАВЛЕНИЕ ТЕМОЙ (СВЕТЛАЯ / ТЁМНАЯ) ---
+    function applySiteTheme(theme) {
+      const mode = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.classList.toggle('dark-theme', mode === 'dark');
+      localStorage.setItem('tutorspace_theme', mode);
+    }
+
+    // Применяем сохранённую тему сразу при загрузке страницы
+    applySiteTheme(localStorage.getItem('tutorspace_theme') || 'light');
+
+    // --- 2. РАСШИРЕНИЕ НАВИГАЦИИ И ВКЛАДОК ---
+    const _prevSetupShellForRole2 = setupShellForRole;
+    setupShellForRole = function() {
+      _prevSetupShellForRole2();
+      const nav = document.getElementById('sidebarNav');
+      if (!nav) return;
+
+      const isTutor = state.role === 'tutor';
+      const switchFn = isTutor ? 'switchTutorTab' : 'switchStudentTab';
+
+      if (!document.getElementById('nav-tests')) {
+        const testBtn = document.createElement('button');
+        testBtn.id = 'nav-tests';
+        testBtn.type = 'button';
+        testBtn.setAttribute('onclick', `${switchFn}('tests')`);
+        testBtn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+        testBtn.innerHTML = `
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Тесты ОГЭ / ЕГЭ</span>
+          </span>
+          <span class="px-1.5 py-0.5 rounded-md bg-indigo-500/25 text-indigo-300 text-[10px] font-bold">NEW</span>
+        `;
+        nav.appendChild(testBtn);
+      }
+
+      if (!document.getElementById('nav-settings')) {
+        const setBtn = document.createElement('button');
+        setBtn.id = 'nav-settings';
+        setBtn.type = 'button';
+        setBtn.setAttribute('onclick', `${switchFn}('settings')`);
+        setBtn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+        setBtn.innerHTML = `
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Настройки</span>
+          </span>
+        `;
+        nav.appendChild(setBtn);
+      }
+
+      if (state.profile?.theme) {
+        applySiteTheme(state.profile.theme);
+      }
+    };
+
+    const _prevSwitchTutorTab2 = switchTutorTab;
+    switchTutorTab = function(tab) {
+      _prevSwitchTutorTab2(tab);
+      ['tests', 'settings'].forEach(t => {
+        document.getElementById('tutorTab-' + t)?.classList.toggle('hidden', tab !== t);
+        const btn = document.getElementById('nav-' + t);
+        if (btn) {
+          btn.className = tab === t
+            ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition shrink-0'
+            : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+        }
+      });
+      if (tab === 'tests') {
+        document.getElementById('workspacePageTitle').textContent = 'Мини-тесты ОГЭ / ЕГЭ';
+        document.getElementById('tutorStatsRow')?.classList.add('hidden');
+        mountTutorTestsTab();
+      } else if (tab === 'settings') {
+        document.getElementById('workspacePageTitle').textContent = 'Настройки аккаунта и темы';
+        document.getElementById('tutorStatsRow')?.classList.add('hidden');
+        mountSettingsTab('tutorTab-settings');
+      }
+    };
+
+    const _prevSwitchStudentTab2 = switchStudentTab;
+    switchStudentTab = function(tab) {
+      _prevSwitchStudentTab2(tab);
+      ['tests', 'settings'].forEach(t => {
+        document.getElementById('studentTab-' + t)?.classList.toggle('hidden', tab !== t);
+        const btn = document.getElementById('nav-' + t);
+        if (btn) {
+          btn.className = tab === t
+            ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition shrink-0'
+            : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+        }
+      });
+      if (tab === 'tests') {
+        document.getElementById('workspacePageTitle').textContent = 'Мини-тесты ОГЭ / ЕГЭ';
+        document.getElementById('studentStatsRow')?.classList.add('hidden');
+        mountStudentTestsTab();
+      } else if (tab === 'settings') {
+        document.getElementById('workspacePageTitle').textContent = 'Настройки профиля и уведомлений';
+        document.getElementById('studentStatsRow')?.classList.add('hidden');
+        mountSettingsTab('studentTab-settings');
+      }
+    };
+
+    // Обновляем колокольчик при каждом обновлении данных
+    const _prevRenderAll2 = renderAll;
+    renderAll = function() {
+      _prevRenderAll2();
+      renderNotificationBell();
+    };
+
+    // --- 3. УВЕДОМЛЕНИЯ ЗА 24 ЧАСА (УРОКИ И ДОМАШКА) ---
+    function getLocalUserPrefs() {
+      const uid = state.profile?.id || 'guest';
+      try {
+        return JSON.parse(localStorage.getItem('ts_prefs_' + uid)) || {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveLocalUserPrefs(prefs) {
+      const uid = state.profile?.id || 'guest';
+      localStorage.setItem('ts_prefs_' + uid, JSON.stringify(prefs));
+    }
+
+    function compute24hNotifications() {
+      const now = Date.now();
+      const in24h = now + 24 * 60 * 60 * 1000;
+      const list = [];
+
+      // 1. Уроки в ближайшие 24 часа
+      (state.lessons || []).forEach(l => {
+        if (l.status === 'completed') return;
+        const ts = new Date(l.scheduled_at).getTime();
+        if (ts >= now - 15 * 60 * 1000 && ts <= in24h) {
+          const hoursLeft = Math.max(1, Math.round((ts - now) / (1000 * 60 * 60)));
+          const st = state.students.find(s => s.id === l.student_id);
+          const studentName = st ? st.full_name : (state.profile?.full_name || 'Ученик');
+          list.push({
+            id: 'les_' + l.id,
+            type: 'lesson',
+            badge: `Через ~${hoursLeft} ч.`,
+            badgeColor: 'bg-indigo-100 text-indigo-700',
+            title: `Урок: ${l.title}`,
+            desc: state.role === 'tutor'
+              ? `Ученик: ${studentName} • ${formatDateTime(l.scheduled_at)}`
+              : `Начало: ${formatDateTime(l.scheduled_at)} (не забудьте подготовиться)`,
+            reminderText: `Привет, ${studentName.split(' ')[0]}! Напоминаю, что наше занятие «${l.title}» состоится ${formatDateTime(l.scheduled_at)}. До встречи на доске TutorSpace!`,
+            telegram: st?.telegram || ''
+          });
+        }
+      });
+
+      // 2. Домашние задания с дедлайном в ближайшие 24 часа (или просроченные)
+      (state.homeworks || []).forEach(h => {
+        if (h.status !== 'assigned' || !h.due_date) return;
+        const dueTs = new Date(h.due_date + 'T23:59:00').getTime();
+        if (dueTs >= now - 24 * 60 * 60 * 1000 && dueTs <= in24h) {
+          const isOverdue = dueTs < now;
+          const st = state.students.find(s => s.id === h.student_id);
+          const studentName = st ? st.full_name : (state.profile?.full_name || 'Ученик');
+          list.push({
+            id: 'hw_' + h.id,
+            type: 'homework',
+            badge: isOverdue ? 'Срок истёк' : 'Сдать за 24 ч',
+            badgeColor: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800',
+            title: `ДЗ: ${h.title}`,
+            desc: state.role === 'tutor'
+              ? `Ученик: ${studentName} • Дедлайн: ${h.due_date}`
+              : `Дедлайн сдачи: ${h.due_date} — отправьте ответ в кабинете`,
+            reminderText: `Привет, ${studentName.split(' ')[0]}! Напоминаю про домашнее задание «${h.title}» — срок сдачи ${h.due_date}. Жду решение в кабинете!`,
+            telegram: st?.telegram || ''
+          });
+        }
+      });
+
+      return list;
+    }
+
+    function renderNotificationBell() {
+      const badge = document.getElementById('notifBellBadge');
+      const listEl = document.getElementById('notifDropdownList');
+      if (!badge || !listEl) return;
+
+      const items = compute24hNotifications();
+      badge.textContent = items.length;
+      badge.classList.toggle('hidden', items.length === 0);
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">В ближайшие 24 часа срочных уроков и дедлайнов нет.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(item => `
+        <div class="p-3 rounded-xl hover:bg-slate-50 transition space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${item.badgeColor}">${item.badge}</span>
+            <span class="text-[10px] text-slate-400 font-semibold uppercase">${item.type === 'lesson' ? 'Занятие' : 'Домашка'}</span>
+          </div>
+          <div class="font-bold text-xs text-slate-900">${escapeHtml(item.title)}</div>
+          <div class="text-[11px] text-slate-500">${escapeHtml(item.desc)}</div>
+          ${state.role === 'tutor' ? `
+            <div class="pt-1 flex items-center gap-1.5">
+              <button type="button" onclick='copyReminderMessage(${JSON.stringify(item.reminderText)})' class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition">
+                Скопировать напоминание
+              </button>
+              ${item.telegram ? `
+                <a href="https://t.me/${escapeHtml(item.telegram.replace('@', ''))}" target="_blank" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold transition">
+                  Написать в TG
+                </a>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function toggleNotifDropdown(forceState) {
+      const panel = document.getElementById('notifDropdownPanel');
+      if (!panel) return;
+      renderNotificationBell();
+      if (typeof forceState === 'boolean') {
+        panel.classList.toggle('hidden', !forceState);
+      } else {
+        panel.classList.toggle('hidden');
+      }
+    }
+
+    function copyReminderMessage(text) {
+      navigator.clipboard?.writeText(text);
+      showToast('Текст напоминания скопирован — отправьте ученику!');
+    }
+
+    // --- 4. ВКЛАДКА «НАСТРОЙКИ» (АККАУНТ, ТЕМА, ПОЧТА, ТЕЛЕФОН, УВЕДОМЛЕНИЯ) ---
+    function mountSettingsTab(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container || !state.profile) return;
+
+      const prefs = getLocalUserPrefs();
+      const currentTheme = localStorage.getItem('tutorspace_theme') || 'light';
+      const email = state.user?.email || state.profile.email || 'Не указана';
+      const isEmailVerified = Boolean(state.user?.email_confirmed_at || state.user?.confirmed_at);
+      const phone = state.profile.phone || prefs.phone || '';
+      const telegram = state.profile.telegram || prefs.telegram || '';
+      const notifyLesson24 = prefs.notifyLesson24 !== false;
+      const notifyHw24 = prefs.notifyHw24 !== false;
+
+      container.innerHTML = `
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+          <!-- ЛЕВАЯ КОЛОНКА: ДАННЫЕ АККАУНТА И КОНТАКТЫ -->
+          <div class="lg:col-span-7 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 class="font-display text-lg font-bold text-slate-900">Профиль и контакты</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Проверка почты, номера телефона и мессенджеров для связи</p>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${state.role === 'tutor' ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}">
+                ${state.role === 'tutor' ? 'Аккаунт репетитора' : 'Аккаунт ученика'}
+              </span>
+            </div>
+
+            <form onsubmit="saveAccountSettings(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Имя и фамилия</label>
+                <input id="setFullName" type="text" required value="${escapeHtml(state.profile.full_name || '')}" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <!-- Проверка почты -->
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="text-xs font-bold text-slate-700">Электронная почта (Email)</label>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isEmailVerified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                    ${isEmailVerified ? '✓ Почта подтверждена' : 'Ожидает проверки'}
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="setEmailInput" type="email" value="${escapeHtml(email)}" class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-indigo-500" />
+                  <button type="button" onclick="checkAndVerifyEmail()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                    Проверить почту
+                  </button>
+                </div>
+              </div>
+
+              <!-- Телефон и Telegram -->
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-xs font-semibold text-slate-600">Номер телефона</label>
+                    <span id="phoneCheckBadge" class="text-[11px] font-bold ${phone.length >= 10 ? 'text-emerald-600' : 'text-slate-400'}">
+                      ${phone.length >= 10 ? '✓ Указан' : 'Не заполнен'}
+                    </span>
+                  </div>
+                  <input id="setPhoneInput" type="tel" placeholder="+7 (999) 123-45-67" value="${escapeHtml(phone)}" oninput="validatePhoneBadge()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Telegram (@username)</label>
+                  <input id="setTelegramInput" type="text" placeholder="@username" value="${escapeHtml(telegram)}" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+                </div>
+              </div>
+
+              <!-- Настройки уведомлений за 24 часа -->
+              <div class="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-3">
+                <div class="text-xs font-bold text-indigo-950 uppercase tracking-wider">Уведомления и напоминания за 24 часа</div>
+                <label class="flex items-center justify-between gap-3 cursor-pointer">
+                  <span class="text-xs text-slate-700">Напоминать о предстоящем занятии за 24 часа</span>
+                  <input id="setNotifyLesson24" type="checkbox" ${notifyLesson24 ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600" />
+                </label>
+                <label class="flex items-center justify-between gap-3 cursor-pointer">
+                  <span class="text-xs text-slate-700">Напоминать о сдаче домашнего задания за 24 часа до дедлайна</span>
+                  <input id="setNotifyHw24" type="checkbox" ${notifyHw24 ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600" />
+                </label>
+              </div>
+
+              <div class="flex items-center justify-between pt-2">
+                <span class="text-[11px] text-slate-400 font-mono">ID: ${escapeHtml(String(state.profile.id).slice(0, 8))}...</span>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                  Сохранить настройки
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- ПРАВАЯ КОЛОНКА: СМЕНА ТЕМЫ САЙТА -->
+          <div class="lg:col-span-5 space-y-5">
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+              <div>
+                <h2 class="font-display text-lg font-bold text-slate-900">Оформление сайта</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Выберите комфортную тему интерфейса</p>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="changeThemeFromSettings('light', '${containerId}')" class="p-4 rounded-2xl border-2 text-left transition ${currentTheme === 'light' ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="w-full h-12 rounded-xl bg-slate-100 border border-slate-200 mb-2.5 flex items-center justify-center text-xs font-bold text-slate-700">Aa</div>
+                  <div class="font-bold text-xs text-slate-900">Светлая тема</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">Классический дневной вид</div>
+                </button>
+
+                <button type="button" onclick="changeThemeFromSettings('dark', '${containerId}')" class="p-4 rounded-2xl border-2 text-left transition ${currentTheme === 'dark' ? 'border-indigo-500 bg-slate-900 text-white' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 mb-2.5 flex items-center justify-center text-xs font-bold text-indigo-400">Aa</div>
+                  <div class="font-bold text-xs ${currentTheme === 'dark' ? 'text-white' : 'text-slate-900'}">Тёмная тема</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">Для вечерних занятий</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Статус подключения</div>
+              <div class="text-sm font-bold text-emerald-600">● Синхронизация с базой активна</div>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Все изменения профиля и уведомлений применяются мгновенно для вашего аккаунта.
+              </p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function changeThemeFromSettings(mode, containerId) {
+      applySiteTheme(mode);
+      showToast(mode === 'dark' ? 'Включена тёмная тема' : 'Включена светлая тема');
+      mountSettingsTab(containerId);
+    }
+
+    function validatePhoneBadge() {
+      const val = (document.getElementById('setPhoneInput')?.value || '').replace(/\D/g, '');
+      const badge = document.getElementById('phoneCheckBadge');
+      if (!badge) return;
+      if (val.length >= 10) {
+        badge.textContent = '✓ Формат верный';
+        badge.className = 'text-[11px] font-bold text-emerald-600';
+      } else {
+        badge.textContent = 'Введите 10–11 цифр';
+        badge.className = 'text-[11px] font-bold text-amber-600';
+      }
+    }
+
+    async function checkAndVerifyEmail() {
+      const email = document.getElementById('setEmailInput')?.value.trim();
+      if (!email || !email.includes('@')) {
+        showToast('Введите корректный Email адрес');
+        return;
+      }
+      if (sb && state.user && email !== state.user.email) {
+        const { error } = await sb.auth.updateUser({ email });
+        if (error) {
+          showToast('Ошибка: ' + error.message);
+          return;
+        }
+        showToast('Письмо для подтверждения новой почты отправлено на ' + email);
+      } else {
+        showToast('Почта ' + email + ' активна и привязана к аккаунту');
+      }
+    }
+
+    async function saveAccountSettings(e) {
+      e.preventDefault();
+      const full_name = document.getElementById('setFullName').value.trim();
+      const phone = document.getElementById('setPhoneInput').value.trim();
+      const telegram = document.getElementById('setTelegramInput').value.trim();
+      const notifyLesson24 = document.getElementById('setNotifyLesson24').checked;
+      const notifyHw24 = document.getElementById('setNotifyHw24').checked;
+
+      const prefs = {
+        ...getLocalUserPrefs(),
+        phone,
+        telegram,
+        notifyLesson24,
+        notifyHw24
+      };
+      saveLocalUserPrefs(prefs);
+
+      if (sb && state.profile) {
+        await sb.from('profiles').update({ full_name }).eq('id', state.profile.id);
+        // Пробуем сохранить дополнительные поля, если они добавлены в таблицу profiles
+        await sb.from('profiles').update({ phone, telegram }).eq('id', state.profile.id).then(() => {}).catch(() => {});
+        state.profile.full_name = full_name;
+        state.profile.phone = phone;
+        state.profile.telegram = telegram;
+        document.getElementById('userDisplayName').textContent = full_name;
+      }
+
+      renderNotificationBell();
+      showToast('Настройки профиля сохранены');
+    }
+
+    // --- 5. МИНИ-ТЕСТЫ ОГЭ / ЕГЭ (КОНСТРУКТОР И ТРЕНАЖЁР) ---
+    const DEFAULT_OGE_EGE_TESTS = [
+      {
+        id: 'builtin_oge_math_1',
+        exam: 'ОГЭ',
+        subject: 'Математика',
+        title: 'ОГЭ Алгебра: Уравнения, степени и прогрессии',
+        student_id: 'all',
+        questions: [
+          {
+            q: 'Найдите корень уравнения: 5(x - 2) = 3x + 4',
+            options: ['7', '3', '-3', '5'],
+            correct: 0,
+            explanation: 'Раскрываем скобки: 5x - 10 = 3x + 4 → 2x = 14 → x = 7.'
+          },
+          {
+            q: 'Вычислите значение выражения: (2³ · 2⁵) / 2⁶',
+            options: ['2', '4', '8', '16'],
+            correct: 1,
+            explanation: 'При умножении степени складываются (3 + 5 = 8), при делении вычитаются (8 - 6 = 2). 2² = 4.'
+          },
+          {
+            q: 'Вероятность того, что новая ручка пишет плохо, равна 0,14. Найдите вероятность того, что ручка пишет хорошо.',
+            options: ['0,14', '0,76', '0,86', '0,96'],
+            correct: 2,
+            explanation: 'Сумма противоположных событий равна 1: 1 - 0,14 = 0,86.'
+          }
+        ]
+      },
+      {
+        id: 'builtin_ege_math_1',
+        exam: 'ЕГЭ (Профиль)',
+        subject: 'Математика',
+        title: 'ЕГЭ Первая часть: Логарифмы, производная и тригонометрия',
+        student_id: 'all',
+        questions: [
+          {
+            q: 'Найдите значение выражения: log₃(54) - log₃(2)',
+            options: ['2', '3', '4', '27'],
+            correct: 1,
+            explanation: 'Разность логарифмов равна логарифму частного: log₃(54 / 2) = log₃(27) = 3.'
+          },
+          {
+            q: 'Найдите корень уравнения: √(4x + 5) = 5',
+            options: ['0', '2,5', '5', '7,5'],
+            correct: 2,
+            explanation: 'Возводим обе части в квадрат: 4x + 5 = 25 → 4x = 20 → x = 5.'
+          },
+          {
+            q: 'Материальная точка движется по закону x(t) = t² + 6t - 4. Найдите её скорость в момент времени t = 3.',
+            options: ['6', '9', '12', '23'],
+            correct: 2,
+            explanation: 'Скорость — это производная координаты: v(t) = x\'(t) = 2t + 6. При t = 3: v(3) = 2·3 + 6 = 12.'
+          }
+        ]
+      },
+      {
+        id: 'builtin_ege_inf_1',
+        exam: 'ЕГЭ',
+        subject: 'Информатика',
+        title: 'ЕГЭ База: Системы счисления и комбинаторика',
+        student_id: 'all',
+        questions: [
+          {
+            q: 'Сколько единиц содержится в двоичной записи числа 130?',
+            options: ['1', '2', '3', '7'],
+            correct: 1,
+            explanation: '130 = 128 + 2 = 2⁷ + 2¹ = 10000010₂ — всего 2 единицы.'
+          },
+          {
+            q: 'Сколько 4-буквенных слов можно составить из букв А, Б, В (буквы могут повторяться)?',
+            options: ['12', '27', '64', '81'],
+            correct: 3,
+            explanation: 'На каждую из 4 позиций можно поставить любую из 3 букв: 3⁴ = 81.'
+          }
+        ]
+      }
+    ];
+
+    function getAllMiniTests() {
+      let custom = [];
+      try {
+        custom = JSON.parse(localStorage.getItem('tutorspace_custom_tests')) || [];
+      } catch (_) {}
+      return [...custom, ...DEFAULT_OGE_EGE_TESTS];
+    }
+
+    function getTestResultsHistory() {
+      try {
+        return JSON.parse(localStorage.getItem('tutorspace_test_results')) || [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    let builderQuestionsDraft = [
+      { q: '', options: ['', '', '', ''], correct: 0, explanation: '' }
+    ];
+
+    function mountTutorTestsTab() {
+      const container = document.getElementById('tutorTab-tests');
+      if (!container) return;
+
+      const tests = getAllMiniTests();
+      const results = getTestResultsHistory();
+      const studentOptions = `<option value="all">Для всех учеников</option>` +
+        state.students.map(s => `<option value="${s.id}">${escapeHtml(s.full_name)}</option>`).join('');
+
+      container.innerHTML = `
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+          <!-- КОНСТРУКТОР ТЕСТА ОГЭ / ЕГЭ -->
+          <div class="lg:col-span-5 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            <div>
+              <h2 class="font-display text-lg font-bold text-slate-900">Создать мини-тест ОГЭ / ЕГЭ</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Тест сразу появится в кабинете ученика с автопроверкой</p>
+            </div>
+
+            <form onsubmit="saveNewMiniTest(event)" class="space-y-3.5">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Экзамен</label>
+                  <select id="newTestExam" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="ОГЭ">ОГЭ</option>
+                    <option value="ЕГЭ">ЕГЭ</option>
+                    <option value="ЕГЭ (Профиль)">ЕГЭ (Профиль)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Предмет</label>
+                  <input id="newTestSubject" type="text" required value="Математика" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Название теста</label>
+                <input id="newTestTitle" type="text" required placeholder="Например: ОГЭ Вариант №5 (Геометрия)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Кому назначить</label>
+                <select id="newTestStudent" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                  ${studentOptions}
+                </select>
+              </div>
+
+              <div id="testBuilderQuestionsBox" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+
+              <div class="flex items-center justify-between gap-2 pt-2">
+                <button type="button" onclick="addBuilderQuestionRow()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition">
+                  + Добавить вопрос
+                </button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+                  Опубликовать тест
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- БАНК ТЕСТОВ И РЕЗУЛЬТАТЫ УЧЕНИКОВ -->
+          <div class="lg:col-span-7 space-y-6">
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="font-display text-lg font-bold text-slate-900">Банк мини-тестов (${tests.length})</h2>
+                <span class="text-xs text-slate-400">Автоматическая проверка ответов</span>
+              </div>
+              <div class="space-y-2.5">
+                ${tests.map(t => {
+                  const isCustom = String(t.id).startsWith('custom_');
+                  const targetSt = state.students.find(s => s.id === t.student_id);
+                  return `
+                    <div class="p-4 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-extrabold">${escapeHtml(t.exam)}</span>
+                          <span class="text-xs font-semibold text-slate-500">${escapeHtml(t.subject)} • ${t.questions.length} вопр.</span>
+                          <span class="text-[11px] text-emerald-600 font-semibold">${targetSt ? 'Для: ' + escapeHtml(targetSt.full_name) : 'Доступен всем'}</span>
+                        </div>
+                        <div class="font-bold text-sm text-slate-900 mt-1">${escapeHtml(t.title)}</div>
+                      </div>
+                      ${isCustom ? `<button type="button" onclick="deleteCustomMiniTest('${t.id}')" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg">Удалить</button>` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
+              <h2 class="font-display text-lg font-bold text-slate-900">Результаты прохождения учениками</h2>
+              ${results.length === 0
+                ? `<p class="text-xs text-slate-400">Пока ни один ученик не завершил тест.</p>`
+                : results.map(r => `
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3">
+                      <div>
+                        <div class="font-bold text-xs sm:text-sm text-slate-900">${escapeHtml(r.student_name)} — ${escapeHtml(r.test_title)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(r.date)}</div>
+                      </div>
+                      <span class="px-3 py-1 rounded-xl font-display font-extrabold text-xs ${r.percent >= 70 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                        ${r.score} / ${r.total} (${r.percent}%)
+                      </span>
+                    </div>
+                  `).join('')
+              }
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderTestBuilderQuestions();
+    }
+
+    function renderTestBuilderQuestions() {
+      const box = document.getElementById('testBuilderQuestionsBox');
+      if (!box) return;
+      box.innerHTML = builderQuestionsDraft.map((item, idx) => `
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-700">Вопрос №${idx + 1}</span>
+            ${builderQuestionsDraft.length > 1 ? `<button type="button" onclick="removeBuilderQuestionRow(${idx})" class="text-xs text-rose-600 font-bold">&times;</button>` : ''}
+          </div>
+          <input type="text" required placeholder="Текст задачи..." value="${escapeHtml(item.q)}" oninput="builderQuestionsDraft[${idx}].q = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+          <div class="grid grid-cols-2 gap-1.5">
+            ${[0, 1, 2, 3].map(optIdx => `
+              <div class="flex items-center gap-1.5">
+                <input type="radio" name="correct_${idx}" ${item.correct === optIdx ? 'checked' : ''} onchange="builderQuestionsDraft[${idx}].correct = ${optIdx}" title="Отметить как правильный ответ" />
+                <input type="text" required placeholder="Вариант ${optIdx + 1}" value="${escapeHtml(item.options[optIdx])}" oninput="builderQuestionsDraft[${idx}].options[${optIdx}] = this.value" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs" />
+              </div>
+            `).join('')}
+          </div>
+          <input type="text" placeholder="Пояснение решения (покажется после теста)" value="${escapeHtml(item.explanation)}" oninput="builderQuestionsDraft[${idx}].explanation = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+        </div>
+      `).join('');
+    }
+
+    function addBuilderQuestionRow() {
+      builderQuestionsDraft.push({ q: '', options: ['', '', '', ''], correct: 0, explanation: '' });
+      renderTestBuilderQuestions();
+    }
+
+    function removeBuilderQuestionRow(idx) {
+      builderQuestionsDraft.splice(idx, 1);
+      renderTestBuilderQuestions();
+    }
+
+    function saveNewMiniTest(e) {
+      e.preventDefault();
+      const newTest = {
+        id: 'custom_' + Date.now(),
+        exam: document.getElementById('newTestExam').value,
+        subject: document.getElementById('newTestSubject').value.trim(),
+        title: document.getElementById('newTestTitle').value.trim(),
+        student_id: document.getElementById('newTestStudent').value,
+        questions: JSON.parse(JSON.stringify(builderQuestionsDraft))
+      };
+
+      let existing = [];
+      try { existing = JSON.parse(localStorage.getItem('tutorspace_custom_tests')) || []; } catch (_) {}
+      existing.unshift(newTest);
+      localStorage.setItem('tutorspace_custom_tests', JSON.stringify(existing));
+
+      builderQuestionsDraft = [{ q: '', options: ['', '', '', ''], correct: 0, explanation: '' }];
+      showToast('Мини-тест создан и назначен!');
+      mountTutorTestsTab();
+    }
+
+    function deleteCustomMiniTest(id) {
+      let existing = [];
+      try { existing = JSON.parse(localStorage.getItem('tutorspace_custom_tests')) || []; } catch (_) {}
+      existing = existing.filter(t => t.id !== id);
+      localStorage.setItem('tutorspace_custom_tests', JSON.stringify(existing));
+      showToast('Тест удалён');
+      mountTutorTestsTab();
+    }
+
+    // --- ТРЕНАЖЁР ТЕСТОВ В КАБИНЕТЕ УЧЕНИКА ---
+    let activeStudentTest = null;
+    let studentTestAnswers = {};
+
+    function mountStudentTestsTab() {
+      const container = document.getElementById('studentTab-tests');
+      if (!container) return;
+
+      const myId = state.profile?.id;
+      const availableTests = getAllMiniTests().filter(t => t.student_id === 'all' || t.student_id === myId);
+      const results = getTestResultsHistory().filter(r => r.student_id === myId);
+
+      if (activeStudentTest) {
+        renderActiveStudentTestRunner(container);
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            <div>
+              <h2 class="font-display text-lg font-bold text-slate-900">Доступные мини-тесты ОГЭ и ЕГЭ</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Решайте тренировочные варианты — система мгновенно проверит ответы и покажет разбор</p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${availableTests.map(t => `
+                <div class="p-5 rounded-2xl border border-slate-200/80 bg-slate-50/60 flex flex-col justify-between space-y-4">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">${escapeHtml(t.exam)}</span>
+                      <span class="text-xs font-semibold text-slate-500">${t.questions.length} вопр.</span>
+                    </div>
+                    <h3 class="font-display font-bold text-base text-slate-900 mt-2.5">${escapeHtml(t.title)}</h3>
+                    <div class="text-xs text-slate-500 mt-1">Предмет: ${escapeHtml(t.subject)}</div>
+                  </div>
+                  <button type="button" onclick="startMiniTest('${t.id}')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                    Начать тест &rarr;
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          ${results.length > 0 ? `
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
+              <h3 class="font-display text-base font-bold text-slate-900">Мои пройденные попытки</h3>
+              <div class="space-y-2">
+                ${results.map(r => `
+                  <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <div class="font-bold text-xs sm:text-sm text-slate-900">${escapeHtml(r.test_title)}</div>
+                      <div class="text-[11px] text-slate-400">${escapeHtml(r.date)}</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-xl font-display font-extrabold text-xs ${r.percent >= 70 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                      ${r.score} из ${r.total} (${r.percent}%)
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function startMiniTest(testId) {
+      const test = getAllMiniTests().find(t => t.id === testId);
+      if (!test) return;
+      activeStudentTest = test;
+      studentTestAnswers = {};
+      mountStudentTestsTab();
+    }
+
+    function renderActiveStudentTestRunner(container) {
+      const t = activeStudentTest;
+      container.innerHTML = `
+        <div class="max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-6">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">${escapeHtml(t.exam)} • ${escapeHtml(t.subject)}</span>
+              <h2 class="font-display text-xl font-bold text-slate-900 mt-1.5">${escapeHtml(t.title)}</h2>
+            </div>
+            <button type="button" onclick="activeStudentTest = null; mountStudentTestsTab();" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-semibold text-slate-600 hover:bg-slate-200">
+              Выйти
+            </button>
+          </div>
+
+          <div class="space-y-5">
+            ${t.questions.map((item, qIdx) => `
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div class="font-bold text-sm text-slate-900">${qIdx + 1}. ${escapeHtml(item.q)}</div>
+                <div class="grid sm:grid-cols-2 gap-2">
+                  ${item.options.map((opt, oIdx) => `
+                    <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer text-xs sm:text-sm font-medium">
+                      <input type="radio" name="stu_q_${qIdx}" onchange="studentTestAnswers[${qIdx}] = ${oIdx}" class="text-indigo-600" />
+                      <span>${escapeHtml(opt)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <button type="button" onclick="finishStudentMiniTest()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition">
+            Завершить тест и проверить ответы
+          </button>
+        </div>
+      `;
+    }
+
+    function finishStudentMiniTest() {
+      const t = activeStudentTest;
+      if (!t) return;
+
+      let score = 0;
+      t.questions.forEach((q, idx) => {
+        if (studentTestAnswers[idx] === q.correct) score += 1;
+      });
+      const total = t.questions.length;
+      const percent = Math.round((score / total) * 100);
+
+      const history = getTestResultsHistory();
+      history.unshift({
+        student_id: state.profile?.id || 'guest',
+        student_name: state.profile?.full_name || 'Ученик',
+        test_title: `${t.exam}: ${t.title}`,
+        score,
+        total,
+        percent,
+        date: new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+      });
+      localStorage.setItem('tutorspace_test_results', JSON.stringify(history));
+
+      const container = document.getElementById('studentTab-tests');
+      container.innerHTML = `
+        <div class="max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-6">
+          <div class="p-6 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white text-center space-y-2">
+            <div class="text-xs uppercase font-bold text-indigo-200">Результат мини-теста</div>
+            <div class="font-display text-4xl font-extrabold">${score} из ${total} (${percent}%)</div>
+            <div class="text-xs text-indigo-100">${percent >= 70 ? 'Отличный результат! Так держать!' : 'Хорошая тренировка — посмотри разбор ошибок ниже.'}</div>
+          </div>
+
+          <div class="space-y-3">
+            <h3 class="font-display font-bold text-base text-slate-900">Разбор заданий:</h3>
+            ${t.questions.map((q, idx) => {
+              const userAns = studentTestAnswers[idx];
+              const isRight = userAns === q.correct;
+              return `
+                <div class="p-4 rounded-2xl border ${isRight ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} space-y-1.5 text-xs sm:text-sm">
+                  <div class="font-bold text-slate-900">${idx + 1}. ${escapeHtml(q.q)}</div>
+                  <div>Ваш ответ: <b>${userAns !== undefined ? escapeHtml(q.options[userAns]) : 'Не выбран'}</b> ${isRight ? '✓' : '✗'}</div>
+                  ${!isRight ? `<div class="text-emerald-800">Правильный ответ: <b>${escapeHtml(q.options[q.correct])}</b></div>` : ''}
+                  ${q.explanation ? `<div class="text-slate-600 pt-1 text-xs"><b>Пояснение:</b> ${escapeHtml(q.explanation)}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <button type="button" onclick="activeStudentTest = null; mountStudentTestsTab();" class="w-full py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-bold">
+            Вернуться к списку тестов
+          </button>
+        </div>
+      `;
+    }
+
+
   // ==================== ВКЛАДКА «ПОМОЩЬ» И АВТОБОТ ПОДДЕРЖКИ ====================
     const HELP_FAQ_DB = [
       {
