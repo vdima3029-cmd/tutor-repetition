@@ -5825,7 +5825,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
       }, 1000);
     })();
-// ==================== ВКЛАДКА «ЗАМЕТКИ И ДЕЛА» ДЛЯ РЕПЕТИТОРА ====================
+// ==================== ВКЛАДКА «ЗАМЕТКИ И ДЕЛА» (СТИЛЬ TUTORSPACE) ====================
     (function initTutorNotesSuite() {
       const esc = (s) => String(s || '')
         .replace(/&/g, '&amp;')
@@ -5834,9 +5834,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         .replace(/"/g, '&quot;');
 
       const PRIORITIES = {
-        high: { label: 'Важная', dot: '#ef4444' },
+        high: { label: 'Важная', dot: '#f43f5e' },
         normal: { label: 'Обычная', dot: '#f59e0b' },
-        low: { label: 'Низкая', dot: '#3b82f6' }
+        low: { label: 'Низкая', dot: '#38bdf8' }
       };
 
       const notesState = {
@@ -5869,7 +5869,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               {
                 id: 'note_welcome_1',
                 title: 'Добро пожаловать в Заметки!',
-                content: 'Здесь удобно вести конспекты по ученикам, планы занятий, разборы сложных задач ЕГЭ/ОГЭ и финансовые пометки.\n\n• Выберите приоритет сверху (Важная, Обычная, Низкая)\n• Привяжите ученика из списка, чтобы в 1 клик отправить заметку как домашнее задание в Telegram\n• Закрепляйте главные заметки с помощью кнопки булавки',
+                content: 'Здесь удобно вести конспекты по ученикам, планы занятий, разборы сложных задач ЕГЭ/ОГЭ и рабочие пометки.\n\n• Выберите важность заметки сверху (Важная, Обычная, Низкая)\n• Привяжите ученика из списка, чтобы в 1 клик отправить заметку как домашнее задание в Telegram\n• Закрепляйте важные конспекты наверху списка',
                 priority: 'normal',
                 tags: ['старт', 'план'],
                 student_id: '',
@@ -6078,26 +6078,26 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           const sortedTodos = [...notesState.todos].sort((a, b) => Number(a.done) - Number(b.done));
           leftListHtml = `
             <form id="tsTodoAddForm" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-              <input type="text" id="tsTodoInput" placeholder="Новая задача репетитора..." style="width:100%; background:#13201a; border:1px solid rgba(255,255,255,0.1); border-radius:11px; padding:9px 12px; font-size:12px; color:#f8fafc; outline:none;">
+              <input type="text" id="tsTodoInput" placeholder="Новая задача репетитора..." style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.09); border-radius:12px; padding:9px 12px; font-size:12px; color:#f8fafc; outline:none;">
               <div style="display:flex; gap:6px;">
-                <select id="tsTodoPriority" style="flex:1; background:#13201a; border:1px solid rgba(255,255,255,0.1); border-radius:9px; padding:6px 8px; font-size:11px; color:#cbd5e1; outline:none;">
+                <select id="tsTodoPriority" style="flex:1; background:#182036; border:1px solid rgba(255,255,255,0.09); border-radius:10px; padding:7px 9px; font-size:11px; color:#cbd5e1; outline:none; cursor:pointer;">
                   <option value="normal">🟠 Обычная</option>
                   <option value="high">🔴 Важная</option>
                   <option value="low">🔵 Низкая</option>
                 </select>
-                <button type="submit" style="padding:6px 14px; border-radius:9px; background:#ff4757; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">+ Добавить</button>
+                <button type="submit" style="padding:7px 14px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 14px rgba(99,102,241,0.3);">+ Добавить</button>
               </div>
             </form>
             <div style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:2px;">
               ${sortedTodos.length === 0
-                ? `<div style="text-align:center; color:#64748b; font-size:12px; padding:28px 10px;">Список дел пуст</div>`
+                ? `<div style="text-align:center; color:#64748b; font-size:12px; padding:32px 10px;">Список дел пока пуст</div>`
                 : sortedTodos.map((td) => {
                     const pr = PRIORITIES[td.priority] || PRIORITIES.normal;
                     return `
-                      <div style="display:flex; align-items:flex-start; gap:9px; padding:10px 11px; border-radius:12px; background:${td.done ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.05)'}; border:1px solid rgba(255,255,255,0.06);">
-                        <input type="checkbox" data-todotoggle="${esc(td.id)}" ${td.done ? 'checked' : ''} style="margin-top:3px; accent-color:#ff4757; cursor:pointer; width:15px; height:15px;">
+                      <div style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:13px; background:${td.done ? 'rgba(255,255,255,0.015)' : 'rgba(255,255,255,0.035)'}; border:1px solid rgba(255,255,255,0.06);">
+                        <input type="checkbox" data-todotoggle="${esc(td.id)}" ${td.done ? 'checked' : ''} style="margin-top:2px; accent-color:#6366f1; cursor:pointer; width:15px; height:15px;">
                         <div style="flex:1; min-width:0;">
-                          <div style="font-size:12px; font-weight:600; color:${td.done ? '#64748b' : '#f1f5f9'}; text-decoration:${td.done ? 'line-through' : 'none'}; word-break:break-word;">
+                          <div style="font-size:12.5px; font-weight:600; color:${td.done ? '#64748b' : '#f1f5f9'}; text-decoration:${td.done ? 'line-through' : 'none'}; word-break:break-word;">
                             ${esc(td.text)}
                           </div>
                           <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
@@ -6118,54 +6118,54 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 ${notesState.mode === 'trash' ? `В корзине: ${trashCount}` : pluralNotes(filtered.length)}
               </span>
               ${notesState.mode === 'trash'
-                ? (trashCount > 0 ? `<button type="button" id="tsEmptyTrashBtn" style="padding:6px 11px; border-radius:9px; background:rgba(239,68,68,0.18); color:#fca5a5; font-size:11px; font-weight:700; cursor:pointer;">Очистить всё</button>` : '')
-                : `<button type="button" id="tsNewNoteTopBtn" style="padding:7px 14px; border-radius:11px; background:#ff4757; color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 14px rgba(255,71,87,0.32);">+ Новая</button>`}
+                ? (trashCount > 0 ? `<button type="button" id="tsEmptyTrashBtn" style="padding:6px 11px; border-radius:10px; background:rgba(244,63,94,0.16); color:#fda4af; font-size:11px; font-weight:700; cursor:pointer; border:1px solid rgba(244,63,94,0.28);">Очистить всё</button>` : '')
+                : `<button type="button" id="tsNewNoteTopBtn" style="padding:7px 14px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 14px rgba(99,102,241,0.34);">+ Новая</button>`}
             </div>
 
             <div style="position:relative; margin-bottom:10px;">
-              <input type="text" id="tsNotesSearchInput" value="${esc(notesState.search)}" placeholder="Поиск по названию или тегу..." style="width:100%; background:#13201a; border:1px solid rgba(255,255,255,0.09); border-radius:11px; padding:9px 12px; font-size:12px; color:#f8fafc; outline:none;">
+              <input type="text" id="tsNotesSearchInput" value="${esc(notesState.search)}" placeholder="Поиск по названию, ученику или тегу..." style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:9px 12px; font-size:12px; color:#f8fafc; outline:none;">
             </div>
 
             ${notesState.mode !== 'trash' ? `
               <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:12px;">
-                <button type="button" data-pfilter="all" style="padding:5px 10px; border-radius:9px; font-size:11px; font-weight:700; cursor:pointer; background:${notesState.priorityFilter === 'all' ? '#ff4757' : '#13201a'}; color:${notesState.priorityFilter === 'all' ? '#fff' : '#cbd5e1'}; border:1px solid ${notesState.priorityFilter === 'all' ? '#ff4757' : 'rgba(255,255,255,0.07)'};">Все</button>
-                <button type="button" data-pfilter="high" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'high' ? '#ff4757' : '#13201a'}; color:#e2e8f0; border:1px solid rgba(255,255,255,0.07);">
-                  <span style="width:7px; height:7px; border-radius:50%; background:#ef4444;"></span>Важная
+                <button type="button" data-pfilter="all" style="padding:5px 10px; border-radius:9px; font-size:11px; font-weight:700; cursor:pointer; background:${notesState.priorityFilter === 'all' ? '#4f46e5' : '#182036'}; color:${notesState.priorityFilter === 'all' ? '#fff' : '#cbd5e1'}; border:1px solid ${notesState.priorityFilter === 'all' ? '#6366f1' : 'rgba(255,255,255,0.07)'};">Все</button>
+                <button type="button" data-pfilter="high" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'high' ? '#4f46e5' : '#182036'}; color:${notesState.priorityFilter === 'high' ? '#fff' : '#cbd5e1'}; border:1px solid ${notesState.priorityFilter === 'high' ? '#6366f1' : 'rgba(255,255,255,0.07)'};">
+                  <span style="width:7px; height:7px; border-radius:50%; background:#f43f5e;"></span>Важная
                 </button>
-                <button type="button" data-pfilter="normal" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'normal' ? '#ff4757' : '#13201a'}; color:#e2e8f0; border:1px solid rgba(255,255,255,0.07);">
+                <button type="button" data-pfilter="normal" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'normal' ? '#4f46e5' : '#182036'}; color:${notesState.priorityFilter === 'normal' ? '#fff' : '#cbd5e1'}; border:1px solid ${notesState.priorityFilter === 'normal' ? '#6366f1' : 'rgba(255,255,255,0.07)'};">
                   <span style="width:7px; height:7px; border-radius:50%; background:#f59e0b;"></span>Обычная
                 </button>
-                <button type="button" data-pfilter="low" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'low' ? '#ff4757' : '#13201a'}; color:#e2e8f0; border:1px solid rgba(255,255,255,0.07);">
-                  <span style="width:7px; height:7px; border-radius:50%; background:#3b82f6;"></span>Низкая
+                <button type="button" data-pfilter="low" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'low' ? '#4f46e5' : '#182036'}; color:${notesState.priorityFilter === 'low' ? '#fff' : '#cbd5e1'}; border:1px solid ${notesState.priorityFilter === 'low' ? '#6366f1' : 'rgba(255,255,255,0.07)'};">
+                  <span style="width:7px; height:7px; border-radius:50%; background:#38bdf8;"></span>Низкая
                 </button>
               </div>
             ` : ''}
 
-            <div id="tsNotesCardsList" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:2px;">
+            <div id="tsNotesCardsList" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:7px; padding-right:2px;">
               ${filtered.length === 0
-                ? `<div style="text-align:center; color:#64748b; font-size:12px; padding:32px 12px;">${notesState.mode === 'trash' ? 'Корзина пуста' : 'Заметок не найдено'}</div>`
+                ? `<div style="text-align:center; color:#64748b; font-size:12px; padding:36px 12px;">${notesState.mode === 'trash' ? 'Корзина пуста' : 'Заметок не найдено'}</div>`
                 : filtered.map((n) => {
                     const pr = PRIORITIES[n.priority] || PRIORITIES.normal;
                     const isSel = notesState.selectedNoteId === n.id;
                     const stObj = students.find((s) => s.id === n.student_id);
-                    const preview = (n.content || 'Нет дополнительного текста').replace(/\s+/g, ' ').slice(0, 72);
+                    const preview = (n.content || 'Нет дополнительного текста').replace(/\s+/g, ' ').slice(0, 74);
                     return `
-                      <div data-selectnote="${esc(n.id)}" style="padding:11px 12px; border-radius:13px; cursor:pointer; transition:0.15s; background:${isSel ? 'rgba(255, 71, 87, 0.14)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${isSel ? 'rgba(255, 71, 87, 0.45)' : 'rgba(255,255,255,0.05)'};">
+                      <div data-selectnote="${esc(n.id)}" style="padding:11px 13px; border-radius:14px; cursor:pointer; transition:0.15s; background:${isSel ? 'rgba(99, 102, 241, 0.15)' : 'rgba(255,255,255,0.025)'}; border:1px solid ${isSel ? 'rgba(99, 102, 241, 0.5)' : 'rgba(255,255,255,0.06)'};">
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
                           <div style="display:flex; align-items:center; gap:7px; min-width:0;">
                             <span style="width:8px; height:8px; border-radius:50%; background:${pr.dot}; flex-shrink:0;"></span>
                             <span id="tsCardTitle-${esc(n.id)}" style="font-size:13px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(n.title || 'Без названия')}</span>
                           </div>
-                          ${n.pinned && !n.trashed ? `<span title="Закреплено" style="color:#ff4757; font-size:12px; flex-shrink:0;">📌</span>` : ''}
+                          ${n.pinned && !n.trashed ? `<span title="Закреплено" style="color:#818cf8; font-size:12px; flex-shrink:0;">📌</span>` : ''}
                         </div>
-                        <div id="tsCardPreview-${esc(n.id)}" style="font-size:11px; color:#94a3b8; margin-top:4px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                        <div id="tsCardPreview-${esc(n.id)}" style="font-size:11.5px; color:#94a3b8; margin-top:4px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
                           ${esc(preview)}
                         </div>
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:6px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:7px;">
                           <span style="font-size:10px; color:#64748b;">${fmtShortDate(n.updated_at)}</span>
                           <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
-                            ${stObj ? `<span style="font-size:10px; padding:1px 6px; border-radius:6px; background:rgba(99,102,241,0.22); color:#c7d2fe; font-weight:600;">👤 ${esc(stObj.full_name)}</span>` : ''}
-                            ${(n.tags || []).slice(0, 2).map((t) => `<span style="font-size:10px; padding:1px 6px; border-radius:6px; background:rgba(255,255,255,0.07); color:#cbd5e1;">#${esc(t)}</span>`).join('')}
+                            ${stObj ? `<span style="font-size:10px; padding:2px 7px; border-radius:6px; background:rgba(99,102,241,0.22); color:#c7d2fe; font-weight:600;">👤 ${esc(stObj.full_name)}</span>` : ''}
+                            ${(n.tags || []).slice(0, 2).map((t) => `<span style="font-size:10px; padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.06); color:#cbd5e1;">#${esc(t)}</span>`).join('')}
                           </div>
                         </div>
                       </div>
@@ -6178,33 +6178,34 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         let rightPaneHtml = '';
         if (!activeNote) {
           rightPaneHtml = `
-            <div style="flex:999 1 360px; min-height:540px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px; text-align:center; position:relative; background-image:radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size:90px 90px, 45px 45px; background-position:0 0, 22px 22px;">
-              <div style="width:58px; height:58px; border-radius:16px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:26px; color:#64748b; margin-bottom:14px;">📄</div>
-              <div style="font-size:16px; font-weight:600; color:#94a3b8; margin-bottom:16px;">Выбери заметку или создай новую</div>
-              <button type="button" id="tsNewNoteCenterBtn" style="padding:11px 22px; border-radius:13px; background:#ff4757; color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(255,71,87,0.35);">
+            <div style="flex:999 1 360px; min-height:560px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px; text-align:center; background:radial-gradient(circle at 50% 42%, rgba(99,102,241,0.09), transparent 64%), #0e1320;">
+              <div style="width:60px; height:60px; border-radius:18px; background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.28); display:flex; align-items:center; justify-content:center; font-size:26px; color:#818cf8; margin-bottom:14px;">📝</div>
+              <div style="font-size:16px; font-weight:700; color:#e2e8f0; margin-bottom:6px;">Выберите заметку или создайте новую</div>
+              <div style="font-size:12.5px; color:#64748b; max-width:340px; margin-bottom:18px;">Ведите конспекты уроков, привязывайте заметки к ученикам и отправляйте задания в Telegram в один клик</div>
+              <button type="button" id="tsNewNoteCenterBtn" style="padding:11px 22px; border-radius:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(99,102,241,0.34);">
                 + Новая заметка
               </button>
             </div>
           `;
         } else {
           rightPaneHtml = `
-            <div style="flex:999 1 360px; min-height:540px; display:flex; flex-direction:column; min-width:0; background:#0d1712;">
-              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; border-bottom:1px solid rgba(255,255,255,0.08); background:#0f1c16;">
+            <div style="flex:999 1 360px; min-height:560px; display:flex; flex-direction:column; min-width:0; background:#0e1320;">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; border-bottom:1px solid rgba(255,255,255,0.07); background:#13192b;">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
-                  <select id="tsNotePrioritySelect" style="background:#13241c; color:#f8fafc; border:1px solid rgba(255,255,255,0.12); border-radius:9px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
+                  <select id="tsNotePrioritySelect" style="background:#182036; color:#f8fafc; border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
                     <option value="high" ${activeNote.priority === 'high' ? 'selected' : ''}>🔴 Важная</option>
                     <option value="normal" ${activeNote.priority === 'normal' ? 'selected' : ''}>🟠 Обычная</option>
                     <option value="low" ${activeNote.priority === 'low' ? 'selected' : ''}>🔵 Низкая</option>
                   </select>
 
-                  <select id="tsNoteStudentSelect" title="Привязать заметку к ученику" style="max-width:190px; background:#13241c; color:#cbd5e1; border:1px solid rgba(255,255,255,0.12); border-radius:9px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
+                  <select id="tsNoteStudentSelect" title="Привязать заметку к ученику" style="max-width:195px; background:#182036; color:#cbd5e1; border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
                     <option value="">👤 Без привязки к ученику</option>
                     ${students.map((st) => `
                       <option value="${esc(st.id)}" ${activeNote.student_id === st.id ? 'selected' : ''}>👤 ${esc(st.full_name)}</option>
                     `).join('')}
                   </select>
 
-                  <button type="button" id="tsNotePinBtn" style="padding:6px 10px; border-radius:9px; font-size:12px; font-weight:600; cursor:pointer; background:${activeNote.pinned ? 'rgba(255,71,87,0.2)' : '#13241c'}; color:${activeNote.pinned ? '#fda4af' : '#cbd5e1'}; border:1px solid rgba(255,255,255,0.1);">
+                  <button type="button" id="tsNotePinBtn" style="padding:6px 11px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer; background:${activeNote.pinned ? 'rgba(99,102,241,0.2)' : '#182036'}; color:${activeNote.pinned ? '#c7d2fe' : '#cbd5e1'}; border:1px solid ${activeNote.pinned ? 'rgba(99,102,241,0.45)' : 'rgba(255,255,255,0.09)'};">
                     📌 ${activeNote.pinned ? 'Закреплено' : 'Закрепить'}
                   </button>
                 </div>
@@ -6212,58 +6213,58 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 <div style="display:flex; align-items:center; gap:6px;">
                   <span id="tsNoteSaveBadge" style="font-size:11px; color:#64748b; margin-right:4px;">✓ Сохранено</span>
                   ${!activeNote.trashed ? `
-                    <button type="button" id="tsNoteSendHwBtn" title="Создать домашнее задание из этой заметки и отправить ученику" style="padding:6px 12px; border-radius:9px; background:#4f46e5; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                    <button type="button" id="tsNoteSendHwBtn" title="Создать домашнее задание из этой заметки и отправить ученику" style="padding:6px 13px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(99,102,241,0.3);">
                       📚 Отправить как ДЗ
                     </button>
-                    <button type="button" id="tsNoteTrashBtn" title="Переместить в корзину" style="padding:6px 10px; border-radius:9px; background:rgba(239,68,68,0.14); color:#fca5a5; font-size:12px; font-weight:600; cursor:pointer;">
+                    <button type="button" id="tsNoteTrashBtn" title="Переместить в корзину" style="padding:6px 10px; border-radius:10px; background:rgba(244,63,94,0.14); color:#fda4af; font-size:12px; font-weight:600; cursor:pointer; border:1px solid rgba(244,63,94,0.22);">
                       🗑 В корзину
                     </button>
                   ` : `
-                    <button type="button" id="tsNoteRestoreBtn" style="padding:6px 12px; border-radius:9px; background:#10b981; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                    <button type="button" id="tsNoteRestoreBtn" style="padding:6px 12px; border-radius:10px; background:#10b981; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
                       ↩ Восстановить
                     </button>
-                    <button type="button" id="tsNotePermDeleteBtn" style="padding:6px 12px; border-radius:9px; background:#ef4444; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                    <button type="button" id="tsNotePermDeleteBtn" style="padding:6px 12px; border-radius:10px; background:#f43f5e; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
                       Удалить навсегда
                     </button>
                   `}
                 </div>
               </div>
 
-              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 18px; border-bottom:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.015);">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:9px 18px; border-bottom:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.015);">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
-                  <span style="font-size:11px; color:#64748b;">Вставить:</span>
-                  <button type="button" data-tpl="lesson" style="padding:4px 9px; border-radius:7px; background:rgba(255,255,255,0.06); color:#cbd5e1; font-size:11px; cursor:pointer;">📋 План урока</button>
-                  <button type="button" data-tpl="check" style="padding:4px 9px; border-radius:7px; background:rgba(255,255,255,0.06); color:#cbd5e1; font-size:11px; cursor:pointer;">☑ Чек-лист</button>
-                  <button type="button" data-tpl="mistakes" style="padding:4px 9px; border-radius:7px; background:rgba(255,255,255,0.06); color:#cbd5e1; font-size:11px; cursor:pointer;">⚠ Разбор ошибок</button>
+                  <span style="font-size:11px; color:#64748b;">Шаблоны:</span>
+                  <button type="button" data-tpl="lesson" style="padding:4px 9px; border-radius:8px; background:#182036; border:1px solid rgba(255,255,255,0.07); color:#cbd5e1; font-size:11px; cursor:pointer;">📋 План урока</button>
+                  <button type="button" data-tpl="check" style="padding:4px 9px; border-radius:8px; background:#182036; border:1px solid rgba(255,255,255,0.07); color:#cbd5e1; font-size:11px; cursor:pointer;">☑ Чек-лист</button>
+                  <button type="button" data-tpl="mistakes" style="padding:4px 9px; border-radius:8px; background:#182036; border:1px solid rgba(255,255,255,0.07); color:#cbd5e1; font-size:11px; cursor:pointer;">⚠ Разбор ошибок</button>
                 </div>
                 <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                   ${(activeNote.tags || []).map((tag) => `
-                    <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:7px; background:rgba(255,255,255,0.08); color:#e2e8f0; font-size:11px;">
+                    <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:8px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.3); color:#c7d2fe; font-size:11px;">
                       #${esc(tag)}
                       <button type="button" data-removetag="${esc(tag)}" style="color:#94a3b8; cursor:pointer; font-size:10px;">✕</button>
                     </span>
                   `).join('')}
-                  <button type="button" id="tsAddTagBtn" style="padding:3px 8px; border-radius:7px; border:1px dashed rgba(255,255,255,0.2); color:#94a3b8; font-size:11px; cursor:pointer;">+ тег</button>
+                  <button type="button" id="tsAddTagBtn" style="padding:3px 9px; border-radius:8px; border:1px dashed rgba(255,255,255,0.2); color:#94a3b8; font-size:11px; cursor:pointer;">+ тег</button>
                 </div>
               </div>
 
-              <div style="flex:1; display:flex; flex-direction:column; padding:20px 24px; overflow-y:auto;">
+              <div style="flex:1; display:flex; flex-direction:column; padding:22px 26px; overflow-y:auto;">
                 <input type="text" id="tsNoteTitleInput" value="${esc(activeNote.title)}" placeholder="Заголовок заметки..." style="width:100%; background:transparent; border:none; outline:none; font-size:22px; font-weight:800; color:#f8fafc; margin-bottom:14px;">
-                <textarea id="tsNoteContentInput" placeholder="Начните писать конспект, план занятия или заметки по ученику..." style="flex:1; width:100%; min-height:280px; background:transparent; border:none; outline:none; resize:none; font-size:14px; line-height:1.65; color:#cbd5e1; font-family:Inter,system-ui,sans-serif;">${esc(activeNote.content)}</textarea>
+                <textarea id="tsNoteContentInput" placeholder="Начните писать конспект, план занятия или заметки по ученику..." style="flex:1; width:100%; min-height:300px; background:transparent; border:none; outline:none; resize:none; font-size:14px; line-height:1.68; color:#cbd5e1; font-family:Inter,system-ui,sans-serif;">${esc(activeNote.content)}</textarea>
               </div>
             </div>
           `;
         }
 
         container.innerHTML = `
-          <div style="display:flex; flex-wrap:wrap; min-height:calc(100vh - 150px); border-radius:22px; overflow:hidden; background:#09110d; border:1px solid rgba(255,255,255,0.09); box-shadow:0 20px 50px rgba(0,0,0,0.28); font-family:Inter,system-ui,sans-serif;">
-            <div style="flex:1 1 280px; max-width:320px; min-height:540px; display:flex; flex-direction:column; justify-content:space-between; background:#0b1510; border-right:1px solid rgba(255,255,255,0.08); padding:14px;">
+          <div style="display:flex; flex-wrap:wrap; min-height:calc(100vh - 150px); border-radius:24px; overflow:hidden; background:#0e1320; border:1px solid rgba(255,255,255,0.08); box-shadow:0 20px 50px rgba(0,0,0,0.35); font-family:Inter,system-ui,sans-serif;">
+            <div style="flex:1 1 285px; max-width:325px; min-height:560px; display:flex; flex-direction:column; justify-content:space-between; background:#13192b; border-right:1px solid rgba(255,255,255,0.07); padding:15px;">
               <div style="display:flex; flex-direction:column; flex:1; min-height:0;">
-                <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px;">
-                  <button type="button" id="tsModeNotesBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode !== 'todos' ? '#14261d' : 'transparent'}; color:${notesState.mode !== 'todos' ? '#f8fafc' : '#94a3b8'}; border:1px solid ${notesState.mode !== 'todos' ? 'rgba(255,255,255,0.12)' : 'transparent'};">
+                <div style="display:flex; align-items:center; gap:5px; padding:4px; border-radius:13px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.06); margin-bottom:14px;">
+                  <button type="button" id="tsModeNotesBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode !== 'todos' ? '#4f46e5' : 'transparent'}; color:${notesState.mode !== 'todos' ? '#ffffff' : '#94a3b8'}; box-shadow:${notesState.mode !== 'todos' ? '0 4px 12px rgba(79,70,229,0.35)' : 'none'};">
                     <span>📝</span><span>Заметки</span>
                   </button>
-                  <button type="button" id="tsModeTodosBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode === 'todos' ? '#14261d' : 'transparent'}; color:${notesState.mode === 'todos' ? '#f8fafc' : '#94a3b8'}; border:1px solid ${notesState.mode === 'todos' ? 'rgba(255,255,255,0.12)' : 'transparent'};">
+                  <button type="button" id="tsModeTodosBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode === 'todos' ? '#4f46e5' : 'transparent'}; color:${notesState.mode === 'todos' ? '#ffffff' : '#94a3b8'}; box-shadow:${notesState.mode === 'todos' ? '0 4px 12px rgba(79,70,229,0.35)' : 'none'};">
                     <span>☑</span><span>Дела${openTodosCount > 0 ? ` (${openTodosCount})` : ''}</span>
                   </button>
                 </div>
@@ -6271,10 +6272,10 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 ${leftListHtml}
               </div>
 
-              <div style="padding-top:10px; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-                <button type="button" id="tsModeTrashBtn" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer; background:${notesState.mode === 'trash' ? 'rgba(239,68,68,0.16)' : 'transparent'}; color:${notesState.mode === 'trash' ? '#fca5a5' : '#94a3b8'};">
+              <div style="padding-top:10px; margin-top:10px; border-top:1px solid rgba(255,255,255,0.07);">
+                <button type="button" id="tsModeTrashBtn" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:9px 11px; border-radius:11px; font-size:12px; font-weight:600; cursor:pointer; background:${notesState.mode === 'trash' ? 'rgba(244,63,94,0.14)' : 'transparent'}; color:${notesState.mode === 'trash' ? '#fda4af' : '#94a3b8'};">
                   <span style="display:flex; align-items:center; gap:8px;"><span>🗑</span><span>Корзина</span></span>
-                  ${trashCount > 0 ? `<span style="padding:1px 7px; border-radius:99px; background:rgba(255,255,255,0.08); font-size:11px;">${trashCount}</span>` : ''}
+                  ${trashCount > 0 ? `<span style="padding:1px 8px; border-radius:99px; background:rgba(255,255,255,0.07); font-size:11px;">${trashCount}</span>` : ''}
                 </button>
               </div>
             </div>
@@ -6400,7 +6401,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           activeNote.updated_at = new Date().toISOString();
           const cardPrev = document.getElementById('tsCardPreview-' + activeNote.id);
           if (cardPrev) {
-            cardPrev.textContent = (activeNote.content || 'Нет дополнительного текста').replace(/\s+/g, ' ').slice(0, 72);
+            cardPrev.textContent = (activeNote.content || 'Нет дополнительного текста').replace(/\s+/g, ' ').slice(0, 74);
           }
           scheduleNoteSync(activeNote);
         });
@@ -6610,7 +6611,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         syncNotesFromSupabase();
       }, 1100);
     })();
-  
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
