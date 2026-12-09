@@ -3885,6 +3885,1618 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
       };
     }
+  // ==================== БЕСКОНЕЧНАЯ MIRO-ДОСКА И МЕНЕДЖЕР ДОСОК ====================
+    (function initMiroWhiteboardSystem() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const STORAGE_PREFIX = 'tutorspace_miro_boards_v2_';
+
+      const SHAPES_2D = [
+        { id: 'segment', label: 'Отрезок', icon: '╱' },
+        { id: 'ray', label: 'Луч', icon: '↗' },
+        { id: 'vector', label: 'Вектор', icon: '→' },
+        { id: 'tri_right', label: 'Прямоуг. △', icon: '⊿' },
+        { id: 'tri_iso', label: 'Равнобедр. △', icon: '△' },
+        { id: 'tri_eq', label: 'Равностор. △', icon: '▲' },
+        { id: 'rect', label: 'Прямоугольник', icon: '▭' },
+        { id: 'square', label: 'Квадрат', icon: '□' },
+        { id: 'parallelogram', label: 'Параллелограмм', icon: '▱' },
+        { id: 'rhombus', label: 'Ромб', icon: '◇' },
+        { id: 'trapezoid', label: 'Трапеция', icon: '⏢' },
+        { id: 'circle', label: 'Круг с центром', icon: '⊙' },
+        { id: 'ellipse', label: 'Эллипс', icon: '⬭' },
+        { id: 'hexagon', label: 'Шестиугольник', icon: '⬡' },
+        { id: 'angle', label: 'Угол с дугой', icon: '∠' }
+      ];
+
+      const SHAPES_3D = [
+        { id: 'cube', label: 'Куб', icon: '🧊' },
+        { id: 'box3d', label: 'Параллелепипед', icon: '📦' },
+        { id: 'pyramid3', label: 'Треуг. пирамида', icon: '🔺' },
+        { id: 'pyramid4', label: '4-уг. пирамида', icon: '🏛️' },
+        { id: 'prism3', label: 'Треуг. призма', icon: '⛺' },
+        { id: 'cylinder', label: 'Цилиндр', icon: '🛢️' },
+        { id: 'cone', label: 'Конус', icon: '🎉' },
+        { id: 'sphere', label: 'Сфера', icon: '🌐' }
+      ];
+
+      const MATH_GRAPHS = [
+        { id: 'coord_xy', label: 'Оси Oxy + сетка', icon: '┼' },
+        { id: 'number_line', label: 'Числовая ось x', icon: '⟼' },
+        { id: 'parabola', label: 'Парабола y=x²', icon: '∪' },
+        { id: 'sinusoid', label: 'Синусоида', icon: '∿' },
+        { id: 'hyperbola', label: 'Гипербола y=k/x', icon: '≍' },
+        { id: 'circle_geom', label: 'Круг (R и D)', icon: '⊕' }
+      ];
+
+      const MATH_SYMBOLS = [
+        'π', 'α', 'β', 'γ', 'φ', '√', '²', '³', '≤', '≥', '≠', '≈',
+        '∞', '△', '∠', '⊥', '∥', '∈', '∉', '∪', '∩', '∅', '∑', '∫'
+      ];
+
+      const COLORS = ['#18181b', '#e11d48', '#2563eb', '#059669', '#d97706', '#7c3aed', '#ffffff'];
+      const STICKY_COLORS = ['#fef08a', '#fed7aa', '#fbcfe8', '#bae6fd', '#bbf7d0'];
+
+      const app = {
+        boards: [],
+        activeBoard: null,
+        pageIndex: 0,
+        tool: 'select', // 'select' | 'pan' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky' | 'shape' | 'laser'
+        shapeType: 'tri_right',
+        shapeTab: '2d',
+        color: '#18181b',
+        strokeWidth: 2.5,
+        stickyColor: '#fef08a',
+        openDrawer: null, // 'shapes' | 'props' | 'pages' | 'settings' | 'timer' | null
+        camera: { x: 0, y: 0, zoom: 1 },
+        selectedId: null,
+        isDragging: false,
+        dragMode: null, // 'pan' | 'draw' | 'shape' | 'move' | 'erase'
+        startWorld: { x: 0, y: 0 },
+        lastScreen: { x: 0, y: 0 },
+        currentDraft: null,
+        spacePressed: false,
+        history: [],
+        redoStack: [],
+        laserTrail: [],
+        imageCache: {},
+        timerSec: 45 * 60,
+        timerRunning: false,
+        timerInterval: null,
+        saveTimeout: null
+      };
+
+      function getStorageKey() {
+        const uid = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : 'guest';
+        return STORAGE_PREFIX + uid;
+      }
+
+      function loadBoardsFromLocal() {
+        try {
+          const raw = localStorage.getItem(getStorageKey());
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) {
+            app.boards = parsed;
+          }
+        } catch (_) {
+          app.boards = [];
+        }
+      }
+
+      async function syncBoardsFromSupabase() {
+        if (typeof sb === 'undefined' || !sb || typeof state === 'undefined' || !state.profile?.id) return;
+        try {
+          const { data, error } = await sb
+            .from('whiteboards')
+            .select('*')
+            .eq('owner_id', state.profile.id)
+            .order('updated_at', { ascending: false });
+
+          if (!error && Array.isArray(data) && data.length > 0) {
+            const map = new Map();
+            app.boards.forEach((b) => map.set(b.id, b));
+            data.forEach((row) => {
+              const local = map.get(row.id);
+              const remoteTime = new Date(row.updated_at || 0).getTime();
+              const localTime = new Date(local?.updated_at || 0).getTime();
+              if (!local || remoteTime >= localTime) {
+                map.set(row.id, {
+                  id: row.id,
+                  title: row.title || 'Новая доска',
+                  subtitle: row.subtitle || 'Черновик',
+                  bgType: row.bg_type || 'grid',
+                  pages: Array.isArray(row.pages) && row.pages.length ? row.pages : [{ name: 'Страница 1', elements: [] }],
+                  thumbnail: row.thumbnail || local?.thumbnail || '',
+                  updated_at: row.updated_at || new Date().toISOString()
+                });
+              }
+            });
+            app.boards = Array.from(map.values()).sort(
+              (a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0)
+            );
+            persistLocalOnly();
+            refreshBoardManagerView();
+          }
+        } catch (_) {}
+      }
+
+      function persistLocalOnly() {
+        try {
+          localStorage.setItem(getStorageKey(), JSON.stringify(app.boards));
+        } catch (_) {
+          // Если хранилище переполнено из-за картинок, очищаем миниатюры старых досок
+          const trimmed = app.boards.map((b, idx) => (idx > 2 ? { ...b, thumbnail: '' } : b));
+          try { localStorage.setItem(getStorageKey(), JSON.stringify(trimmed)); } catch (__) {}
+        }
+      }
+
+      function scheduleSaveActiveBoard() {
+        if (!app.activeBoard) return;
+        app.activeBoard.updated_at = new Date().toISOString();
+        const badge = document.getElementById('miroSaveIndicator');
+        if (badge) badge.textContent = 'Сохранение...';
+
+        clearTimeout(app.saveTimeout);
+        app.saveTimeout = setTimeout(async () => {
+          if (!app.activeBoard) return;
+          app.activeBoard.thumbnail = generateThumbnailDataUrl();
+          persistLocalOnly();
+
+          if (typeof sb !== 'undefined' && sb && typeof state !== 'undefined' && state.profile?.id) {
+            try {
+              await sb.from('whiteboards').upsert({
+                id: app.activeBoard.id,
+                owner_id: state.profile.id,
+                title: app.activeBoard.title,
+                subtitle: app.activeBoard.subtitle,
+                bg_type: app.activeBoard.bgType || 'grid',
+                pages: app.activeBoard.pages,
+                thumbnail: app.activeBoard.thumbnail,
+                updated_at: app.activeBoard.updated_at
+              });
+            } catch (_) {}
+          }
+
+          const b2 = document.getElementById('miroSaveIndicator');
+          if (b2) b2.textContent = app.activeBoard.subtitle || 'Сохранено';
+        }, 450);
+      }
+
+      function getCurrentPage() {
+        if (!app.activeBoard) return { name: 'Страница 1', elements: [] };
+        if (!app.activeBoard.pages[app.pageIndex]) app.pageIndex = 0;
+        return app.activeBoard.pages[app.pageIndex];
+      }
+
+      function pushHistory() {
+        const page = getCurrentPage();
+        app.history.push(JSON.stringify(page.elements));
+        if (app.history.length > 40) app.history.shift();
+        app.redoStack = [];
+      }
+
+      function undoAction() {
+        if (app.history.length === 0) return;
+        const page = getCurrentPage();
+        app.redoStack.push(JSON.stringify(page.elements));
+        page.elements = JSON.parse(app.history.pop());
+        app.selectedId = null;
+        requestRender();
+        scheduleSaveActiveBoard();
+      }
+
+      function redoAction() {
+        if (app.redoStack.length === 0) return;
+        const page = getCurrentPage();
+        app.history.push(JSON.stringify(page.elements));
+        page.elements = JSON.parse(app.redoStack.pop());
+        app.selectedId = null;
+        requestRender();
+        scheduleSaveActiveBoard();
+      }
+
+      // ==================== МЕНЕДЖЕР ДОСОК ВО ВКЛАДКЕ КАБИНЕТА ====================
+      function renderBoardManagerInto(container) {
+        if (!container) return;
+        loadBoardsFromLocal();
+
+        const boardsHtml = app.boards.length === 0
+          ? `
+            <div class="col-span-full bg-white rounded-3xl border-2 border-dashed border-slate-200 p-12 text-center space-y-4">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-2xl font-bold">✎</div>
+              <div>
+                <h3 class="font-display text-lg font-bold text-slate-900">У вас пока нет сохранённых досок</h3>
+                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Создайте бесконечную интерактивную доску для объяснения тем, геометрических построений и совместной работы с учениками.</p>
+              </div>
+              <button type="button" onclick="window.tsMiroCreateBoard()" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold shadow-md shadow-rose-500/20 transition">
+                <span>+ Создать первую доску</span>
+              </button>
+            </div>
+          `
+          : app.boards.map((b) => {
+              const dateStr = new Date(b.updated_at || Date.now()).toLocaleString('ru-RU', {
+                day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+              });
+              const pagesCount = Array.isArray(b.pages) ? b.pages.length : 1;
+              return `
+                <div class="group bg-white rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col">
+                  <div onclick="window.tsMiroOpenBoard('${esc(b.id)}')" class="relative h-44 bg-slate-50 border-b border-slate-100 cursor-pointer overflow-hidden" style="background-image: linear-gradient(to right, rgba(0,0,0,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.04) 1px, transparent 1px); background-size: 20px 20px;">
+                    ${b.thumbnail
+                      ? `<img src="${b.thumbnail}" alt="" class="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300">`
+                      : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">Пустой холст</div>`}
+                    <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/20 transition flex items-center justify-center">
+                      <span class="opacity-0 group-hover:opacity-100 px-4 py-2 rounded-xl bg-zinc-900 text-white text-xs font-bold shadow-lg transition">
+                        Открыть доску &rarr;
+                      </span>
+                    </div>
+                    <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-zinc-900/85 text-white text-[11px] font-semibold">
+                      Стр.: ${pagesCount}
+                    </span>
+                  </div>
+                  <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex items-start justify-between gap-2">
+                        <h3 onclick="window.tsMiroOpenBoard('${esc(b.id)}')" class="font-display font-bold text-slate-900 text-base cursor-pointer hover:text-rose-600 transition line-clamp-1">
+                          ${esc(b.title)}
+                        </h3>
+                        <button type="button" onclick="window.tsMiroRenameBoard('${esc(b.id)}')" title="Переименовать доску" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition text-xs">
+                          ✎
+                        </button>
+                      </div>
+                      <p class="text-xs text-slate-400 mt-0.5">${esc(b.subtitle || 'Черновик')} • изм. ${dateStr}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                      <button type="button" onclick="window.tsMiroOpenBoard('${esc(b.id)}')" class="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition">
+                        Открыть
+                      </button>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="window.tsMiroDuplicateBoard('${esc(b.id)}')" title="Дублировать" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition">
+                          Копия
+                        </button>
+                        <button type="button" onclick="window.tsMiroDeleteBoard('${esc(b.id)}')" title="Удалить" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition">
+                          Удалить
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+        container.innerHTML = `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm">
+              <div>
+                <h2 class="font-display text-xl font-bold text-slate-900">Интерактивные доски</h2>
+                <p class="text-xs text-slate-500 mt-1">Бесконечный холст для уроков: создавайте, называйте и сохраняйте доски под каждого ученика или тему</p>
+              </div>
+              <button type="button" onclick="window.tsMiroCreateBoard()" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-rose-500/20 transition cursor-pointer">
+                <span class="text-base leading-none">+</span>
+                <span>Создать доску</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              ${boardsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      function refreshBoardManagerView() {
+        const candidates = [
+          document.getElementById('tutorTab-board'),
+          document.getElementById('studentTab-board'),
+          document.getElementById('tutorTab-whiteboard'),
+          document.getElementById('studentTab-whiteboard')
+        ].filter(Boolean);
+
+        candidates.forEach((el) => {
+          if (!el.classList.contains('hidden')) {
+            renderBoardManagerInto(el);
+          }
+        });
+      }
+
+      window.tsMiroCreateBoard = function() {
+        const nameInput = prompt('Введите название новой доски (например: ЕГЭ Профиль — Стереометрия):', 'Новая доска');
+        if (nameInput === null) return;
+        const title = nameInput.trim() || 'Новая доска';
+        const subInput = prompt('Подзаголовок или имя ученика (необязательно):', 'Черновик');
+        const subtitle = (subInput !== null && subInput.trim()) ? subInput.trim() : 'Черновик';
+
+        const newBoard = {
+          id: 'board_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          title,
+          subtitle,
+          bgType: 'grid',
+          pages: [{ name: 'Страница 1', elements: [] }],
+          thumbnail: '',
+          updated_at: new Date().toISOString()
+        };
+
+        loadBoardsFromLocal();
+        app.boards.unshift(newBoard);
+        persistLocalOnly();
+        refreshBoardManagerView();
+        window.tsMiroOpenBoard(newBoard.id);
+      };
+
+      window.tsMiroRenameBoard = function(boardId) {
+        loadBoardsFromLocal();
+        const b = app.boards.find((item) => item.id === boardId);
+        if (!b) return;
+        const nextTitle = prompt('Новое название доски:', b.title);
+        if (nextTitle === null || !nextTitle.trim()) return;
+        b.title = nextTitle.trim();
+        const nextSub = prompt('Подзаголовок (ученик / тема):', b.subtitle || 'Черновик');
+        if (nextSub !== null) b.subtitle = nextSub.trim() || 'Черновик';
+        b.updated_at = new Date().toISOString();
+        persistLocalOnly();
+        refreshBoardManagerView();
+        if (typeof showToast === 'function') showToast('Название доски обновлено');
+      };
+
+      window.tsMiroDuplicateBoard = function(boardId) {
+        loadBoardsFromLocal();
+        const src = app.boards.find((item) => item.id === boardId);
+        if (!src) return;
+        const copy = JSON.parse(JSON.stringify(src));
+        copy.id = 'board_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        copy.title = src.title + ' (копия)';
+        copy.updated_at = new Date().toISOString();
+        app.boards.unshift(copy);
+        persistLocalOnly();
+        refreshBoardManagerView();
+        if (typeof showToast === 'function') showToast('Копия доски создана');
+      };
+
+      window.tsMiroDeleteBoard = async function(boardId) {
+        if (!confirm('Удалить эту доску без возможности восстановления?')) return;
+        loadBoardsFromLocal();
+        app.boards = app.boards.filter((item) => item.id !== boardId);
+        persistLocalOnly();
+        refreshBoardManagerView();
+        if (typeof sb !== 'undefined' && sb && typeof state !== 'undefined' && state.profile?.id) {
+          try { await sb.from('whiteboards').delete().eq('id', boardId); } catch (_) {}
+        }
+        if (typeof showToast === 'function') showToast('Доска удалена');
+      };
+
+      // ==================== ПОЛНОЭКРАННОЕ РАБОЧЕЕ ПРОСТРАНСТВО MIRO ====================
+      let canvasEl = null;
+      let ctx = null;
+      let renderRequested = false;
+
+      function requestRender() {
+        if (renderRequested) return;
+        renderRequested = true;
+        requestAnimationFrame(() => {
+          renderRequested = false;
+          drawWorkspace();
+        });
+      }
+
+      function screenToWorld(sx, sy) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        return {
+          x: (sx - w / 2) / app.camera.zoom + app.camera.x,
+          y: (sy - h / 2) / app.camera.zoom + app.camera.y
+        };
+      }
+
+      function generateThumbnailDataUrl() {
+        try {
+          const thumb = document.createElement('canvas');
+          thumb.width = 480;
+          thumb.height = 270;
+          const tctx = thumb.getContext('2d');
+          tctx.fillStyle = app.activeBoard?.bgType === 'chalk' ? '#1e293b' : '#fafafa';
+          tctx.fillRect(0, 0, 480, 270);
+          if (canvasEl) {
+            tctx.drawImage(canvasEl, 0, 0, 480, 270);
+          }
+          return thumb.toDataURL('image/jpeg', 0.65);
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function drawArrowHead(c, x1, y1, x2, y2, size = 11) {
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        c.beginPath();
+        c.moveTo(x2, y2);
+        c.lineTo(x2 - size * Math.cos(ang - Math.PI / 6), y2 - size * Math.sin(ang - Math.PI / 6));
+        c.lineTo(x2 - size * Math.cos(ang + Math.PI / 6), y2 - size * Math.sin(ang + Math.PI / 6));
+        c.closePath();
+        c.fill();
+      }
+
+      function drawLine(c, x1, y1, x2, y2, dashed = false) {
+        c.save();
+        c.setLineDash(dashed ? [6, 5] : []);
+        c.beginPath();
+        c.moveTo(x1, y1);
+        c.lineTo(x2, y2);
+        c.stroke();
+        c.restore();
+      }
+
+      function renderShapeElement(c, el) {
+        c.save();
+        c.strokeStyle = el.color;
+        c.fillStyle = el.color;
+        c.lineWidth = el.width;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        const { x1, y1, x2, y2, shapeType: type } = el;
+        const minX = Math.min(x1, x2);
+        const minY = Math.min(y1, y2);
+        const w = Math.abs(x2 - x1);
+        const h = Math.abs(y2 - y1);
+        const maxX = minX + w;
+        const maxY = minY + h;
+        const cx = minX + w / 2;
+        const cy = minY + h / 2;
+
+        if (type === 'segment') {
+          drawLine(c, x1, y1, x2, y2);
+          c.beginPath(); c.arc(x1, y1, 3.5, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(x2, y2, 3.5, 0, Math.PI * 2); c.fill();
+        } else if (type === 'ray') {
+          drawLine(c, x1, y1, x2, y2);
+          c.beginPath(); c.arc(x1, y1, 3.5, 0, Math.PI * 2); c.fill();
+          drawArrowHead(c, x1, y1, x2, y2);
+        } else if (type === 'vector') {
+          drawLine(c, x1, y1, x2, y2);
+          drawArrowHead(c, x1, y1, x2, y2, 13);
+        } else if (type === 'tri_right') {
+          c.beginPath();
+          c.moveTo(minX, minY); c.lineTo(minX, maxY); c.lineTo(maxX, maxY);
+          c.closePath(); c.stroke();
+          const sq = Math.min(16, w * 0.2, h * 0.2);
+          if (sq > 4) {
+            drawLine(c, minX, maxY - sq, minX + sq, maxY - sq);
+            drawLine(c, minX + sq, maxY - sq, minX + sq, maxY);
+          }
+        } else if (type === 'tri_iso') {
+          c.beginPath();
+          c.moveTo(cx, minY); c.lineTo(minX, maxY); c.lineTo(maxX, maxY);
+          c.closePath(); c.stroke();
+        } else if (type === 'tri_eq') {
+          const side = Math.min(w, h / 0.866);
+          const eh = side * 0.866;
+          c.beginPath();
+          c.moveTo(cx, cy - eh / 2);
+          c.lineTo(cx - side / 2, cy + eh / 2);
+          c.lineTo(cx + side / 2, cy + eh / 2);
+          c.closePath(); c.stroke();
+        } else if (type === 'rect') {
+          c.strokeRect(minX, minY, w, h);
+        } else if (type === 'square') {
+          const s = Math.max(w, h);
+          c.strokeRect(x2 >= x1 ? x1 : x1 - s, y2 >= y1 ? y1 : y1 - s, s, s);
+        } else if (type === 'parallelogram') {
+          const off = w * 0.22;
+          c.beginPath();
+          c.moveTo(minX + off, minY); c.lineTo(maxX, minY);
+          c.lineTo(maxX - off, maxY); c.lineTo(minX, maxY);
+          c.closePath(); c.stroke();
+        } else if (type === 'rhombus') {
+          c.beginPath();
+          c.moveTo(cx, minY); c.lineTo(maxX, cy);
+          c.lineTo(cx, maxY); c.lineTo(minX, cy);
+          c.closePath(); c.stroke();
+        } else if (type === 'trapezoid') {
+          const off = w * 0.24;
+          c.beginPath();
+          c.moveTo(minX + off, minY); c.lineTo(maxX - off, minY);
+          c.lineTo(maxX, maxY); c.lineTo(minX, maxY);
+          c.closePath(); c.stroke();
+        } else if (type === 'circle') {
+          const r = Math.hypot(x2 - x1, y2 - y1);
+          c.beginPath(); c.arc(x1, y1, r, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.arc(x1, y1, 3, 0, Math.PI * 2); c.fill();
+        } else if (type === 'ellipse') {
+          c.beginPath(); c.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2); c.stroke();
+        } else if (type === 'hexagon') {
+          const r = Math.min(w, h) / 2;
+          c.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i - Math.PI / 6;
+            const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.closePath(); c.stroke();
+        } else if (type === 'angle') {
+          drawLine(c, minX, maxY, maxX, maxY);
+          drawLine(c, minX, maxY, maxX - w * 0.15, minY);
+          const arcR = Math.min(34, w * 0.35, h * 0.35);
+          const ang = Math.atan2(minY - maxY, (maxX - w * 0.15) - minX);
+          c.beginPath(); c.arc(minX, maxY, arcR, ang, 0); c.stroke();
+        } else if (type === 'cube' || type === 'box3d') {
+          let bw = w, bh = h;
+          if (type === 'cube') { const s = Math.max(w, h); bw = s; bh = s; }
+          const dx = bw * 0.28, dy = bh * 0.28, fw = bw - dx, fh = bh - dy;
+          const fx = minX, fy = minY + dy;
+          c.strokeRect(fx, fy, fw, fh);
+          drawLine(c, fx, fy, fx + dx, fy - dy);
+          drawLine(c, fx + fw, fy, fx + fw + dx, fy - dy);
+          drawLine(c, fx + fw, fy + fh, fx + fw + dx, fy + fh - dy);
+          drawLine(c, fx + dx, fy - dy, fx + fw + dx, fy - dy);
+          drawLine(c, fx + fw + dx, fy - dy, fx + fw + dx, fy + fh - dy);
+          drawLine(c, fx, fy + fh, fx + dx, fy + fh - dy, true);
+          drawLine(c, fx + dx, fy - dy, fx + dx, fy + fh - dy, true);
+          drawLine(c, fx + dx, fy + fh - dy, fx + fw + dx, fy + fh - dy, true);
+        } else if (type === 'pyramid3') {
+          const apex = [cx, minY], p1 = [minX, maxY - h * 0.12], p2 = [maxX, maxY], p3 = [minX + w * 0.42, maxY - h * 0.28];
+          drawLine(c, apex[0], apex[1], p1[0], p1[1]);
+          drawLine(c, apex[0], apex[1], p2[0], p2[1]);
+          drawLine(c, p1[0], p1[1], p2[0], p2[1]);
+          drawLine(c, apex[0], apex[1], p3[0], p3[1], true);
+          drawLine(c, p1[0], p1[1], p3[0], p3[1], true);
+          drawLine(c, p2[0], p2[1], p3[0], p3[1], true);
+        } else if (type === 'pyramid4') {
+          const apex = [cx, minY], off = w * 0.25, by = maxY - h * 0.2;
+          const A = [minX, maxY], B = [maxX - off, maxY], C = [maxX, by], D = [minX + off, by];
+          drawLine(c, A[0], A[1], B[0], B[1]); drawLine(c, B[0], B[1], C[0], C[1]);
+          drawLine(c, apex[0], apex[1], A[0], A[1]); drawLine(c, apex[0], apex[1], B[0], B[1]); drawLine(c, apex[0], apex[1], C[0], C[1]);
+          drawLine(c, A[0], A[1], D[0], D[1], true); drawLine(c, D[0], D[1], C[0], C[1], true); drawLine(c, apex[0], apex[1], D[0], D[1], true);
+        } else if (type === 'prism3') {
+          const th = h * 0.26;
+          const T1 = [cx, minY], T2 = [minX, minY + th], T3 = [maxX, minY + th * 0.85];
+          const B1 = [cx, maxY - th], B2 = [minX, maxY], B3 = [maxX, maxY - th * 0.15];
+          drawLine(c, T1[0], T1[1], T2[0], T2[1]); drawLine(c, T2[0], T2[1], T3[0], T3[1]); drawLine(c, T3[0], T3[1], T1[0], T1[1]);
+          drawLine(c, T2[0], T2[1], B2[0], B2[1]); drawLine(c, T3[0], T3[1], B3[0], B3[1]); drawLine(c, T1[0], T1[1], B1[0], B1[1], true);
+          drawLine(c, B2[0], B2[1], B3[0], B3[1]); drawLine(c, B1[0], B1[1], B2[0], B2[1], true); drawLine(c, B1[0], B1[1], B3[0], B3[1], true);
+        } else if (type === 'cylinder') {
+          const rx = w / 2, ry = Math.min(h * 0.18, 28);
+          c.beginPath(); c.ellipse(cx, minY + ry, rx, ry, 0, 0, Math.PI * 2); c.stroke();
+          drawLine(c, minX, minY + ry, minX, maxY - ry); drawLine(c, maxX, minY + ry, maxX, maxY - ry);
+          c.beginPath(); c.ellipse(cx, maxY - ry, rx, ry, 0, 0, Math.PI); c.stroke();
+          c.save(); c.setLineDash([6, 5]); c.beginPath(); c.ellipse(cx, maxY - ry, rx, ry, 0, Math.PI, Math.PI * 2); c.stroke(); c.restore();
+        } else if (type === 'cone') {
+          const rx = w / 2, ry = Math.min(h * 0.18, 28);
+          drawLine(c, cx, minY, minX, maxY - ry); drawLine(c, cx, minY, maxX, maxY - ry);
+          c.beginPath(); c.ellipse(cx, maxY - ry, rx, ry, 0, 0, Math.PI); c.stroke();
+          c.save(); c.setLineDash([6, 5]); c.beginPath(); c.ellipse(cx, maxY - ry, rx, ry, 0, Math.PI, Math.PI * 2); c.stroke(); c.restore();
+        } else if (type === 'sphere') {
+          const r = Math.min(w, h) / 2;
+          c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.ellipse(cx, cy, r, r * 0.3, 0, 0, Math.PI); c.stroke();
+          c.save(); c.setLineDash([6, 5]); c.beginPath(); c.ellipse(cx, cy, r, r * 0.3, 0, Math.PI, Math.PI * 2); c.stroke(); c.restore();
+        } else if (type === 'coord_xy') {
+          const step = 25;
+          c.save(); c.globalAlpha = 0.18; c.lineWidth = 1;
+          for (let gx = cx; gx <= maxX; gx += step) drawLine(c, gx, minY, gx, maxY);
+          for (let gx = cx - step; gx >= minX; gx -= step) drawLine(c, gx, minY, gx, maxY);
+          for (let gy = cy; gy <= maxY; gy += step) drawLine(c, minX, gy, maxX, gy);
+          for (let gy = cy - step; gy >= minY; gy -= step) drawLine(c, minX, gy, maxX, gy);
+          c.restore();
+          drawLine(c, minX, cy, maxX, cy); drawArrowHead(c, minX, cy, maxX, cy, 10);
+          drawLine(c, cx, maxY, cx, minY); drawArrowHead(c, cx, maxY, cx, minY, 10);
+          c.font = 'bold 14px Inter, sans-serif';
+          c.fillText('x', maxX - 14, cy + 18); c.fillText('y', cx + 10, minY + 14); c.fillText('0', cx - 14, cy + 16);
+        } else if (type === 'number_line') {
+          drawLine(c, minX, cy, maxX, cy); drawArrowHead(c, minX, cy, maxX, cy, 11);
+          for (let tx = minX + 32; tx < maxX - 20; tx += 32) drawLine(c, tx, cy - 5, tx, cy + 5);
+          c.font = 'bold 14px Inter, sans-serif'; c.fillText('x', maxX - 14, cy + 18);
+        } else if (type === 'parabola') {
+          drawLine(c, minX, maxY - 16, maxX, maxY - 16); drawLine(c, cx, maxY, cx, minY);
+          c.beginPath();
+          const hw = w / 2, uh = h - 22;
+          for (let px = -hw; px <= hw; px += 2) {
+            const norm = px / hw;
+            const py = (maxY - 16) - (1 - norm * norm) * uh;
+            if (px === -hw) c.moveTo(cx + px, py); else c.lineTo(cx + px, py);
+          }
+          c.stroke();
+        } else if (type === 'sinusoid') {
+          drawLine(c, minX, cy, maxX, cy); drawLine(c, cx, maxY, cx, minY);
+          c.beginPath();
+          for (let px = minX; px <= maxX; px += 2) {
+            const t = ((px - cx) / (w / 2)) * Math.PI * 2;
+            const py = cy - Math.sin(t) * (h * 0.4);
+            if (px === minX) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.stroke();
+        } else if (type === 'hyperbola') {
+          drawLine(c, minX, cy, maxX, cy); drawLine(c, cx, maxY, cx, minY);
+          const k = (w * h) * 0.04;
+          c.beginPath(); let st = false;
+          for (let dx = 10; dx <= w / 2 - 4; dx += 2) {
+            const dy = k / dx; if (dy > h / 2 - 4) continue;
+            if (!st) { c.moveTo(cx + dx, cy - dy); st = true; } else c.lineTo(cx + dx, cy - dy);
+          }
+          c.stroke();
+          c.beginPath(); st = false;
+          for (let dx = 10; dx <= w / 2 - 4; dx += 2) {
+            const dy = k / dx; if (dy > h / 2 - 4) continue;
+            if (!st) { c.moveTo(cx - dx, cy + dy); st = true; } else c.lineTo(cx - dx, cy + dy);
+          }
+          c.stroke();
+        } else if (type === 'circle_geom') {
+          const r = Math.min(w, h) / 2;
+          c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+          drawLine(c, cx - r, cy, cx + r, cy, true);
+          drawLine(c, cx, cy, cx + r * 0.707, cy - r * 0.707);
+          c.font = 'bold 13px Inter, sans-serif';
+          c.fillText('R', cx + r * 0.35 - 12, cy - r * 0.35 - 4); c.fillText('O', cx - 12, cy + 15);
+        }
+        c.restore();
+      }
+
+      function renderElement(c, el) {
+        if (el.type === 'stroke') {
+          if (!el.points || el.points.length < 2) return;
+          c.save();
+          c.strokeStyle = el.color;
+          c.lineWidth = el.tool === 'highlighter' ? el.width * 5 : el.width;
+          c.globalAlpha = el.tool === 'highlighter' ? 0.32 : 1;
+          c.lineCap = 'round';
+          c.lineJoin = 'round';
+          c.beginPath();
+          c.moveTo(el.points[0].x, el.points[0].y);
+          for (let i = 1; i < el.points.length; i++) {
+            c.lineTo(el.points[i].x, el.points[i].y);
+          }
+          c.stroke();
+          c.restore();
+        } else if (el.type === 'shape') {
+          renderShapeElement(c, el);
+        } else if (el.type === 'sticky') {
+          c.save();
+          c.shadowColor = 'rgba(0,0,0,0.14)';
+          c.shadowBlur = 14;
+          c.shadowOffsetY = 6;
+          c.fillStyle = el.bg || '#fef08a';
+          c.beginPath();
+          c.roundRect(el.x, el.y, el.w || 180, el.h || 180, 12);
+          c.fill();
+          c.shadowColor = 'transparent';
+          c.fillStyle = '#18181b';
+          c.font = '600 15px Inter, sans-serif';
+          wrapText(c, el.text || 'Двойной клик для текста', el.x + 14, el.y + 30, (el.w || 180) - 28, 21);
+          c.restore();
+        } else if (el.type === 'text') {
+          c.save();
+          c.fillStyle = el.color || '#18181b';
+          c.font = `600 ${el.fontSize || 22}px Inter, sans-serif`;
+          const lines = String(el.text || '').split('\n');
+          lines.forEach((ln, i) => {
+            c.fillText(ln, el.x, el.y + (i + 1) * ((el.fontSize || 22) * 1.25));
+          });
+          c.restore();
+        } else if (el.type === 'image') {
+          let img = app.imageCache[el.id];
+          if (!img && el.src) {
+            img = new Image();
+            img.onload = () => requestRender();
+            img.src = el.src;
+            app.imageCache[el.id] = img;
+          }
+          if (img && img.complete) {
+            c.drawImage(img, el.x, el.y, el.w, el.h);
+          }
+        }
+      }
+
+      function wrapText(c, text, x, y, maxW, lineH) {
+        const words = String(text).split(/\s+/);
+        let line = '';
+        let curY = y;
+        for (let n = 0; n < words.length; n++) {
+          const test = line + words[n] + ' ';
+          if (c.measureText(test).width > maxW && n > 0) {
+            c.fillText(line, x, curY);
+            line = words[n] + ' ';
+            curY += lineH;
+          } else {
+            line = test;
+          }
+        }
+        c.fillText(line, x, curY);
+      }
+
+      function getElementBounds(el) {
+        if (el.type === 'stroke') {
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          (el.points || []).forEach((p) => {
+            if (p.x < minX) minX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y > maxY) maxY = p.y;
+          });
+          return { x: minX - 8, y: minY - 8, w: (maxX - minX) + 16, h: (maxY - minY) + 16 };
+        }
+        if (el.type === 'shape') {
+          const minX = Math.min(el.x1, el.x2);
+          const minY = Math.min(el.y1, el.y2);
+          return { x: minX - 6, y: minY - 6, w: Math.abs(el.x2 - el.x1) + 12, h: Math.abs(el.y2 - el.y1) + 12 };
+        }
+        if (el.type === 'sticky' || el.type === 'image') {
+          return { x: el.x, y: el.y, w: el.w || 180, h: el.h || 180 };
+        }
+        if (el.type === 'text') {
+          const lines = String(el.text || 'Текст').split('\n');
+          const maxLen = Math.max(...lines.map((l) => l.length), 3);
+          const fs = el.fontSize || 22;
+          return { x: el.x - 4, y: el.y, w: maxLen * fs * 0.6 + 16, h: lines.length * fs * 1.3 + 8 };
+        }
+        return { x: 0, y: 0, w: 0, h: 0 };
+      }
+
+      function drawInfiniteGrid(c, w, h) {
+        const bg = app.activeBoard?.bgType || 'grid';
+        c.fillStyle = bg === 'chalk' ? '#18181b' : '#fafafa';
+        c.fillRect(0, 0, w, h);
+        if (bg === 'white') return;
+
+        const step = bg === 'mm' ? 20 : 40;
+        const topLeft = screenToWorld(0, 0);
+        const bottomRight = screenToWorld(w, h);
+
+        const startX = Math.floor(topLeft.x / step) * step;
+        const startY = Math.floor(topLeft.y / step) * step;
+
+        c.save();
+        c.translate(w / 2, h / 2);
+        c.scale(app.camera.zoom, app.camera.zoom);
+        c.translate(-app.camera.x, -app.camera.y);
+
+        if (bg === 'dots') {
+          c.fillStyle = 'rgba(24, 24, 27, 0.22)';
+          for (let gx = startX; gx <= bottomRight.x; gx += step) {
+            for (let gy = startY; gy <= bottomRight.y; gy += step) {
+              c.beginPath();
+              c.arc(gx, gy, 1.4 / app.camera.zoom, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+        } else {
+          c.strokeStyle = bg === 'chalk'
+            ? 'rgba(255, 255, 255, 0.06)'
+            : (bg === 'mm' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(24, 24, 27, 0.065)');
+          c.lineWidth = 1 / app.camera.zoom;
+          c.beginPath();
+          for (let gx = startX; gx <= bottomRight.x; gx += step) {
+            c.moveTo(gx, topLeft.y);
+            c.lineTo(gx, bottomRight.y);
+          }
+          for (let gy = startY; gy <= bottomRight.y; gy += step) {
+            c.moveTo(topLeft.x, gy);
+            c.lineTo(bottomRight.x, gy);
+          }
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function drawWorkspace() {
+        if (!canvasEl || !ctx || !app.activeBoard) return;
+        const dpr = window.devicePixelRatio || 1;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (canvasEl.width !== w * dpr || canvasEl.height !== h * dpr) {
+          canvasEl.width = w * dpr;
+          canvasEl.height = h * dpr;
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        drawInfiniteGrid(ctx, w, h);
+
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.scale(app.camera.zoom, app.camera.zoom);
+        ctx.translate(-app.camera.x, -app.camera.y);
+
+        const page = getCurrentPage();
+        (page.elements || []).forEach((el) => renderElement(ctx, el));
+        if (app.currentDraft) renderElement(ctx, app.currentDraft);
+
+        // Рамка выделения выбранного элемента
+        if (app.selectedId) {
+          const sel = (page.elements || []).find((e) => e.id === app.selectedId);
+          if (sel) {
+            const b = getElementBounds(sel);
+            ctx.save();
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 2 / app.camera.zoom;
+            ctx.setLineDash([5 / app.camera.zoom, 4 / app.camera.zoom]);
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+            ctx.restore();
+          }
+        }
+
+        // Лазерная указка
+        const now = Date.now();
+        app.laserTrail = app.laserTrail.filter((pt) => now - pt.t < 750);
+        for (let i = 1; i < app.laserTrail.length; i++) {
+          const p0 = app.laserTrail[i - 1], p1 = app.laserTrail[i];
+          const alpha = 1 - (now - p1.t) / 750;
+          ctx.save();
+          ctx.strokeStyle = `rgba(244, 63, 94, ${alpha})`;
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = (5 * alpha) / app.camera.zoom;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function moveElementBy(el, dx, dy) {
+        if (el.type === 'stroke') {
+          el.points.forEach((p) => { p.x += dx; p.y += dy; });
+        } else if (el.type === 'shape') {
+          el.x1 += dx; el.y1 += dy; el.x2 += dx; el.y2 += dy;
+        } else {
+          el.x += dx; el.y += dy;
+        }
+      }
+
+      function hitTestElement(wx, wy) {
+        const list = getCurrentPage().elements || [];
+        for (let i = list.length - 1; i >= 0; i--) {
+          const b = getElementBounds(list[i]);
+          if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+            return list[i];
+          }
+        }
+        return null;
+      }
+
+      function promptTextEditor(wx, wy, existingEl = null) {
+        const val = prompt(
+          existingEl?.type === 'sticky' ? 'Текст стикера:' : 'Введите текст или формулу:',
+          existingEl ? existingEl.text : ''
+        );
+        if (val === null) return;
+        pushHistory();
+        const page = getCurrentPage();
+        if (existingEl) {
+          existingEl.text = val;
+        } else if (val.trim()) {
+          page.elements.push({
+            id: 'el_' + Date.now(),
+            type: 'text',
+            x: wx,
+            y: wy - 14,
+            text: val.trim(),
+            color: app.color,
+            fontSize: 22
+          });
+        }
+        requestRender();
+        scheduleSaveActiveBoard();
+      }
+
+      function buildOverlayDOM() {
+        let overlay = document.getElementById('tsMiroOverlay');
+        if (overlay) overlay.remove();
+
+        overlay = document.createElement('div');
+        overlay.id = 'tsMiroOverlay';
+        overlay.style.cssText = 'position:fixed; inset:0; z-index:9999; background:#fafafa; overflow:hidden; user-select:none; font-family:Inter,system-ui,sans-serif;';
+
+        overlay.innerHTML = `
+          <canvas id="tsMiroInfiniteCanvas" style="position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;"></canvas>
+
+          <!-- ВЕРХНИЙ ЛЕВЫЙ ОСТРОВ (КАК НА СКРИНШОТЕ) -->
+          <div style="position:fixed; top:14px; left:14px; z-index:20; display:flex; align-items:center; gap:10px; background:#18181b; color:#fff; padding:8px 14px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
+            <button type="button" id="miroBackBtn" title="Сохранить и выйти к списку досок" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; background:transparent; cursor:pointer; font-size:16px;">←</button>
+            <div style="min-width:110px; max-width:220px;">
+              <div id="miroBoardTitleBtn" title="Нажмите, чтобы переименовать" style="font-size:13px; font-weight:700; color:#fafafa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;">${esc(app.activeBoard.title)}</div>
+              <div id="miroSaveIndicator" style="font-size:11px; color:#a1a1aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(app.activeBoard.subtitle || 'Черновик')}</div>
+            </div>
+            <div style="width:1px; height:26px; background:rgba(255,255,255,0.12); margin:0 2px;"></div>
+            <button type="button" id="miroPagesBtn" style="display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:9px; background:rgba(255,255,255,0.06); color:#e4e4e7; font-size:12px; font-weight:600; cursor:pointer;">
+              <span>⧉</span>
+              <span id="miroPagesLabel">Стр. 1 из ${app.activeBoard.pages.length}</span>
+              <span style="font-size:10px; opacity:0.7;">⌄</span>
+            </button>
+            <button type="button" id="miroSettingsBtn" title="Фон холста и экспорт" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; background:transparent; cursor:pointer; font-size:15px;">⚙</button>
+          </div>
+
+          <!-- ВЕРХНИЙ ПРАВЫЙ ОСТРОВ (КАК НА СКРИНШОТЕ) -->
+          <div style="position:fixed; top:14px; right:14px; z-index:20; display:flex; align-items:center; gap:6px; background:#18181b; color:#fff; padding:7px 10px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
+            <button type="button" id="miroTimerBtn" style="display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:9px; color:#e4e4e7; font-size:12px; font-weight:600; cursor:pointer;">
+              <span>⏱</span>
+              <span id="miroTimerText">Таймер</span>
+            </button>
+            <button type="button" id="miroCenterBtn" title="Вернуться в центр холста (0, 0)" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; font-size:14px; cursor:pointer;">⊞</button>
+            <button type="button" id="miroPasteShortcutBtn" title="Вставить картинку с компьютера" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; font-size:14px; cursor:pointer;">🖼</button>
+            <div style="display:flex; align-items:center; gap:4px; padding:0 6px; color:#a1a1aa; font-size:12px; font-weight:600;">
+              <span>👥</span><span>1</span>
+            </div>
+            <button type="button" id="miroShareBtn" style="display:flex; align-items:center; gap:6px; padding:7px 14px; border-radius:10px; background:#f85a68; color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(248,90,104,0.35);">
+              <span>Поделиться</span>
+            </button>
+          </div>
+
+          <!-- ЛЕВЫЙ ВЕРТИКАЛЬНЫЙ ТУЛБАР (ТОЧНАЯ КОПИЯ ПАНЕЛИ СО СКРИНШОТА) -->
+          <div id="miroLeftToolbar" style="position:fixed; top:78px; left:14px; z-index:20; display:flex; flex-direction:column; align-items:center; gap:4px; background:#18181b; padding:7px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
+            <button type="button" data-tool="select" title="Курсор — выбрать и переместить (V)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
+            </button>
+            <button type="button" data-tool="pan" title="Рука — двигать бесконечный холст (Пробел)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+            </button>
+            <button type="button" data-tool="pen" title="Карандаш (P)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </button>
+            <button type="button" data-tool="highlighter" title="Маркер-выделитель" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+            </button>
+            <button type="button" data-tool="eraser" title="Ластик (E)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+            </button>
+            <button type="button" data-tool="text" title="Текст (T)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-family:Georgia,serif; font-weight:700; font-size:16px;">T</button>
+            <button type="button" data-tool="sticky" title="Стикер Miro (S)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+            </button>
+            <button type="button" id="miroShapesDrawerBtn" title="Фигуры 2D, 3D стереометрия и графики" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-weight:800; letter-spacing:1px;">•••</button>
+            <button type="button" id="miroPropsDrawerBtn" title="Цвет, толщина, лазерная указка и фон" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
+            </button>
+          </div>
+
+          <!-- ВЫДВИЖНАЯ ПАНЕЛЬ ДЛЯ ФИГУР / НАСТРОЕК / СТРАНИЦ -->
+          <div id="miroFloatingDrawer" style="display:none; position:fixed; top:78px; left:72px; z-index:25; width:310px; max-height:calc(100vh - 110px); overflow-y:auto; background:#18181b; color:#fafafa; padding:14px; border-radius:16px; box-shadow:0 16px 40px rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.1);"></div>
+
+          <!-- НИЖНИЙ ПРАВЫЙ ОСТРОВ (UNDO / REDO / ZOOM КАК НА СКРИНШОТЕ) -->
+          <div style="position:fixed; bottom:14px; right:14px; z-index:20; display:flex; align-items:center; gap:6px; background:#18181b; color:#fff; padding:6px 10px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
+            <button type="button" id="miroUndoBtn" title="Отменить (Ctrl+Z)" style="width:28px; height:28px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:15px;">↶</button>
+            <button type="button" id="miroRedoBtn" title="Повторить (Ctrl+Y)" style="width:28px; height:28px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:15px;">↷</button>
+            <div style="width:1px; height:20px; background:rgba(255,255,255,0.12); margin:0 2px;"></div>
+            <button type="button" id="miroZoomOutBtn" style="width:26px; height:26px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:16px;">−</button>
+            <button type="button" id="miroZoomResetBtn" title="Сбросить масштаб до 100%" style="min-width:46px; text-align:center; font-size:12px; font-weight:700; color:#fafafa; cursor:pointer;">100%</button>
+            <button type="button" id="miroZoomInBtn" style="width:26px; height:26px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:16px;">+</button>
+          </div>
+
+          <input type="file" id="miroHiddenImageInput" accept="image/*" style="display:none;">
+        `;
+
+        document.body.appendChild(overlay);
+        canvasEl = document.getElementById('tsMiroInfiniteCanvas');
+        ctx = canvasEl.getContext('2d');
+
+        bindOverlayEvents();
+        updateToolbarStyles();
+        requestRender();
+      }
+
+      function updateToolbarStyles() {
+        document.querySelectorAll('#miroLeftToolbar .miro-tbtn').forEach((btn) => {
+          const t = btn.getAttribute('data-tool');
+          const active = (t && app.tool === t)
+            || (btn.id === 'miroShapesDrawerBtn' && (app.tool === 'shape' || app.openDrawer === 'shapes'))
+            || (btn.id === 'miroPropsDrawerBtn' && (app.tool === 'laser' || app.openDrawer === 'props'));
+
+          btn.style.background = active ? 'rgba(244, 63, 94, 0.22)' : 'transparent';
+          btn.style.color = active ? '#fb7185' : '#d4d4d8';
+        });
+
+        const zBtn = document.getElementById('miroZoomResetBtn');
+        if (zBtn) zBtn.textContent = Math.round(app.camera.zoom * 100) + '%';
+
+        const pLbl = document.getElementById('miroPagesLabel');
+        if (pLbl && app.activeBoard) {
+          pLbl.textContent = `Стр. ${app.pageIndex + 1} из ${app.activeBoard.pages.length}`;
+        }
+
+        if (canvasEl) {
+          if (app.tool === 'pan' || app.spacePressed) canvasEl.style.cursor = 'grab';
+          else if (app.tool === 'select') canvasEl.style.cursor = 'default';
+          else canvasEl.style.cursor = 'crosshair';
+        }
+      }
+
+      function toggleDrawer(drawerName) {
+        const box = document.getElementById('miroFloatingDrawer');
+        if (!box) return;
+        if (app.openDrawer === drawerName) {
+          app.openDrawer = null;
+          box.style.display = 'none';
+          updateToolbarStyles();
+          return;
+        }
+        app.openDrawer = drawerName;
+        box.style.display = 'block';
+        box.style.left = (drawerName === 'pages' || drawerName === 'settings') ? '14px' : '72px';
+        box.style.top = (drawerName === 'pages' || drawerName === 'settings') ? '68px' : '78px';
+
+        if (drawerName === 'shapes') {
+          const list = app.shapeTab === '2d' ? SHAPES_2D : (app.shapeTab === '3d' ? SHAPES_3D : MATH_GRAPHS);
+          box.innerHTML = `
+            <div style="display:flex; gap:4px; margin-bottom:10px; background:rgba(255,255,255,0.06); padding:4px; border-radius:10px;">
+              <button type="button" data-stab="2d" style="flex:1; padding:5px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer; background:${app.shapeTab === '2d' ? '#f85a68' : 'transparent'}; color:#fff;">2D Фигуры</button>
+              <button type="button" data-stab="3d" style="flex:1; padding:5px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer; background:${app.shapeTab === '3d' ? '#f85a68' : 'transparent'}; color:#fff;">3D Тела</button>
+              <button type="button" data-stab="math" style="flex:1; padding:5px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer; background:${app.shapeTab === 'math' ? '#f85a68' : 'transparent'}; color:#fff;">Графики</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              ${list.map((s) => `
+                <button type="button" data-shape="${s.id}" style="display:flex; align-items:center; gap:7px; padding:7px 9px; border-radius:9px; font-size:11px; font-weight:600; text-align:left; cursor:pointer; background:${app.tool === 'shape' && app.shapeType === s.id ? 'rgba(248,90,104,0.25)' : 'rgba(255,255,255,0.05)'}; color:${app.tool === 'shape' && app.shapeType === s.id ? '#fda4af' : '#e4e4e7'}; border:1px solid ${app.tool === 'shape' && app.shapeType === s.id ? '#f85a68' : 'transparent'};">
+                  <span style="font-size:14px;">${s.icon}</span><span>${s.label}</span>
+                </button>
+              `).join('')}
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1);">
+              <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Быстрая вставка символа в центр:</div>
+              <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                ${MATH_SYMBOLS.map((sym) => `
+                  <button type="button" data-sym="${sym}" style="width:28px; height:28px; border-radius:7px; background:rgba(255,255,255,0.07); color:#fff; font-size:13px; font-weight:700; cursor:pointer;">${sym}</button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+
+          box.querySelectorAll('[data-stab]').forEach((b) => {
+            b.onclick = () => { app.shapeTab = b.dataset.stab; app.openDrawer = null; toggleDrawer('shapes'); };
+          });
+          box.querySelectorAll('[data-shape]').forEach((b) => {
+            b.onclick = () => {
+              app.tool = 'shape';
+              app.shapeType = b.dataset.shape;
+              app.openDrawer = null;
+              box.style.display = 'none';
+              updateToolbarStyles();
+            };
+          });
+          box.querySelectorAll('[data-sym]').forEach((b) => {
+            b.onclick = () => {
+              pushHistory();
+              getCurrentPage().elements.push({
+                id: 'el_' + Date.now(),
+                type: 'text',
+                x: app.camera.x - 10,
+                y: app.camera.y - 10,
+                text: b.dataset.sym,
+                color: app.color,
+                fontSize: 32
+              });
+              requestRender();
+              scheduleSaveActiveBoard();
+            };
+          });
+        } else if (drawerName === 'props') {
+          box.innerHTML = `
+            <div style="space-y:12px;">
+              <div>
+                <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Цвет маркера и фигур:</div>
+                <div style="display:flex; gap:7px;">
+                  ${COLORS.map((c) => `
+                    <button type="button" data-col="${c}" style="width:26px; height:26px; border-radius:50%; background:${c}; border:2px solid ${app.color === c ? '#f85a68' : 'rgba(255,255,255,0.2)'}; cursor:pointer;"></button>
+                  `).join('')}
+                </div>
+              </div>
+              <div style="margin-top:12px;">
+                <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Толщина линии:</div>
+                <div style="display:flex; gap:6px;">
+                  ${[1.5, 2.5, 4.5].map((w, i) => `
+                    <button type="button" data-wid="${w}" style="flex:1; padding:6px; border-radius:8px; font-size:11px; font-weight:600; cursor:pointer; background:${app.strokeWidth === w ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
+                      ${['Тонкая', 'Средняя', 'Толстая'][i]}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div style="margin-top:12px;">
+                <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Цвет стикеров:</div>
+                <div style="display:flex; gap:7px;">
+                  ${STICKY_COLORS.map((sc) => `
+                    <button type="button" data-scol="${sc}" style="width:26px; height:26px; border-radius:7px; background:${sc}; border:2px solid ${app.stickyColor === sc ? '#f85a68' : 'transparent'}; cursor:pointer;"></button>
+                  `).join('')}
+                </div>
+              </div>
+              <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:6px;">
+                <button type="button" id="miroActivateLaserBtn" style="padding:8px 10px; border-radius:9px; font-size:12px; font-weight:700; text-align:left; cursor:pointer; background:${app.tool === 'laser' ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
+                  🔴 Лазерная указка (исчезающий луч)
+                </button>
+                <button type="button" id="miroUploadImgBtn" style="padding:8px 10px; border-radius:9px; font-size:12px; font-weight:600; text-align:left; cursor:pointer; background:rgba(255,255,255,0.07); color:#e4e4e7;">
+                  🖼 Загрузить фото / условие задачи
+                </button>
+              </div>
+            </div>
+          `;
+          box.querySelectorAll('[data-col]').forEach((b) => {
+            b.onclick = () => { app.color = b.dataset.col; app.openDrawer = null; toggleDrawer('props'); };
+          });
+          box.querySelectorAll('[data-wid]').forEach((b) => {
+            b.onclick = () => { app.strokeWidth = parseFloat(b.dataset.wid); app.openDrawer = null; toggleDrawer('props'); };
+          });
+          box.querySelectorAll('[data-scol]').forEach((b) => {
+            b.onclick = () => { app.stickyColor = b.dataset.scol; app.openDrawer = null; toggleDrawer('props'); };
+          });
+          box.querySelector('#miroActivateLaserBtn').onclick = () => {
+            app.tool = 'laser'; app.openDrawer = null; box.style.display = 'none'; updateToolbarStyles();
+          };
+          box.querySelector('#miroUploadImgBtn').onclick = () => {
+            document.getElementById('miroHiddenImageInput')?.click();
+          };
+        } else if (drawerName === 'pages') {
+          box.innerHTML = `
+            <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Страницы доски</div>
+            <div style="display:flex; flex-direction:column; gap:5px;">
+              ${app.activeBoard.pages.map((p, idx) => `
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:7px 9px; border-radius:9px; background:${idx === app.pageIndex ? 'rgba(248,90,104,0.22)' : 'rgba(255,255,255,0.05)'}; cursor:pointer;" data-pidx="${idx}">
+                  <span style="font-size:12px; font-weight:600;">${idx + 1}. ${esc(p.name || 'Страница ' + (idx + 1))}</span>
+                  ${app.activeBoard.pages.length > 1 ? `<button type="button" data-delpage="${idx}" style="color:#fda4af; font-size:11px; padding:2px 6px;">✕</button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+            <button type="button" id="miroAddPageBtn" style="margin-top:10px; width:100%; padding:8px; border-radius:9px; background:#f85a68; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">+ Добавить страницу</button>
+          `;
+          box.querySelectorAll('[data-pidx]').forEach((row) => {
+            row.onclick = (e) => {
+              if (e.target.dataset.delpage !== undefined) return;
+              app.pageIndex = parseInt(row.dataset.pidx, 10);
+              app.selectedId = null;
+              app.history = []; app.redoStack = [];
+              updateToolbarStyles();
+              requestRender();
+              app.openDrawer = null; toggleDrawer('pages');
+            };
+          });
+          box.querySelectorAll('[data-delpage]').forEach((btn) => {
+            btn.onclick = (e) => {
+              e.stopPropagation();
+              const idx = parseInt(btn.dataset.delpage, 10);
+              app.activeBoard.pages.splice(idx, 1);
+              if (app.pageIndex >= app.activeBoard.pages.length) app.pageIndex = app.activeBoard.pages.length - 1;
+              updateToolbarStyles(); requestRender(); scheduleSaveActiveBoard();
+              app.openDrawer = null; toggleDrawer('pages');
+            };
+          });
+          box.querySelector('#miroAddPageBtn').onclick = () => {
+            const num = app.activeBoard.pages.length + 1;
+            app.activeBoard.pages.push({ name: 'Страница ' + num, elements: [] });
+            app.pageIndex = num - 1;
+            updateToolbarStyles(); requestRender(); scheduleSaveActiveBoard();
+            app.openDrawer = null; toggleDrawer('pages');
+          };
+        } else if (drawerName === 'settings') {
+          const curBg = app.activeBoard.bgType || 'grid';
+          box.innerHTML = `
+            <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Фон бесконечного холста</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              ${[
+                { id: 'grid', label: 'Клетка (как Miro)' },
+                { id: 'mm', label: 'Миллиметровка' },
+                { id: 'dots', label: 'Точечная сетка' },
+                { id: 'white', label: 'Чистый белый' },
+                { id: 'chalk', label: 'Тёмная доска' }
+              ].map((b) => `
+                <button type="button" data-bgtype="${b.id}" style="padding:7px 9px; border-radius:9px; font-size:11px; font-weight:600; text-align:left; cursor:pointer; background:${curBg === b.id ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
+                  ${b.label}
+                </button>
+              `).join('')}
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:6px;">
+              <button type="button" id="miroExportPngBtn" style="padding:8px 10px; border-radius:9px; background:rgba(255,255,255,0.08); color:#fff; font-size:12px; font-weight:600; text-align:left; cursor:pointer;">📥 Скачать текущую страницу (PNG)</button>
+              <button type="button" id="miroClearPageBtn" style="padding:8px 10px; border-radius:9px; background:rgba(244,63,94,0.15); color:#fda4af; font-size:12px; font-weight:600; text-align:left; cursor:pointer;">🗑 Очистить текущую страницу</button>
+            </div>
+          `;
+          box.querySelectorAll('[data-bgtype]').forEach((b) => {
+            b.onclick = () => {
+              app.activeBoard.bgType = b.dataset.bgtype;
+              if (b.dataset.bgtype === 'chalk' && app.color === '#18181b') app.color = '#ffffff';
+              if (b.dataset.bgtype !== 'chalk' && app.color === '#ffffff') app.color = '#18181b';
+              requestRender(); scheduleSaveActiveBoard();
+              app.openDrawer = null; toggleDrawer('settings');
+            };
+          });
+          box.querySelector('#miroExportPngBtn').onclick = () => {
+            if (!canvasEl) return;
+            const link = document.createElement('a');
+            link.download = (app.activeBoard.title || 'board') + '.png';
+            link.href = canvasEl.toDataURL('image/png');
+            link.click();
+          };
+          box.querySelector('#miroClearPageBtn').onclick = () => {
+            if (!confirm('Очистить все элементы на текущей странице?')) return;
+            pushHistory();
+            getCurrentPage().elements = [];
+            app.selectedId = null;
+            requestRender(); scheduleSaveActiveBoard();
+          };
+        }
+        updateToolbarStyles();
+      }
+
+      function insertImageFromDataUrl(dataUrl) {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 420;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const id = 'img_' + Date.now();
+          app.imageCache[id] = img;
+          pushHistory();
+          getCurrentPage().elements.push({
+            id,
+            type: 'image',
+            x: app.camera.x - w / 2,
+            y: app.camera.y - h / 2,
+            w,
+            h,
+            src: dataUrl
+          });
+          app.tool = 'select';
+          app.selectedId = id;
+          updateToolbarStyles();
+          requestRender();
+          scheduleSaveActiveBoard();
+        };
+        img.src = dataUrl;
+      }
+
+      function bindOverlayEvents() {
+        document.getElementById('miroBackBtn').onclick = () => {
+          scheduleSaveActiveBoard();
+          clearInterval(app.timerInterval);
+          app.timerRunning = false;
+          document.getElementById('tsMiroOverlay')?.remove();
+          app.activeBoard = null;
+          refreshBoardManagerView();
+        };
+
+        document.getElementById('miroBoardTitleBtn').onclick = () => {
+          const next = prompt('Название доски:', app.activeBoard.title);
+          if (next === null || !next.trim()) return;
+          app.activeBoard.title = next.trim();
+          document.getElementById('miroBoardTitleBtn').textContent = app.activeBoard.title;
+          scheduleSaveActiveBoard();
+        };
+
+        document.getElementById('miroPagesBtn').onclick = () => toggleDrawer('pages');
+        document.getElementById('miroSettingsBtn').onclick = () => toggleDrawer('settings');
+        document.getElementById('miroShapesDrawerBtn').onclick = () => toggleDrawer('shapes');
+        document.getElementById('miroPropsDrawerBtn').onclick = () => toggleDrawer('props');
+
+        document.getElementById('miroCenterBtn').onclick = () => {
+          app.camera = { x: 0, y: 0, zoom: 1 };
+          updateToolbarStyles(); requestRender();
+        };
+
+        document.getElementById('miroPasteShortcutBtn').onclick = () => {
+          document.getElementById('miroHiddenImageInput')?.click();
+        };
+
+        document.getElementById('miroHiddenImageInput').onchange = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => insertImageFromDataUrl(ev.target.result);
+          reader.readAsDataURL(file);
+        };
+
+        document.getElementById('miroShareBtn').onclick = () => {
+          navigator.clipboard?.writeText(window.location.href);
+          if (typeof showToast === 'function') {
+            showToast('Ссылка на платформу скопирована! Также можно скачать PNG в настройках ⚙');
+          }
+        };
+
+        document.getElementById('miroTimerBtn').onclick = () => {
+          if (app.timerRunning) {
+            clearInterval(app.timerInterval);
+            app.timerRunning = false;
+            document.getElementById('miroTimerText').textContent = 'Таймер';
+          } else {
+            const mins = parseInt(prompt('Запустить таймер урока на сколько минут?', '45') || '0', 10);
+            if (!mins || mins <= 0) return;
+            app.timerSec = mins * 60;
+            app.timerRunning = true;
+            const tick = () => {
+              const m = String(Math.floor(app.timerSec / 60)).padStart(2, '0');
+              const s = String(app.timerSec % 60).padStart(2, '0');
+              const el = document.getElementById('miroTimerText');
+              if (el) el.textContent = `${m}:${s}`;
+              if (app.timerSec <= 0) {
+                clearInterval(app.timerInterval);
+                app.timerRunning = false;
+                if (typeof showToast === 'function') showToast('Время таймера на доске истекло!');
+              }
+              app.timerSec--;
+            };
+            tick();
+            app.timerInterval = setInterval(tick, 1000);
+          }
+        };
+
+        document.querySelectorAll('#miroLeftToolbar [data-tool]').forEach((btn) => {
+          btn.onclick = () => {
+            app.tool = btn.getAttribute('data-tool');
+            app.openDrawer = null;
+            const box = document.getElementById('miroFloatingDrawer');
+            if (box) box.style.display = 'none';
+            updateToolbarStyles();
+          };
+        });
+
+        document.getElementById('miroUndoBtn').onclick = undoAction;
+        document.getElementById('miroRedoBtn').onclick = redoAction;
+        document.getElementById('miroZoomOutBtn').onclick = () => {
+          app.camera.zoom = Math.max(0.2, +(app.camera.zoom - 0.15).toFixed(2));
+          updateToolbarStyles(); requestRender();
+        };
+        document.getElementById('miroZoomInBtn').onclick = () => {
+          app.camera.zoom = Math.min(4, +(app.camera.zoom + 0.15).toFixed(2));
+          updateToolbarStyles(); requestRender();
+        };
+        document.getElementById('miroZoomResetBtn').onclick = () => {
+          app.camera.zoom = 1;
+          updateToolbarStyles(); requestRender();
+        };
+
+        // События указателя на бесконечном холсте
+        canvasEl.addEventListener('pointerdown', (e) => {
+          if (app.openDrawer) {
+            app.openDrawer = null;
+            document.getElementById('miroFloatingDrawer').style.display = 'none';
+            updateToolbarStyles();
+          }
+
+          canvasEl.setPointerCapture(e.pointerId);
+          app.isDragging = true;
+          app.lastScreen = { x: e.clientX, y: e.clientY };
+          const wpt = screenToWorld(e.clientX, e.clientY);
+          app.startWorld = wpt;
+
+          if (e.button === 1 || app.tool === 'pan' || app.spacePressed) {
+            app.dragMode = 'pan';
+            canvasEl.style.cursor = 'grabbing';
+            return;
+          }
+
+          if (app.tool === 'select') {
+            const hit = hitTestElement(wpt.x, wpt.y);
+            app.selectedId = hit ? hit.id : null;
+            if (hit) {
+              pushHistory();
+              app.dragMode = 'move';
+            } else {
+              app.dragMode = 'pan';
+            }
+            requestRender();
+            return;
+          }
+
+          if (app.tool === 'pen' || app.tool === 'highlighter') {
+            pushHistory();
+            app.dragMode = 'draw';
+            app.currentDraft = {
+              id: 'el_' + Date.now(),
+              type: 'stroke',
+              tool: app.tool,
+              color: app.color,
+              width: app.strokeWidth,
+              points: [wpt]
+            };
+          } else if (app.tool === 'shape') {
+            pushHistory();
+            app.dragMode = 'shape';
+            app.currentDraft = {
+              id: 'el_' + Date.now(),
+              type: 'shape',
+              shapeType: app.shapeType,
+              color: app.color,
+              width: app.strokeWidth,
+              x1: wpt.x,
+              y1: wpt.y,
+              x2: wpt.x,
+              y2: wpt.y
+            };
+          } else if (app.tool === 'eraser') {
+            pushHistory();
+            app.dragMode = 'erase';
+            const hit = hitTestElement(wpt.x, wpt.y);
+            if (hit) {
+              const pg = getCurrentPage();
+              pg.elements = pg.elements.filter((item) => item.id !== hit.id);
+              requestRender();
+            }
+          } else if (app.tool === 'sticky') {
+            pushHistory();
+            const id = 'el_' + Date.now();
+            getCurrentPage().elements.push({
+              id,
+              type: 'sticky',
+              x: wpt.x - 90,
+              y: wpt.y - 90,
+              w: 180,
+              h: 180,
+              bg: app.stickyColor,
+              text: 'Заметка'
+            });
+            app.tool = 'select';
+            app.selectedId = id;
+            updateToolbarStyles();
+            requestRender();
+            scheduleSaveActiveBoard();
+          } else if (app.tool === 'text') {
+            app.isDragging = false;
+            promptTextEditor(wpt.x, wpt.y, null);
+          }
+        });
+
+        canvasEl.addEventListener('pointermove', (e) => {
+          const wpt = screenToWorld(e.clientX, e.clientY);
+
+          if (app.tool === 'laser') {
+            app.laserTrail.push({ x: wpt.x, y: wpt.y, t: Date.now() });
+            requestRender();
+            return;
+          }
+
+          if (!app.isDragging) return;
+
+          if (app.dragMode === 'pan') {
+            const dx = (e.clientX - app.lastScreen.x) / app.camera.zoom;
+            const dy = (e.clientY - app.lastScreen.y) / app.camera.zoom;
+            app.camera.x -= dx;
+            app.camera.y -= dy;
+            app.lastScreen = { x: e.clientX, y: e.clientY };
+            requestRender();
+          } else if (app.dragMode === 'move' && app.selectedId) {
+            const dx = (e.clientX - app.lastScreen.x) / app.camera.zoom;
+            const dy = (e.clientY - app.lastScreen.y) / app.camera.zoom;
+            const sel = getCurrentPage().elements.find((item) => item.id === app.selectedId);
+            if (sel) moveElementBy(sel, dx, dy);
+            app.lastScreen = { x: e.clientX, y: e.clientY };
+            requestRender();
+          } else if (app.dragMode === 'draw' && app.currentDraft) {
+            app.currentDraft.points.push(wpt);
+            requestRender();
+          } else if (app.dragMode === 'shape' && app.currentDraft) {
+            app.currentDraft.x2 = wpt.x;
+            app.currentDraft.y2 = wpt.y;
+            requestRender();
+          } else if (app.dragMode === 'erase') {
+            const hit = hitTestElement(wpt.x, wpt.y);
+            if (hit) {
+              const pg = getCurrentPage();
+              pg.elements = pg.elements.filter((item) => item.id !== hit.id);
+              requestRender();
+            }
+          }
+        });
+
+        canvasEl.addEventListener('pointerup', () => {
+          if (!app.isDragging) return;
+          app.isDragging = false;
+          if (app.currentDraft) {
+            getCurrentPage().elements.push(app.currentDraft);
+            app.currentDraft = null;
+          }
+          if (app.dragMode && app.dragMode !== 'pan') {
+            scheduleSaveActiveBoard();
+          }
+          app.dragMode = null;
+          updateToolbarStyles();
+          requestRender();
+        });
+
+        canvasEl.addEventListener('dblclick', (e) => {
+          const wpt = screenToWorld(e.clientX, e.clientY);
+          const hit = hitTestElement(wpt.x, wpt.y);
+          if (hit && (hit.type === 'text' || hit.type === 'sticky')) {
+            promptTextEditor(wpt.x, wpt.y, hit);
+          }
+        });
+
+        canvasEl.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.1 : 0.9;
+          app.camera.zoom = Math.min(4, Math.max(0.2, +(app.camera.zoom * factor).toFixed(3)));
+          updateToolbarStyles();
+          requestRender();
+        }, { passive: false });
+      }
+
+      window.tsMiroOpenBoard = function(boardId) {
+        loadBoardsFromLocal();
+        const found = app.boards.find((b) => b.id === boardId);
+        if (!found) return;
+        app.activeBoard = found;
+        app.pageIndex = 0;
+        app.camera = { x: 0, y: 0, zoom: 1 };
+        app.tool = 'select';
+        app.selectedId = null;
+        app.history = [];
+        app.redoStack = [];
+        buildOverlayDOM();
+      };
+
+      // Глобальные горячие клавиши и вставка картинок Ctrl+V / Cmd+V
+      window.addEventListener('resize', () => { if (app.activeBoard) requestRender(); });
+
+      window.addEventListener('keydown', (e) => {
+        if (!app.activeBoard) return;
+        if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT') {
+          app.spacePressed = true;
+          updateToolbarStyles();
+        }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && app.selectedId && document.activeElement?.tagName !== 'INPUT') {
+          pushHistory();
+          const pg = getCurrentPage();
+          pg.elements = pg.elements.filter((el) => el.id !== app.selectedId);
+          app.selectedId = null;
+          requestRender();
+          scheduleSaveActiveBoard();
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redoAction(); else undoAction();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          app.spacePressed = false;
+          updateToolbarStyles();
+        }
+      });
+
+      window.addEventListener('paste', (e) => {
+        if (!app.activeBoard) return;
+        const items = e.clipboardData?.items || [];
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const blob = item.getAsFile();
+            if (!blob) continue;
+            const reader = new FileReader();
+            reader.onload = (ev) => insertImageFromDataUrl(ev.target.result);
+            reader.readAsDataURL(blob);
+            break;
+          }
+        }
+      });
+
+      setInterval(() => {
+        if (app.activeBoard && app.laserTrail.length > 0) requestRender();
+      }, 30);
+
+      // Подключаемся к переключению вкладок репетитора и ученика
+      if (typeof switchTutorTab === 'function') {
+        const _origSwitchTutor = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _origSwitchTutor(tab);
+          if (tab === 'board' || tab === 'whiteboard') {
+            const sec = document.getElementById('tutorTab-board') || document.getElementById('tutorTab-whiteboard');
+            if (sec) renderBoardManagerInto(sec);
+          }
+        };
+      }
+
+      if (typeof switchStudentTab === 'function') {
+        const _origSwitchStudent = switchStudentTab;
+        switchStudentTab = function(tab) {
+          _origSwitchStudent(tab);
+          if (tab === 'board' || tab === 'whiteboard') {
+            const sec = document.getElementById('studentTab-board') || document.getElementById('studentTab-whiteboard');
+            if (sec) renderBoardManagerInto(sec);
+          }
+        };
+      }
+
+      // Начальная синхронизация с облаком
+      setTimeout(() => {
+        loadBoardsFromLocal();
+        refreshBoardManagerView();
+        syncBoardsFromSupabase();
+      }, 1200);
+    })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
