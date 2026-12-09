@@ -5825,7 +5825,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
       }, 1000);
     })();
-  // ==================== ВКЛАДКА «ЗАМЕТКИ И ДЕЛА» ДЛЯ РЕПЕТИТОРА ====================
+// ==================== ВКЛАДКА «ЗАМЕТКИ И ДЕЛА» ДЛЯ РЕПЕТИТОРА ====================
     (function initTutorNotesSuite() {
       const esc = (s) => String(s || '')
         .replace(/&/g, '&amp;')
@@ -5834,9 +5834,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         .replace(/"/g, '&quot;');
 
       const PRIORITIES = {
-        high: { label: 'Важная', dot: '#ef4444', badgeBg: 'rgba(239, 68, 68, 0.16)', badgeText: '#fca5a5' },
-        normal: { label: 'Обычная', dot: '#f59e0b', badgeBg: 'rgba(245, 158, 11, 0.16)', badgeText: '#fcd34d' },
-        low: { label: 'Низкая', dot: '#3b82f6', badgeBg: 'rgba(59, 130, 246, 0.16)', badgeText: '#93c5fd' }
+        high: { label: 'Важная', dot: '#ef4444' },
+        normal: { label: 'Обычная', dot: '#f59e0b' },
+        low: { label: 'Низкая', dot: '#3b82f6' }
       };
 
       const notesState = {
@@ -5891,7 +5891,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               id: 'todo_1',
               text: 'Проверить домашние задания и выставить оценки',
               priority: 'high',
-              student_id: '',
               done: false,
               created_at: new Date().toISOString()
             }
@@ -6043,18 +6042,37 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }, 40);
       }
 
+      function ensureNotesSectionElement() {
+        let sec = document.getElementById('tutorTab-notes');
+        if (sec) return sec;
+
+        const siblingTab = document.getElementById('tutorTab-settings')
+          || document.getElementById('tutorTab-schedule')
+          || document.getElementById('tutorTab-students')
+          || document.getElementById('tutorTab-homeworks')
+          || document.querySelector('[id^="tutorTab-"]');
+
+        const host = siblingTab?.parentElement
+          || document.querySelector('main')
+          || document.body;
+
+        sec = document.createElement('section');
+        sec.id = 'tutorTab-notes';
+        sec.className = 'hidden';
+        host.appendChild(sec);
+        return sec;
+      }
+
       function renderNotesWorkspace() {
-        const container = document.getElementById('tutorTab-notes');
+        const container = ensureNotesSectionElement();
         if (!container) return;
 
         const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
         const filtered = getFilteredNotes();
-        const activeCount = notesState.notes.filter((n) => !n.trashed).length;
         const trashCount = notesState.notes.filter((n) => n.trashed).length;
         const openTodosCount = notesState.todos.filter((t) => !t.done).length;
         const activeNote = notesState.notes.find((n) => n.id === notesState.selectedNoteId) || null;
 
-        // Левый список заметок или задач
         let leftListHtml = '';
         if (notesState.mode === 'todos') {
           const sortedTodos = [...notesState.todos].sort((a, b) => Number(a.done) - Number(b.done));
@@ -6157,11 +6175,10 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           `;
         }
 
-        // Правая область (пустое состояние как на скриншоте или редактор)
         let rightPaneHtml = '';
         if (!activeNote) {
           rightPaneHtml = `
-            <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px; text-align:center; position:relative; background-image:radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size:90px 90px, 45px 45px; background-position:0 0, 22px 22px;">
+            <div style="flex:999 1 360px; min-height:540px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px; text-align:center; position:relative; background-image:radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size:90px 90px, 45px 45px; background-position:0 0, 22px 22px;">
               <div style="width:58px; height:58px; border-radius:16px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:26px; color:#64748b; margin-bottom:14px;">📄</div>
               <div style="font-size:16px; font-weight:600; color:#94a3b8; margin-bottom:16px;">Выбери заметку или создай новую</div>
               <button type="button" id="tsNewNoteCenterBtn" style="padding:11px 22px; border-radius:13px; background:#ff4757; color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(255,71,87,0.35);">
@@ -6170,10 +6187,8 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
           `;
         } else {
-          const pr = PRIORITIES[activeNote.priority] || PRIORITIES.normal;
           rightPaneHtml = `
-            <div style="flex:1; display:flex; flex-direction:column; min-width:0; background:#0d1712;">
-              <!-- Верхняя панель действий редактора -->
+            <div style="flex:999 1 360px; min-height:540px; display:flex; flex-direction:column; min-width:0; background:#0d1712;">
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; border-bottom:1px solid rgba(255,255,255,0.08); background:#0f1c16;">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
                   <select id="tsNotePrioritySelect" style="background:#13241c; color:#f8fafc; border:1px solid rgba(255,255,255,0.12); border-radius:9px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
@@ -6214,7 +6229,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 </div>
               </div>
 
-              <!-- Панель шаблонов и тегов репетитора -->
               <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 18px; border-bottom:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.015);">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
                   <span style="font-size:11px; color:#64748b;">Вставить:</span>
@@ -6233,7 +6247,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 </div>
               </div>
 
-              <!-- Поля заголовка и текста -->
               <div style="flex:1; display:flex; flex-direction:column; padding:20px 24px; overflow-y:auto;">
                 <input type="text" id="tsNoteTitleInput" value="${esc(activeNote.title)}" placeholder="Заголовок заметки..." style="width:100%; background:transparent; border:none; outline:none; font-size:22px; font-weight:800; color:#f8fafc; margin-bottom:14px;">
                 <textarea id="tsNoteContentInput" placeholder="Начните писать конспект, план занятия или заметки по ученику..." style="flex:1; width:100%; min-height:280px; background:transparent; border:none; outline:none; resize:none; font-size:14px; line-height:1.65; color:#cbd5e1; font-family:Inter,system-ui,sans-serif;">${esc(activeNote.content)}</textarea>
@@ -6243,11 +6256,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
 
         container.innerHTML = `
-          <div style="display:flex; flex-wrap:wrap; min-height:calc(100vh - 140px); border-radius:24px; overflow:hidden; background:#09110d; border:1px solid rgba(255,255,255,0.09); box-shadow:0 20px 50px rgba(0,0,0,0.28); font-family:Inter,system-ui,sans-serif;">
-            <!-- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ ЗАМЕТОК -->
-            <div style="width:100%; max-width:310px; min-height:560px; display:flex; flex-direction:column; justify-content:space-between; background:#0b1510; border-right:1px solid rgba(255,255,255,0.08); padding:14px;">
+          <div style="display:flex; flex-wrap:wrap; min-height:calc(100vh - 150px); border-radius:22px; overflow:hidden; background:#09110d; border:1px solid rgba(255,255,255,0.09); box-shadow:0 20px 50px rgba(0,0,0,0.28); font-family:Inter,system-ui,sans-serif;">
+            <div style="flex:1 1 280px; max-width:320px; min-height:540px; display:flex; flex-direction:column; justify-content:space-between; background:#0b1510; border-right:1px solid rgba(255,255,255,0.08); padding:14px;">
               <div style="display:flex; flex-direction:column; flex:1; min-height:0;">
-                <!-- Переключатель Заметки / Дела -->
                 <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px;">
                   <button type="button" id="tsModeNotesBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode !== 'todos' ? '#14261d' : 'transparent'}; color:${notesState.mode !== 'todos' ? '#f8fafc' : '#94a3b8'}; border:1px solid ${notesState.mode !== 'todos' ? 'rgba(255,255,255,0.12)' : 'transparent'};">
                     <span>📝</span><span>Заметки</span>
@@ -6260,7 +6271,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                 ${leftListHtml}
               </div>
 
-              <!-- Кнопка Корзина внизу левой панели -->
               <div style="padding-top:10px; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
                 <button type="button" id="tsModeTrashBtn" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer; background:${notesState.mode === 'trash' ? 'rgba(239,68,68,0.16)' : 'transparent'}; color:${notesState.mode === 'trash' ? '#fca5a5' : '#94a3b8'};">
                   <span style="display:flex; align-items:center; gap:8px;"><span>🗑</span><span>Корзина</span></span>
@@ -6269,7 +6279,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               </div>
             </div>
 
-            <!-- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ -->
             ${rightPaneHtml}
           </div>
         `;
@@ -6336,7 +6345,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           });
         });
 
-        // События списка «Дела»
         const todoForm = document.getElementById('tsTodoAddForm');
         if (todoForm) {
           todoForm.addEventListener('submit', (e) => {
@@ -6376,7 +6384,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           });
         });
 
-        // События активного редактора заметки
         const activeNote = notesState.notes.find((n) => n.id === notesState.selectedNoteId);
         if (!activeNote) return;
 
@@ -6490,7 +6497,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           });
         });
 
-        // Отправка заметки как ДЗ ученику
         document.getElementById('tsNoteSendHwBtn')?.addEventListener('click', async () => {
           if (!activeNote.student_id) {
             alert('Сначала выберите ученика в выпадающем списке сверху, чтобы отправить ему задание.');
@@ -6533,7 +6539,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         });
       }
 
-      // ==================== ВСТРАИВАНИЕ В ЛЕВОЕ МЕНЮ ПЕРЕД «НАСТРОЙКАМИ» ====================
       function ensureNotesNavPosition() {
         if (typeof state === 'undefined' || state.role !== 'tutor') return;
         const nav = document.getElementById('sidebarNav');
@@ -6562,6 +6567,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         setupShellForRole = function() {
           _prevSetupShellNotes();
           ensureNotesNavPosition();
+          ensureNotesSectionElement();
         };
       }
 
@@ -6571,20 +6577,14 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           _prevSwitchTutorNotes(tab);
           ensureNotesNavPosition();
 
-          let sec = document.getElementById('tutorTab-notes');
-          if (!sec) {
-            const main = document.querySelector('#tutorView main');
-            if (main) {
-              sec = document.createElement('section');
-              sec.id = 'tutorTab-notes';
-              sec.className = 'hidden';
-              main.appendChild(sec);
-            }
-          }
-
+          const sec = ensureNotesSectionElement();
           if (sec) sec.classList.toggle('hidden', tab !== 'notes');
-          const settingsSec = document.getElementById('tutorTab-settings');
-          if (settingsSec && tab === 'notes') settingsSec.classList.add('hidden');
+
+          if (tab === 'notes') {
+            document.querySelectorAll('[id^="tutorTab-"]').forEach((el) => {
+              if (el.id !== 'tutorTab-notes') el.classList.add('hidden');
+            });
+          }
 
           const btn = document.getElementById('nav-notes');
           if (btn) {
@@ -6605,11 +6605,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
       setTimeout(() => {
         ensureNotesNavPosition();
+        ensureNotesSectionElement();
         loadNotesData();
         syncNotesFromSupabase();
       }, 1100);
     })();
-
+  
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
