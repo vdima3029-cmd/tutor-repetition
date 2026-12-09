@@ -5825,6 +5825,790 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
       }, 1000);
     })();
+  // ==================== ВКЛАДКА «ЗАМЕТКИ И ДЕЛА» ДЛЯ РЕПЕТИТОРА ====================
+    (function initTutorNotesSuite() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const PRIORITIES = {
+        high: { label: 'Важная', dot: '#ef4444', badgeBg: 'rgba(239, 68, 68, 0.16)', badgeText: '#fca5a5' },
+        normal: { label: 'Обычная', dot: '#f59e0b', badgeBg: 'rgba(245, 158, 11, 0.16)', badgeText: '#fcd34d' },
+        low: { label: 'Низкая', dot: '#3b82f6', badgeBg: 'rgba(59, 130, 246, 0.16)', badgeText: '#93c5fd' }
+      };
+
+      const notesState = {
+        mode: 'notes', // 'notes' | 'todos' | 'trash'
+        search: '',
+        priorityFilter: 'all', // 'all' | 'high' | 'normal' | 'low'
+        selectedNoteId: null,
+        notes: [],
+        todos: [],
+        saveTimer: null
+      };
+
+      function getNotesStorageKey() {
+        const uid = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : 'tutor';
+        return 'tutorspace_notes_v1_' + uid;
+      }
+
+      function getTodosStorageKey() {
+        const uid = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : 'tutor';
+        return 'tutorspace_todos_v1_' + uid;
+      }
+
+      function loadNotesData() {
+        try {
+          const rawNotes = localStorage.getItem(getNotesStorageKey());
+          if (rawNotes) {
+            notesState.notes = JSON.parse(rawNotes);
+          } else {
+            notesState.notes = [
+              {
+                id: 'note_welcome_1',
+                title: 'Добро пожаловать в Заметки!',
+                content: 'Здесь удобно вести конспекты по ученикам, планы занятий, разборы сложных задач ЕГЭ/ОГЭ и финансовые пометки.\n\n• Выберите приоритет сверху (Важная, Обычная, Низкая)\n• Привяжите ученика из списка, чтобы в 1 клик отправить заметку как домашнее задание в Telegram\n• Закрепляйте главные заметки с помощью кнопки булавки',
+                priority: 'normal',
+                tags: ['старт', 'план'],
+                student_id: '',
+                pinned: true,
+                trashed: false,
+                updated_at: new Date().toISOString()
+              }
+            ];
+            saveNotesLocal();
+          }
+        } catch (_) {
+          notesState.notes = [];
+        }
+
+        try {
+          const rawTodos = localStorage.getItem(getTodosStorageKey());
+          notesState.todos = rawTodos ? JSON.parse(rawTodos) : [
+            {
+              id: 'todo_1',
+              text: 'Проверить домашние задания и выставить оценки',
+              priority: 'high',
+              student_id: '',
+              done: false,
+              created_at: new Date().toISOString()
+            }
+          ];
+        } catch (_) {
+          notesState.todos = [];
+        }
+      }
+
+      function saveNotesLocal() {
+        try {
+          localStorage.setItem(getNotesStorageKey(), JSON.stringify(notesState.notes));
+          localStorage.setItem(getTodosStorageKey(), JSON.stringify(notesState.todos));
+        } catch (_) {}
+      }
+
+      async function syncNotesFromSupabase() {
+        if (typeof sb === 'undefined' || !sb || typeof state === 'undefined' || !state.profile?.id) return;
+        try {
+          const { data, error } = await sb
+            .from('tutor_notes')
+            .select('*')
+            .eq('tutor_id', state.profile.id)
+            .order('updated_at', { ascending: false });
+
+          if (!error && Array.isArray(data) && data.length > 0) {
+            const map = new Map();
+            notesState.notes.forEach((n) => map.set(n.id, n));
+            data.forEach((row) => {
+              const local = map.get(row.id);
+              const rTime = new Date(row.updated_at || 0).getTime();
+              const lTime = new Date(local?.updated_at || 0).getTime();
+              if (!local || rTime >= lTime) {
+                map.set(row.id, {
+                  id: row.id,
+                  title: row.title || 'Без названия',
+                  content: row.content || '',
+                  priority: row.priority || 'normal',
+                  tags: Array.isArray(row.tags) ? row.tags : [],
+                  student_id: row.student_id || '',
+                  pinned: Boolean(row.pinned),
+                  trashed: Boolean(row.trashed),
+                  updated_at: row.updated_at || new Date().toISOString()
+                });
+              }
+            });
+            notesState.notes = Array.from(map.values());
+            saveNotesLocal();
+            renderNotesWorkspace();
+          }
+        } catch (_) {}
+      }
+
+      function scheduleNoteSync(note) {
+        saveNotesLocal();
+        const statusEl = document.getElementById('tsNoteSaveBadge');
+        if (statusEl) statusEl.textContent = 'Сохранение...';
+
+        clearTimeout(notesState.saveTimer);
+        notesState.saveTimer = setTimeout(async () => {
+          if (typeof sb !== 'undefined' && sb && typeof state !== 'undefined' && state.profile?.id && note) {
+            try {
+              await sb.from('tutor_notes').upsert({
+                id: note.id,
+                tutor_id: state.profile.id,
+                title: note.title,
+                content: note.content,
+                priority: note.priority || 'normal',
+                tags: note.tags || [],
+                student_id: note.student_id || null,
+                pinned: Boolean(note.pinned),
+                trashed: Boolean(note.trashed),
+                updated_at: note.updated_at
+              });
+            } catch (_) {}
+          }
+          const st2 = document.getElementById('tsNoteSaveBadge');
+          if (st2) st2.textContent = '✓ Сохранено';
+        }, 400);
+      }
+
+      function fmtShortDate(iso) {
+        const d = new Date(iso || Date.now());
+        return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: '2-digit' });
+      }
+
+      function pluralNotes(n) {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        if (mod10 === 1 && mod100 !== 11) return `${n} заметка`;
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `${n} заметки`;
+        return `${n} заметок`;
+      }
+
+      function getFilteredNotes() {
+        const q = notesState.search.trim().toLowerCase();
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+
+        return notesState.notes
+          .filter((n) => (notesState.mode === 'trash' ? n.trashed : !n.trashed))
+          .filter((n) => {
+            if (notesState.mode !== 'trash' && notesState.priorityFilter !== 'all') {
+              return (n.priority || 'normal') === notesState.priorityFilter;
+            }
+            return true;
+          })
+          .filter((n) => {
+            if (!q) return true;
+            const stName = students.find((s) => s.id === n.student_id)?.full_name || '';
+            const tagsStr = (n.tags || []).join(' ');
+            return (
+              (n.title || '').toLowerCase().includes(q) ||
+              (n.content || '').toLowerCase().includes(q) ||
+              tagsStr.toLowerCase().includes(q) ||
+              stName.toLowerCase().includes(q)
+            );
+          })
+          .sort((a, b) => {
+            if (notesState.mode !== 'trash' && Boolean(a.pinned) !== Boolean(b.pinned)) {
+              return a.pinned ? -1 : 1;
+            }
+            return new Date(b.updated_at || 0) - new Date(a.updated_at || 0);
+          });
+      }
+
+      function createNewNote(presetTitle = '', presetContent = '') {
+        const newNote = {
+          id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          title: presetTitle || 'Новая заметка',
+          content: presetContent || '',
+          priority: 'normal',
+          tags: [],
+          student_id: '',
+          pinned: false,
+          trashed: false,
+          updated_at: new Date().toISOString()
+        };
+        notesState.notes.unshift(newNote);
+        notesState.mode = 'notes';
+        notesState.selectedNoteId = newNote.id;
+        scheduleNoteSync(newNote);
+        renderNotesWorkspace();
+        setTimeout(() => {
+          const titleInp = document.getElementById('tsNoteTitleInput');
+          if (titleInp) {
+            titleInp.focus();
+            titleInp.select();
+          }
+        }, 40);
+      }
+
+      function renderNotesWorkspace() {
+        const container = document.getElementById('tutorTab-notes');
+        if (!container) return;
+
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        const filtered = getFilteredNotes();
+        const activeCount = notesState.notes.filter((n) => !n.trashed).length;
+        const trashCount = notesState.notes.filter((n) => n.trashed).length;
+        const openTodosCount = notesState.todos.filter((t) => !t.done).length;
+        const activeNote = notesState.notes.find((n) => n.id === notesState.selectedNoteId) || null;
+
+        // Левый список заметок или задач
+        let leftListHtml = '';
+        if (notesState.mode === 'todos') {
+          const sortedTodos = [...notesState.todos].sort((a, b) => Number(a.done) - Number(b.done));
+          leftListHtml = `
+            <form id="tsTodoAddForm" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+              <input type="text" id="tsTodoInput" placeholder="Новая задача репетитора..." style="width:100%; background:#13201a; border:1px solid rgba(255,255,255,0.1); border-radius:11px; padding:9px 12px; font-size:12px; color:#f8fafc; outline:none;">
+              <div style="display:flex; gap:6px;">
+                <select id="tsTodoPriority" style="flex:1; background:#13201a; border:1px solid rgba(255,255,255,0.1); border-radius:9px; padding:6px 8px; font-size:11px; color:#cbd5e1; outline:none;">
+                  <option value="normal">🟠 Обычная</option>
+                  <option value="high">🔴 Важная</option>
+                  <option value="low">🔵 Низкая</option>
+                </select>
+                <button type="submit" style="padding:6px 14px; border-radius:9px; background:#ff4757; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">+ Добавить</button>
+              </div>
+            </form>
+            <div style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:2px;">
+              ${sortedTodos.length === 0
+                ? `<div style="text-align:center; color:#64748b; font-size:12px; padding:28px 10px;">Список дел пуст</div>`
+                : sortedTodos.map((td) => {
+                    const pr = PRIORITIES[td.priority] || PRIORITIES.normal;
+                    return `
+                      <div style="display:flex; align-items:flex-start; gap:9px; padding:10px 11px; border-radius:12px; background:${td.done ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.05)'}; border:1px solid rgba(255,255,255,0.06);">
+                        <input type="checkbox" data-todotoggle="${esc(td.id)}" ${td.done ? 'checked' : ''} style="margin-top:3px; accent-color:#ff4757; cursor:pointer; width:15px; height:15px;">
+                        <div style="flex:1; min-width:0;">
+                          <div style="font-size:12px; font-weight:600; color:${td.done ? '#64748b' : '#f1f5f9'}; text-decoration:${td.done ? 'line-through' : 'none'}; word-break:break-word;">
+                            ${esc(td.text)}
+                          </div>
+                          <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
+                            <span style="width:7px; height:7px; border-radius:50%; background:${pr.dot}; display:inline-block;"></span>
+                            <span style="font-size:10px; color:#94a3b8;">${pr.label}</span>
+                          </div>
+                        </div>
+                        <button type="button" data-tododel="${esc(td.id)}" title="Удалить задачу" style="color:#64748b; font-size:12px; cursor:pointer; padding:2px 4px;">✕</button>
+                      </div>
+                    `;
+                  }).join('')}
+            </div>
+          `;
+        } else {
+          leftListHtml = `
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+              <span style="font-size:12px; font-weight:600; color:#94a3b8;">
+                ${notesState.mode === 'trash' ? `В корзине: ${trashCount}` : pluralNotes(filtered.length)}
+              </span>
+              ${notesState.mode === 'trash'
+                ? (trashCount > 0 ? `<button type="button" id="tsEmptyTrashBtn" style="padding:6px 11px; border-radius:9px; background:rgba(239,68,68,0.18); color:#fca5a5; font-size:11px; font-weight:700; cursor:pointer;">Очистить всё</button>` : '')
+                : `<button type="button" id="tsNewNoteTopBtn" style="padding:7px 14px; border-radius:11px; background:#ff4757; color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 14px rgba(255,71,87,0.32);">+ Новая</button>`}
+            </div>
+
+            <div style="position:relative; margin-bottom:10px;">
+              <input type="text" id="tsNotesSearchInput" value="${esc(notesState.search)}" placeholder="Поиск по названию или тегу..." style="width:100%; background:#13201a; border:1px solid rgba(255,255,255,0.09); border-radius:11px; padding:9px 12px; font-size:12px; color:#f8fafc; outline:none;">
+            </div>
+
+            ${notesState.mode !== 'trash' ? `
+              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:12px;">
+                <button type="button" data-pfilter="all" style="padding:5px 10px; border-radius:9px; font-size:11px; font-weight:700; cursor:pointer; background:${notesState.priorityFilter === 'all' ? '#ff4757' : '#13201a'}; color:${notesState.priorityFilter === 'all' ? '#fff' : '#cbd5e1'}; border:1px solid ${notesState.priorityFilter === 'all' ? '#ff4757' : 'rgba(255,255,255,0.07)'};">Все</button>
+                <button type="button" data-pfilter="high" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'high' ? '#ff4757' : '#13201a'}; color:#e2e8f0; border:1px solid rgba(255,255,255,0.07);">
+                  <span style="width:7px; height:7px; border-radius:50%; background:#ef4444;"></span>Важная
+                </button>
+                <button type="button" data-pfilter="normal" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'normal' ? '#ff4757' : '#13201a'}; color:#e2e8f0; border:1px solid rgba(255,255,255,0.07);">
+                  <span style="width:7px; height:7px; border-radius:50%; background:#f59e0b;"></span>Обычная
+                </button>
+                <button type="button" data-pfilter="low" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:5px; background:${notesState.priorityFilter === 'low' ? '#ff4757' : '#13201a'}; color:#e2e8f0; border:1px solid rgba(255,255,255,0.07);">
+                  <span style="width:7px; height:7px; border-radius:50%; background:#3b82f6;"></span>Низкая
+                </button>
+              </div>
+            ` : ''}
+
+            <div id="tsNotesCardsList" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:2px;">
+              ${filtered.length === 0
+                ? `<div style="text-align:center; color:#64748b; font-size:12px; padding:32px 12px;">${notesState.mode === 'trash' ? 'Корзина пуста' : 'Заметок не найдено'}</div>`
+                : filtered.map((n) => {
+                    const pr = PRIORITIES[n.priority] || PRIORITIES.normal;
+                    const isSel = notesState.selectedNoteId === n.id;
+                    const stObj = students.find((s) => s.id === n.student_id);
+                    const preview = (n.content || 'Нет дополнительного текста').replace(/\s+/g, ' ').slice(0, 72);
+                    return `
+                      <div data-selectnote="${esc(n.id)}" style="padding:11px 12px; border-radius:13px; cursor:pointer; transition:0.15s; background:${isSel ? 'rgba(255, 71, 87, 0.14)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${isSel ? 'rgba(255, 71, 87, 0.45)' : 'rgba(255,255,255,0.05)'};">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                          <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                            <span style="width:8px; height:8px; border-radius:50%; background:${pr.dot}; flex-shrink:0;"></span>
+                            <span id="tsCardTitle-${esc(n.id)}" style="font-size:13px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(n.title || 'Без названия')}</span>
+                          </div>
+                          ${n.pinned && !n.trashed ? `<span title="Закреплено" style="color:#ff4757; font-size:12px; flex-shrink:0;">📌</span>` : ''}
+                        </div>
+                        <div id="tsCardPreview-${esc(n.id)}" style="font-size:11px; color:#94a3b8; margin-top:4px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                          ${esc(preview)}
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:6px;">
+                          <span style="font-size:10px; color:#64748b;">${fmtShortDate(n.updated_at)}</span>
+                          <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
+                            ${stObj ? `<span style="font-size:10px; padding:1px 6px; border-radius:6px; background:rgba(99,102,241,0.22); color:#c7d2fe; font-weight:600;">👤 ${esc(stObj.full_name)}</span>` : ''}
+                            ${(n.tags || []).slice(0, 2).map((t) => `<span style="font-size:10px; padding:1px 6px; border-radius:6px; background:rgba(255,255,255,0.07); color:#cbd5e1;">#${esc(t)}</span>`).join('')}
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+            </div>
+          `;
+        }
+
+        // Правая область (пустое состояние как на скриншоте или редактор)
+        let rightPaneHtml = '';
+        if (!activeNote) {
+          rightPaneHtml = `
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px; text-align:center; position:relative; background-image:radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size:90px 90px, 45px 45px; background-position:0 0, 22px 22px;">
+              <div style="width:58px; height:58px; border-radius:16px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:26px; color:#64748b; margin-bottom:14px;">📄</div>
+              <div style="font-size:16px; font-weight:600; color:#94a3b8; margin-bottom:16px;">Выбери заметку или создай новую</div>
+              <button type="button" id="tsNewNoteCenterBtn" style="padding:11px 22px; border-radius:13px; background:#ff4757; color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(255,71,87,0.35);">
+                + Новая заметка
+              </button>
+            </div>
+          `;
+        } else {
+          const pr = PRIORITIES[activeNote.priority] || PRIORITIES.normal;
+          rightPaneHtml = `
+            <div style="flex:1; display:flex; flex-direction:column; min-width:0; background:#0d1712;">
+              <!-- Верхняя панель действий редактора -->
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; border-bottom:1px solid rgba(255,255,255,0.08); background:#0f1c16;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+                  <select id="tsNotePrioritySelect" style="background:#13241c; color:#f8fafc; border:1px solid rgba(255,255,255,0.12); border-radius:9px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
+                    <option value="high" ${activeNote.priority === 'high' ? 'selected' : ''}>🔴 Важная</option>
+                    <option value="normal" ${activeNote.priority === 'normal' ? 'selected' : ''}>🟠 Обычная</option>
+                    <option value="low" ${activeNote.priority === 'low' ? 'selected' : ''}>🔵 Низкая</option>
+                  </select>
+
+                  <select id="tsNoteStudentSelect" title="Привязать заметку к ученику" style="max-width:190px; background:#13241c; color:#cbd5e1; border:1px solid rgba(255,255,255,0.12); border-radius:9px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; outline:none;">
+                    <option value="">👤 Без привязки к ученику</option>
+                    ${students.map((st) => `
+                      <option value="${esc(st.id)}" ${activeNote.student_id === st.id ? 'selected' : ''}>👤 ${esc(st.full_name)}</option>
+                    `).join('')}
+                  </select>
+
+                  <button type="button" id="tsNotePinBtn" style="padding:6px 10px; border-radius:9px; font-size:12px; font-weight:600; cursor:pointer; background:${activeNote.pinned ? 'rgba(255,71,87,0.2)' : '#13241c'}; color:${activeNote.pinned ? '#fda4af' : '#cbd5e1'}; border:1px solid rgba(255,255,255,0.1);">
+                    📌 ${activeNote.pinned ? 'Закреплено' : 'Закрепить'}
+                  </button>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span id="tsNoteSaveBadge" style="font-size:11px; color:#64748b; margin-right:4px;">✓ Сохранено</span>
+                  ${!activeNote.trashed ? `
+                    <button type="button" id="tsNoteSendHwBtn" title="Создать домашнее задание из этой заметки и отправить ученику" style="padding:6px 12px; border-radius:9px; background:#4f46e5; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                      📚 Отправить как ДЗ
+                    </button>
+                    <button type="button" id="tsNoteTrashBtn" title="Переместить в корзину" style="padding:6px 10px; border-radius:9px; background:rgba(239,68,68,0.14); color:#fca5a5; font-size:12px; font-weight:600; cursor:pointer;">
+                      🗑 В корзину
+                    </button>
+                  ` : `
+                    <button type="button" id="tsNoteRestoreBtn" style="padding:6px 12px; border-radius:9px; background:#10b981; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                      ↩ Восстановить
+                    </button>
+                    <button type="button" id="tsNotePermDeleteBtn" style="padding:6px 12px; border-radius:9px; background:#ef4444; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                      Удалить навсегда
+                    </button>
+                  `}
+                </div>
+              </div>
+
+              <!-- Панель шаблонов и тегов репетитора -->
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 18px; border-bottom:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.015);">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
+                  <span style="font-size:11px; color:#64748b;">Вставить:</span>
+                  <button type="button" data-tpl="lesson" style="padding:4px 9px; border-radius:7px; background:rgba(255,255,255,0.06); color:#cbd5e1; font-size:11px; cursor:pointer;">📋 План урока</button>
+                  <button type="button" data-tpl="check" style="padding:4px 9px; border-radius:7px; background:rgba(255,255,255,0.06); color:#cbd5e1; font-size:11px; cursor:pointer;">☑ Чек-лист</button>
+                  <button type="button" data-tpl="mistakes" style="padding:4px 9px; border-radius:7px; background:rgba(255,255,255,0.06); color:#cbd5e1; font-size:11px; cursor:pointer;">⚠ Разбор ошибок</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  ${(activeNote.tags || []).map((tag) => `
+                    <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:7px; background:rgba(255,255,255,0.08); color:#e2e8f0; font-size:11px;">
+                      #${esc(tag)}
+                      <button type="button" data-removetag="${esc(tag)}" style="color:#94a3b8; cursor:pointer; font-size:10px;">✕</button>
+                    </span>
+                  `).join('')}
+                  <button type="button" id="tsAddTagBtn" style="padding:3px 8px; border-radius:7px; border:1px dashed rgba(255,255,255,0.2); color:#94a3b8; font-size:11px; cursor:pointer;">+ тег</button>
+                </div>
+              </div>
+
+              <!-- Поля заголовка и текста -->
+              <div style="flex:1; display:flex; flex-direction:column; padding:20px 24px; overflow-y:auto;">
+                <input type="text" id="tsNoteTitleInput" value="${esc(activeNote.title)}" placeholder="Заголовок заметки..." style="width:100%; background:transparent; border:none; outline:none; font-size:22px; font-weight:800; color:#f8fafc; margin-bottom:14px;">
+                <textarea id="tsNoteContentInput" placeholder="Начните писать конспект, план занятия или заметки по ученику..." style="flex:1; width:100%; min-height:280px; background:transparent; border:none; outline:none; resize:none; font-size:14px; line-height:1.65; color:#cbd5e1; font-family:Inter,system-ui,sans-serif;">${esc(activeNote.content)}</textarea>
+              </div>
+            </div>
+          `;
+        }
+
+        container.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; min-height:calc(100vh - 140px); border-radius:24px; overflow:hidden; background:#09110d; border:1px solid rgba(255,255,255,0.09); box-shadow:0 20px 50px rgba(0,0,0,0.28); font-family:Inter,system-ui,sans-serif;">
+            <!-- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ ЗАМЕТОК -->
+            <div style="width:100%; max-width:310px; min-height:560px; display:flex; flex-direction:column; justify-content:space-between; background:#0b1510; border-right:1px solid rgba(255,255,255,0.08); padding:14px;">
+              <div style="display:flex; flex-direction:column; flex:1; min-height:0;">
+                <!-- Переключатель Заметки / Дела -->
+                <div style="display:flex; align-items:center; gap:6px; margin-bottom:14px;">
+                  <button type="button" id="tsModeNotesBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode !== 'todos' ? '#14261d' : 'transparent'}; color:${notesState.mode !== 'todos' ? '#f8fafc' : '#94a3b8'}; border:1px solid ${notesState.mode !== 'todos' ? 'rgba(255,255,255,0.12)' : 'transparent'};">
+                    <span>📝</span><span>Заметки</span>
+                  </button>
+                  <button type="button" id="tsModeTodosBtn" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; font-size:12px; font-weight:700; cursor:pointer; background:${notesState.mode === 'todos' ? '#14261d' : 'transparent'}; color:${notesState.mode === 'todos' ? '#f8fafc' : '#94a3b8'}; border:1px solid ${notesState.mode === 'todos' ? 'rgba(255,255,255,0.12)' : 'transparent'};">
+                    <span>☑</span><span>Дела${openTodosCount > 0 ? ` (${openTodosCount})` : ''}</span>
+                  </button>
+                </div>
+
+                ${leftListHtml}
+              </div>
+
+              <!-- Кнопка Корзина внизу левой панели -->
+              <div style="padding-top:10px; margin-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+                <button type="button" id="tsModeTrashBtn" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer; background:${notesState.mode === 'trash' ? 'rgba(239,68,68,0.16)' : 'transparent'}; color:${notesState.mode === 'trash' ? '#fca5a5' : '#94a3b8'};">
+                  <span style="display:flex; align-items:center; gap:8px;"><span>🗑</span><span>Корзина</span></span>
+                  ${trashCount > 0 ? `<span style="padding:1px 7px; border-radius:99px; background:rgba(255,255,255,0.08); font-size:11px;">${trashCount}</span>` : ''}
+                </button>
+              </div>
+            </div>
+
+            <!-- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ -->
+            ${rightPaneHtml}
+          </div>
+        `;
+
+        bindNotesEvents();
+      }
+
+      function bindNotesEvents() {
+        document.getElementById('tsModeNotesBtn')?.addEventListener('click', () => {
+          notesState.mode = 'notes';
+          renderNotesWorkspace();
+        });
+
+        document.getElementById('tsModeTodosBtn')?.addEventListener('click', () => {
+          notesState.mode = 'todos';
+          renderNotesWorkspace();
+        });
+
+        document.getElementById('tsModeTrashBtn')?.addEventListener('click', () => {
+          notesState.mode = notesState.mode === 'trash' ? 'notes' : 'trash';
+          notesState.selectedNoteId = null;
+          renderNotesWorkspace();
+        });
+
+        document.getElementById('tsNewNoteTopBtn')?.addEventListener('click', () => createNewNote());
+        document.getElementById('tsNewNoteCenterBtn')?.addEventListener('click', () => createNewNote());
+
+        document.getElementById('tsEmptyTrashBtn')?.addEventListener('click', async () => {
+          if (!confirm('Очистить корзину без возможности восстановления?')) return;
+          const trashedIds = notesState.notes.filter((n) => n.trashed).map((n) => n.id);
+          notesState.notes = notesState.notes.filter((n) => !n.trashed);
+          notesState.selectedNoteId = null;
+          saveNotesLocal();
+          renderNotesWorkspace();
+          if (typeof sb !== 'undefined' && sb && trashedIds.length > 0) {
+            try { await sb.from('tutor_notes').delete().in('id', trashedIds); } catch (_) {}
+          }
+        });
+
+        const searchInp = document.getElementById('tsNotesSearchInput');
+        if (searchInp) {
+          searchInp.addEventListener('input', (e) => {
+            notesState.search = e.target.value;
+            renderNotesWorkspace();
+            const restored = document.getElementById('tsNotesSearchInput');
+            if (restored) {
+              restored.focus();
+              restored.setSelectionRange(restored.value.length, restored.value.length);
+            }
+          });
+        }
+
+        document.querySelectorAll('[data-pfilter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            notesState.priorityFilter = btn.dataset.pfilter;
+            renderNotesWorkspace();
+          });
+        });
+
+        document.querySelectorAll('[data-selectnote]').forEach((card) => {
+          card.addEventListener('click', () => {
+            notesState.selectedNoteId = card.dataset.selectnote;
+            renderNotesWorkspace();
+          });
+        });
+
+        // События списка «Дела»
+        const todoForm = document.getElementById('tsTodoAddForm');
+        if (todoForm) {
+          todoForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('tsTodoInput');
+            const prSel = document.getElementById('tsTodoPriority');
+            const txt = (inp?.value || '').trim();
+            if (!txt) return;
+            notesState.todos.unshift({
+              id: 'todo_' + Date.now(),
+              text: txt,
+              priority: prSel?.value || 'normal',
+              done: false,
+              created_at: new Date().toISOString()
+            });
+            saveNotesLocal();
+            renderNotesWorkspace();
+          });
+        }
+
+        document.querySelectorAll('[data-todotoggle]').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const td = notesState.todos.find((t) => t.id === chk.dataset.todotoggle);
+            if (td) {
+              td.done = chk.checked;
+              saveNotesLocal();
+              renderNotesWorkspace();
+            }
+          });
+        });
+
+        document.querySelectorAll('[data-tododel]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            notesState.todos = notesState.todos.filter((t) => t.id !== btn.dataset.tododel);
+            saveNotesLocal();
+            renderNotesWorkspace();
+          });
+        });
+
+        // События активного редактора заметки
+        const activeNote = notesState.notes.find((n) => n.id === notesState.selectedNoteId);
+        if (!activeNote) return;
+
+        document.getElementById('tsNoteTitleInput')?.addEventListener('input', (e) => {
+          activeNote.title = e.target.value;
+          activeNote.updated_at = new Date().toISOString();
+          const cardTitle = document.getElementById('tsCardTitle-' + activeNote.id);
+          if (cardTitle) cardTitle.textContent = activeNote.title || 'Без названия';
+          scheduleNoteSync(activeNote);
+        });
+
+        document.getElementById('tsNoteContentInput')?.addEventListener('input', (e) => {
+          activeNote.content = e.target.value;
+          activeNote.updated_at = new Date().toISOString();
+          const cardPrev = document.getElementById('tsCardPreview-' + activeNote.id);
+          if (cardPrev) {
+            cardPrev.textContent = (activeNote.content || 'Нет дополнительного текста').replace(/\s+/g, ' ').slice(0, 72);
+          }
+          scheduleNoteSync(activeNote);
+        });
+
+        document.getElementById('tsNotePrioritySelect')?.addEventListener('change', (e) => {
+          activeNote.priority = e.target.value;
+          activeNote.updated_at = new Date().toISOString();
+          scheduleNoteSync(activeNote);
+          renderNotesWorkspace();
+        });
+
+        document.getElementById('tsNoteStudentSelect')?.addEventListener('change', (e) => {
+          activeNote.student_id = e.target.value;
+          activeNote.updated_at = new Date().toISOString();
+          scheduleNoteSync(activeNote);
+          renderNotesWorkspace();
+        });
+
+        document.getElementById('tsNotePinBtn')?.addEventListener('click', () => {
+          activeNote.pinned = !activeNote.pinned;
+          activeNote.updated_at = new Date().toISOString();
+          scheduleNoteSync(activeNote);
+          renderNotesWorkspace();
+        });
+
+        document.getElementById('tsNoteTrashBtn')?.addEventListener('click', () => {
+          activeNote.trashed = true;
+          activeNote.pinned = false;
+          activeNote.updated_at = new Date().toISOString();
+          notesState.selectedNoteId = null;
+          scheduleNoteSync(activeNote);
+          renderNotesWorkspace();
+          if (typeof showToast === 'function') showToast('Заметка перемещена в корзину');
+        });
+
+        document.getElementById('tsNoteRestoreBtn')?.addEventListener('click', () => {
+          activeNote.trashed = false;
+          activeNote.updated_at = new Date().toISOString();
+          scheduleNoteSync(activeNote);
+          renderNotesWorkspace();
+          if (typeof showToast === 'function') showToast('Заметка восстановлена');
+        });
+
+        document.getElementById('tsNotePermDeleteBtn')?.addEventListener('click', async () => {
+          if (!confirm('Удалить заметку навсегда?')) return;
+          const delId = activeNote.id;
+          notesState.notes = notesState.notes.filter((n) => n.id !== delId);
+          notesState.selectedNoteId = null;
+          saveNotesLocal();
+          renderNotesWorkspace();
+          if (typeof sb !== 'undefined' && sb) {
+            try { await sb.from('tutor_notes').delete().eq('id', delId); } catch (_) {}
+          }
+        });
+
+        document.getElementById('tsAddTagBtn')?.addEventListener('click', () => {
+          const raw = prompt('Введите тег без символа # (например: ЕГЭ, геометрия, оплата):');
+          if (!raw || !raw.trim()) return;
+          const cleanTag = raw.trim().replace(/^#+/, '');
+          if (!Array.isArray(activeNote.tags)) activeNote.tags = [];
+          if (!activeNote.tags.includes(cleanTag)) {
+            activeNote.tags.push(cleanTag);
+            activeNote.updated_at = new Date().toISOString();
+            scheduleNoteSync(activeNote);
+            renderNotesWorkspace();
+          }
+        });
+
+        document.querySelectorAll('[data-removetag]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tg = btn.dataset.removetag;
+            activeNote.tags = (activeNote.tags || []).filter((item) => item !== tg);
+            activeNote.updated_at = new Date().toISOString();
+            scheduleNoteSync(activeNote);
+            renderNotesWorkspace();
+          });
+        });
+
+        document.querySelectorAll('[data-tpl]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const type = btn.dataset.tpl;
+            let snippet = '';
+            if (type === 'lesson') {
+              snippet = '\n\n📋 ПЛАН ЗАНЯТИЯ:\n1. Проверка домашнего задания (10 мин)\n2. Разбор новой теории и опорных формул (20 мин)\n3. Практика задач формата экзамена (25 мин)\n4. Подведение итогов и ДЗ (5 мин)';
+            } else if (type === 'check') {
+              snippet = '\n\n☐ Повторить формулы\n☐ Прорешать задачи №1–5\n☐ Проверить самостоятельную работу';
+            } else if (type === 'mistakes') {
+              snippet = '\n\n⚠️ ТИПИЧНЫЕ ОШИБКИ УЧЕНИКА:\n• Тема: \n• В чём ошибка: \n• Что закрепить на следующем уроке: ';
+            }
+            activeNote.content = (activeNote.content || '') + snippet;
+            activeNote.updated_at = new Date().toISOString();
+            scheduleNoteSync(activeNote);
+            renderNotesWorkspace();
+          });
+        });
+
+        // Отправка заметки как ДЗ ученику
+        document.getElementById('tsNoteSendHwBtn')?.addEventListener('click', async () => {
+          if (!activeNote.student_id) {
+            alert('Сначала выберите ученика в выпадающем списке сверху, чтобы отправить ему задание.');
+            return;
+          }
+          if (typeof sb === 'undefined' || !sb || !state?.profile?.id) return;
+          const due = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const title = activeNote.title || 'Домашнее задание по заметке';
+          const description = activeNote.content || '';
+
+          const { error } = await sb.from('homeworks').insert({
+            tutor_id: state.profile.id,
+            student_id: activeNote.student_id,
+            title,
+            description,
+            due_date: due,
+            status: 'assigned'
+          });
+
+          if (error) {
+            alert('Не удалось создать ДЗ: ' + error.message);
+            return;
+          }
+
+          try {
+            await fetch('/api/tg?action=event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                type: 'homework_assigned',
+                studentId: activeNote.student_id,
+                title,
+                extra: { description, dueDate: due }
+              })
+            });
+          } catch (_) {}
+
+          if (typeof loadAllData === 'function') await loadAllData();
+          if (typeof showToast === 'function') showToast('Домашнее задание создано и отправлено ученику!');
+        });
+      }
+
+      // ==================== ВСТРАИВАНИЕ В ЛЕВОЕ МЕНЮ ПЕРЕД «НАСТРОЙКАМИ» ====================
+      function ensureNotesNavPosition() {
+        if (typeof state === 'undefined' || state.role !== 'tutor') return;
+        const nav = document.getElementById('sidebarNav');
+        if (!nav) return;
+
+        let notesBtn = document.getElementById('nav-notes');
+        if (!notesBtn) {
+          notesBtn = document.createElement('button');
+          notesBtn.id = 'nav-notes';
+          notesBtn.type = 'button';
+          notesBtn.setAttribute('onclick', "switchTutorTab('notes')");
+          notesBtn.className = 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+          notesBtn.innerHTML = '<span>📝</span><span>Заметки</span>';
+        }
+
+        const settingsBtn = document.getElementById('nav-settings');
+        if (settingsBtn) {
+          nav.insertBefore(notesBtn, settingsBtn);
+        } else if (!notesBtn.parentElement) {
+          nav.appendChild(notesBtn);
+        }
+      }
+
+      if (typeof setupShellForRole === 'function') {
+        const _prevSetupShellNotes = setupShellForRole;
+        setupShellForRole = function() {
+          _prevSetupShellNotes();
+          ensureNotesNavPosition();
+        };
+      }
+
+      if (typeof switchTutorTab === 'function') {
+        const _prevSwitchTutorNotes = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _prevSwitchTutorNotes(tab);
+          ensureNotesNavPosition();
+
+          let sec = document.getElementById('tutorTab-notes');
+          if (!sec) {
+            const main = document.querySelector('#tutorView main');
+            if (main) {
+              sec = document.createElement('section');
+              sec.id = 'tutorTab-notes';
+              sec.className = 'hidden';
+              main.appendChild(sec);
+            }
+          }
+
+          if (sec) sec.classList.toggle('hidden', tab !== 'notes');
+          const settingsSec = document.getElementById('tutorTab-settings');
+          if (settingsSec && tab === 'notes') settingsSec.classList.add('hidden');
+
+          const btn = document.getElementById('nav-notes');
+          if (btn) {
+            btn.className = tab === 'notes'
+              ? 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg transition shrink-0'
+              : 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+          }
+
+          if (tab === 'notes') {
+            const titleEl = document.getElementById('workspacePageTitle');
+            if (titleEl) titleEl.textContent = 'Заметки и дела';
+            document.getElementById('tutorStatsRow')?.classList.add('hidden');
+            loadNotesData();
+            renderNotesWorkspace();
+          }
+        };
+      }
+
+      setTimeout(() => {
+        ensureNotesNavPosition();
+        loadNotesData();
+        syncNotesFromSupabase();
+      }, 1100);
+    })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
