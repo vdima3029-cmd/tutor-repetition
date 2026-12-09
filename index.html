@@ -1316,6 +1316,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         <!-- ВКЛАДКА 5: ЭЛЕКТРОННАЯ ДОСКА -->
         <section id="tutorTab-board" class="hidden"></section>
+
+        <!-- ВКЛАДКА 6: ПОМОЩЬ (АВТОБОТ) -->
+        <section id="tutorTab-help" class="hidden"></section>
       </main>
 
       <!-- ==================== КАБИНЕТ УЧЕНИКА ==================== -->
@@ -1362,6 +1365,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         </section>
 
         <section id="studentTab-board" class="hidden"></section>
+        <section id="studentTab-help" class="hidden"></section>
       </main>
     </div>
   </div>
@@ -3576,6 +3580,377 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();
+  // ==================== ВКЛАДКА «ПОМОЩЬ» И АВТОБОТ ПОДДЕРЖКИ ====================
+    const HELP_FAQ_DB = [
+      {
+        id: 'add-student',
+        role: 'tutor',
+        category: 'Ученики и профиль',
+        question: 'Как добавить ученика и привязать его аккаунт?',
+        keywords: ['ученик', 'добавить', 'привязать', 'почт', 'email', 'аккаунт', 'регистрац', 'профиль'],
+        answer: 'Перейдите в раздел <b>«Ученики и абонементы»</b>, заполните имя, ставку за урок и начальный баланс занятий.<br><br>Если указать <b>Email ученика</b>, то когда он зарегистрируется на платформе с этой же почтой, его личный кабинет и доска автоматически свяжутся с вашей карточкой.',
+        actionLabel: 'Перейти к ученикам →',
+        actionFn: "switchTutorTab('students')"
+      },
+      {
+        id: 'schedule-create',
+        role: 'tutor',
+        category: 'Расписание',
+        question: 'Как поставить урок в расписание с точностью до минуты?',
+        keywords: ['расписан', 'урок', 'поставить', 'время', 'минут', 'повтор', 'каждую неделю', 'недел', 'сетк'],
+        answer: 'В разделе <b>«Расписание»</b> есть два способа:<br>1. Нажмите на любую ячейку (день + час) в таблице — откроется окно выбора точных минут (например, <b>08:05</b>) и галочка повтора на 4 недели.<br>2. Нажмите вкладку <b>«+ Создать урок»</b> над таблицей, чтобы выбрать предмет, дату, время и повтор.',
+        actionLabel: 'Открыть расписание →',
+        actionFn: "switchTutorTab('schedule')"
+      },
+      {
+        id: 'complete-lesson',
+        role: 'tutor',
+        category: 'Уроки и баланс',
+        question: 'Как отметить урок проведённым и списать баланс?',
+        keywords: ['проведен', 'проведён', 'отметить', 'списать', 'заверш', 'доход', 'статистик'],
+        answer: 'Нажмите на карточку урока в таблице расписания (или в списке) и выберите зелёную кнопку <b>«Отметить проведённым (+₽)»</b>.<br><br>Система автоматически прибавит стоимость занятия к вашему доходу и спишет <b>1 урок</b> с баланса ученика.',
+        actionLabel: 'К расписанию →',
+        actionFn: "switchTutorTab('schedule')"
+      },
+      {
+        id: 'payments-track',
+        role: 'tutor',
+        category: 'Выплаты и абонементы',
+        question: 'Как записать оплату абонемента от ученика?',
+        keywords: ['выплат', 'оплат', 'абонемент', 'деньг', 'пополн', 'баланс', 'перевод', 'чек'],
+        answer: 'Откройте раздел <b>«Выплаты»</b> в меню слева, выберите ученика и количество оплаченных уроков (1, 4, 8 или 12) — сумма рассчитается сама по его ставке.<br><br>При сохранении уроки автоматически зачислятся на баланс ученика, а перевод попадёт в историю платежей.',
+        actionLabel: 'Открыть выплаты →',
+        actionFn: "switchTutorTab('payments')"
+      },
+      {
+        id: 'board-features',
+        role: 'all',
+        category: 'Интерактивная доска',
+        question: 'Как работать на доске и вставлять скриншоты задач?',
+        keywords: ['доск', 'рисовать', 'скриншот', 'вставить', 'ctrl', 'cmd', 'лист', 'фигур', 'оси', 'клетк', 'конспект'],
+        answer: 'На интерактивной доске доступны:<br>• <b>Геометрия и графики:</b> перо, прямая линия, прямоугольник, круг, стрелка, оси X/Y и выбор толщины от 1 до 5.<br>• <b>Разметка:</b> клетка, линейка или чистый лист.<br>• <b>Несколько листов:</b> кнопка <b>«+ Лист»</b> сверху.<br>• <b>Вставка задач:</b> скопируйте любой скриншот и нажмите <b>Ctrl+V</b> (или <b>Cmd+V</b> на Mac) прямо на доске — картинка появится на холсте!',
+        actionLabel: 'Открыть доску →',
+        actionFn: 'quickOpenGeneralBoard()'
+      },
+      {
+        id: 'homework-tutor',
+        role: 'tutor',
+        category: 'Домашние задания',
+        question: 'Как выдать и проверить домашнее задание?',
+        keywords: ['домаш', 'дз', 'задан', 'проверить', 'дедлайн', 'зачесть', 'ответ'],
+        answer: 'Перейдите во вкладку <b>«Домашние задания»</b>, выберите ученика, укажите тему, условие и дедлайн. Задание сразу появится у ученика.<br><br>Когда ученик отправит решение, карточка получит статус <b>«На проверке»</b> — вы сможете написать комментарий и нажать <b>«Зачесть»</b>.',
+        actionLabel: 'К домашним заданиям →',
+        actionFn: "switchTutorTab('homeworks')"
+      },
+      {
+        id: 'tutor-code',
+        role: 'all',
+        category: 'Вход и доступ',
+        question: 'Какой код доступа нужен для регистрации репетитора?',
+        keywords: ['код', 'доступ', 'репетитор', 'войти', 'парол', 'секрет'],
+        answer: 'При регистрации в роли <b>«Я репетитор»</b> система запрашивает секретный код доступа, чтобы ученики случайно не создали кабинет преподавателя.<br><br>Текущий код доступа: <code class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono font-bold">TUTOR2026</code>.'
+      },
+      {
+        id: 'stu-balance',
+        role: 'student',
+        category: 'Баланс и прогресс',
+        question: 'Где посмотреть остаток уроков и прогресс?',
+        keywords: ['баланс', 'остат', 'сколько', 'урок', 'прогресс', 'процент', 'абонемент'],
+        answer: 'На главном экране <b>«Моё обучение»</b> сверху отображаются две карточки:<br>• <b>Мой баланс уроков</b> — сколько оплаченных занятий осталось на абонементе.<br>• <b>Прогресс обучения</b> — процент пройденных занятий от общего числа в расписании.',
+        actionLabel: 'На главный экран →',
+        actionFn: "switchStudentTab('overview')"
+      },
+      {
+        id: 'stu-notes',
+        role: 'student',
+        category: 'Конспекты и доска',
+        question: 'Где найти конспекты прошедших уроков?',
+        keywords: ['конспект', 'запис', 'сохран', 'доск', 'прошл', 'посмотреть'],
+        answer: 'В блоке <b>«Мои занятия и конспекты»</b> напротив каждого урока, для которого репетитор сохранил доску, появляется зелёная кнопка <b>«Конспект»</b>. Нажмите на неё, чтобы просмотреть все листы с урока.',
+        actionLabel: 'К моим урокам →',
+        actionFn: "switchStudentTab('overview')"
+      },
+      {
+        id: 'stu-hw',
+        role: 'student',
+        category: 'Домашние задания',
+        question: 'Как сдать домашнее задание репетитору?',
+        keywords: ['сдать', 'домаш', 'дз', 'ответ', 'отправить', 'задан'],
+        answer: 'В правой колонке <b>«Мои домашние задания»</b> найдите нужное задание, введите ответ или вставьте ссылку на решение в поле и нажмите кнопку <b>«Сдать»</b>. После проверки репетитором здесь же появится его комментарий.',
+        actionLabel: 'К заданиям →',
+        actionFn: "switchStudentTab('overview')"
+      }
+    ];
+
+    let helpChatHistory = [];
+
+    // Расширяем боковое меню для обеих ролей кнопкой «Помощь»
+    const _baseSetupShellForRole = setupShellForRole;
+    setupShellForRole = function() {
+      _baseSetupShellForRole();
+      const nav = document.getElementById('sidebarNav');
+      if (!nav || document.getElementById('nav-help')) return;
+
+      const isTutor = state.role === 'tutor';
+      const clickHandler = isTutor ? "switchTutorTab('help')" : "switchStudentTab('help')";
+      const btn = document.createElement('button');
+      btn.id = 'nav-help';
+      btn.type = 'button';
+      btn.setAttribute('onclick', clickHandler);
+      btn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+      btn.innerHTML = `
+        <span class="flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Помощь</span>
+        </span>
+        <span class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Бот</span>
+      `;
+      nav.appendChild(btn);
+
+      if ((isTutor && state.tutorTab === 'help') || (!isTutor && state.studentTab === 'help')) {
+        btn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition shrink-0';
+      }
+    };
+
+    // Поддержка вкладки help у репетитора
+    const _baseSwitchTutorTab = switchTutorTab;
+    switchTutorTab = function(tab) {
+      _baseSwitchTutorTab(tab);
+      const helpSec = document.getElementById('tutorTab-help');
+      const helpBtn = document.getElementById('nav-help');
+      if (helpSec) helpSec.classList.toggle('hidden', tab !== 'help');
+      if (helpBtn) {
+        helpBtn.className = tab === 'help'
+          ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition shrink-0'
+          : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+      }
+      if (tab === 'help') {
+        document.getElementById('workspacePageTitle').textContent = 'Помощь и автобот поддержки';
+        document.getElementById('tutorStatsRow')?.classList.add('hidden');
+        mountHelpBot('tutorTab-help');
+      }
+    };
+
+    // Поддержка вкладки help у ученика
+    const _baseSwitchStudentTab = switchStudentTab;
+    switchStudentTab = function(tab) {
+      _baseSwitchStudentTab(tab);
+      const helpSec = document.getElementById('studentTab-help');
+      const helpBtn = document.getElementById('nav-help');
+      if (helpSec) helpSec.classList.toggle('hidden', tab !== 'help');
+      if (helpBtn) {
+        helpBtn.className = tab === 'help'
+          ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 transition shrink-0'
+          : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+      }
+      if (tab === 'help') {
+        document.getElementById('workspacePageTitle').textContent = 'Помощь и автобот поддержки';
+        document.getElementById('studentStatsRow')?.classList.add('hidden');
+        mountHelpBot('studentTab-help');
+      }
+    };
+
+    function getRoleFaqItems() {
+      return HELP_FAQ_DB.filter(item => item.role === 'all' || item.role === state.role);
+    }
+
+    function mountHelpBot(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const items = getRoleFaqItems();
+      const firstName = (state.profile?.full_name || 'Пользователь').split(' ')[0];
+
+      if (helpChatHistory.length === 0) {
+        helpChatHistory.push({
+          sender: 'bot',
+          html: `Привет, <b>${escapeHtml(firstName)}</b>! Я автобот платформы <b>TutorSpace</b>.<br>Выберите популярный вопрос ниже или напишите свой — я сразу подскажу, как всё устроено.`
+        });
+      }
+
+      container.innerHTML = `
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+          <!-- ЛЕВАЯ КОЛОНКА: ОКНО ЧАТА С АВТОБОТОМ -->
+          <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+            <!-- Шапка бота -->
+            <div class="px-5 py-4 bg-slate-950 text-white flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center font-display font-extrabold text-base shadow-lg shadow-indigo-500/30">
+                  AI
+                </div>
+                <div>
+                  <div class="font-display font-bold text-sm sm:text-base flex items-center gap-2">
+                    <span>Автобот TutorSpace</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Онлайн
+                    </span>
+                  </div>
+                  <div class="text-xs text-slate-400">Мгновенные ответы по работе платформы</div>
+                </div>
+              </div>
+              <button type="button" onclick="resetHelpBotChat('${containerId}')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-200 transition">
+                Очистить чат
+              </button>
+            </div>
+
+            <!-- Лента сообщений -->
+            <div id="helpBotMessages" class="p-5 space-y-4 h-[380px] overflow-y-auto bg-slate-50/70"></div>
+
+            <!-- Быстрые вопросы-подсказки -->
+            <div class="px-4 py-3 bg-white border-t border-slate-100">
+              <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Частые вопросы (нажмите):</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${items.slice(0, 4).map(faq => `
+                  <button type="button" onclick="askHelpBotById('${faq.id}')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold text-left transition">
+                    ${escapeHtml(faq.question)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Поле ввода свободного вопроса -->
+            <form onsubmit="handleHelpBotSubmit(event)" class="p-3.5 bg-white border-t border-slate-200/80 flex items-center gap-2">
+              <input id="helpBotInput" type="text" required placeholder="Задайте свой вопрос (например: как вставить скриншот?)..." class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500" />
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition shrink-0">
+                Отправить
+              </button>
+            </form>
+          </div>
+
+          <!-- ПРАВАЯ КОЛОНКА: БАЗА ЗНАНИЙ ПО РАЗДЕЛАМ -->
+          <div class="lg:col-span-5 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+            <div>
+              <h2 class="font-display text-lg font-bold text-slate-900">База знаний (FAQ)</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Нажмите на любой вопрос, чтобы получить инструкцию от бота</p>
+            </div>
+            <div class="space-y-2">
+              ${items.map(faq => `
+                <button type="button" onclick="askHelpBotById('${faq.id}')" class="w-full p-3.5 rounded-2xl border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 text-left transition group">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-500">${escapeHtml(faq.category)}</div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-indigo-700 mt-0.5 flex items-center justify-between gap-2">
+                    <span>${escapeHtml(faq.question)}</span>
+                    <span class="text-slate-400 group-hover:text-indigo-600 shrink-0">&rarr;</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderHelpBotMessages();
+    }
+
+    function renderHelpBotMessages() {
+      const box = document.getElementById('helpBotMessages');
+      if (!box) return;
+
+      box.innerHTML = helpChatHistory.map(msg => {
+        if (msg.sender === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-indigo-600 text-white text-xs sm:text-sm font-medium shadow-sm">
+                ${escapeHtml(msg.text)}
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="flex items-start gap-2.5">
+            <div class="w-7 h-7 rounded-xl bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">AI</div>
+            <div class="max-w-[85%] p-3.5 rounded-2xl rounded-tl-sm bg-white border border-slate-200/80 text-slate-700 text-xs sm:text-sm leading-relaxed shadow-xs space-y-2.5">
+              <div>${msg.html}</div>
+              ${msg.actionLabel && msg.actionFn ? `
+                <div>
+                  <button type="button" onclick="${msg.actionFn}" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                    ${escapeHtml(msg.actionLabel)}
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function resetHelpBotChat(containerId) {
+      helpChatHistory = [];
+      mountHelpBot(containerId);
+    }
+
+    function askHelpBotById(faqId) {
+      const faq = HELP_FAQ_DB.find(item => item.id === faqId);
+      if (!faq) return;
+      helpChatHistory.push({ sender: 'user', text: faq.question });
+      renderHelpBotMessages();
+
+      setTimeout(() => {
+        helpChatHistory.push({
+          sender: 'bot',
+          html: faq.answer,
+          actionLabel: faq.actionLabel,
+          actionFn: faq.actionFn
+        });
+        renderHelpBotMessages();
+      }, 220);
+    }
+
+    function findBestFaqMatch(queryText) {
+      const clean = queryText.toLowerCase().replace(/[?!.,:;()«»"']/g, ' ');
+      const items = getRoleFaqItems();
+      let bestItem = null;
+      let bestScore = 0;
+
+      for (const item of items) {
+        let score = 0;
+        for (const kw of item.keywords) {
+          if (clean.includes(kw)) score += 2;
+        }
+        if (clean.includes(item.question.toLowerCase().slice(0, 14))) {
+          score += 3;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestItem = item;
+        }
+      }
+      return bestScore >= 2 ? bestItem : null;
+    }
+
+    function handleHelpBotSubmit(e) {
+      e.preventDefault();
+      const inp = document.getElementById('helpBotInput');
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) return;
+
+      inp.value = '';
+      helpChatHistory.push({ sender: 'user', text });
+      renderHelpBotMessages();
+
+      const match = findBestFaqMatch(text);
+      setTimeout(() => {
+        if (match) {
+          helpChatHistory.push({
+            sender: 'bot',
+            html: match.answer,
+            actionLabel: match.actionLabel,
+            actionFn: match.actionFn
+          });
+        } else {
+          const suggestions = getRoleFaqItems().slice(0, 3)
+            .map(f => `• <button type="button" onclick="askHelpBotById('${f.id}')" class="text-indigo-600 font-semibold underline hover:text-indigo-800 text-left">${escapeHtml(f.question)}</button>`)
+            .join('<br>');
+          helpChatHistory.push({
+            sender: 'bot',
+            html: `Я пока не нашёл точного ответа на этот вопрос. Попробуйте переформулировать запрос или выберите один из популярных разделов:<br><div class="mt-2 space-y-1">${suggestions}</div>`
+          });
+        }
+        renderHelpBotMessages();
+      }, 280);
+    }
   </script>
 </body>
 </html>
