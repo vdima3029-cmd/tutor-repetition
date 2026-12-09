@@ -3885,7 +3885,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }
       };
     }
-  // ==================== БЕСКОНЕЧНАЯ MIRO-ДОСКА И МЕНЕДЖЕР ДОСОК ====================
+  // ==================== БЕСКОНЕЧНАЯ MIRO-ДОСКА С ПРИГЛАШЕНИЯМИ И LIVE-СИНХРОНИЗАЦИЕЙ ====================
     (function initMiroWhiteboardSystem() {
       const esc = (s) => String(s || '')
         .replace(/&/g, '&amp;')
@@ -3944,18 +3944,19 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       const app = {
         boards: [],
         activeBoard: null,
+        isExternalGuest: false,
         pageIndex: 0,
-        tool: 'select', // 'select' | 'pan' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky' | 'shape' | 'laser'
+        tool: 'select',
         shapeType: 'tri_right',
         shapeTab: '2d',
         color: '#18181b',
         strokeWidth: 2.5,
         stickyColor: '#fef08a',
-        openDrawer: null, // 'shapes' | 'props' | 'pages' | 'settings' | 'timer' | null
+        openDrawer: null,
         camera: { x: 0, y: 0, zoom: 1 },
         selectedId: null,
         isDragging: false,
-        dragMode: null, // 'pan' | 'draw' | 'shape' | 'move' | 'erase'
+        dragMode: null,
         startWorld: { x: 0, y: 0 },
         lastScreen: { x: 0, y: 0 },
         currentDraft: null,
@@ -3967,7 +3968,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         timerSec: 45 * 60,
         timerRunning: false,
         timerInterval: null,
-        saveTimeout: null
+        saveTimeout: null,
+        realtimeChannel: null,
+        pollInterval: null,
+        onlineCount: 1,
+        clientPeerId: 'peer_' + Math.random().toString(36).slice(2, 9)
       };
 
       function getStorageKey() {
@@ -3975,13 +3980,26 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         return STORAGE_PREFIX + uid;
       }
 
+      function getBoardShareUrl(boardId) {
+        const url = new URL(window.location.origin + window.location.pathname);
+        url.searchParams.set('board', boardId);
+        return url.toString();
+      }
+
+      function canCurrentUserEdit() {
+        if (!app.activeBoard) return false;
+        const myId = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : null;
+        if (!app.isExternalGuest && (!app.activeBoard.owner_id || app.activeBoard.owner_id === myId)) {
+          return true;
+        }
+        return app.activeBoard.is_shared !== false && app.activeBoard.allow_edit !== false;
+      }
+
       function loadBoardsFromLocal() {
         try {
           const raw = localStorage.getItem(getStorageKey());
           const parsed = raw ? JSON.parse(raw) : [];
-          if (Array.isArray(parsed)) {
-            app.boards = parsed;
-          }
+          if (Array.isArray(parsed)) app.boards = parsed;
         } catch (_) {
           app.boards = [];
         }
@@ -4006,9 +4024,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               if (!local || remoteTime >= localTime) {
                 map.set(row.id, {
                   id: row.id,
+                  owner_id: row.owner_id,
                   title: row.title || 'Новая доска',
                   subtitle: row.subtitle || 'Черновик',
                   bgType: row.bg_type || 'grid',
+                  is_shared: row.is_shared !== false,
+                  allow_edit: row.allow_edit !== false,
                   pages: Array.isArray(row.pages) && row.pages.length ? row.pages : [{ name: 'Страница 1', elements: [] }],
                   thumbnail: row.thumbnail || local?.thumbnail || '',
                   updated_at: row.updated_at || new Date().toISOString()
@@ -4025,45 +4046,155 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
 
       function persistLocalOnly() {
+        if (app.isExternalGuest) return;
         try {
           localStorage.setItem(getStorageKey(), JSON.stringify(app.boards));
         } catch (_) {
-          // Если хранилище переполнено из-за картинок, очищаем миниатюры старых досок
           const trimmed = app.boards.map((b, idx) => (idx > 2 ? { ...b, thumbnail: '' } : b));
           try { localStorage.setItem(getStorageKey(), JSON.stringify(trimmed)); } catch (__) {}
         }
       }
 
-      function scheduleSaveActiveBoard() {
+      function broadcastBoardState() {
+        if (!app.realtimeChannel || !app.activeBoard) return;
+        try {
+          app.realtimeChannel.send({
+            type: 'broadcast',
+            event: 'board_sync',
+            payload: {
+              sender: app.clientPeerId,
+              title: app.activeBoard.title,
+              bgType: app.activeBoard.bgType,
+              allow_edit: app.activeBoard.allow_edit,
+              pages: app.activeBoard.pages
+            }
+          });
+        } catch (_) {}
+      }
+
+      function scheduleSaveActiveBoard(skipBroadcast = false) {
         if (!app.activeBoard) return;
         app.activeBoard.updated_at = new Date().toISOString();
+        if (!skipBroadcast) broadcastBoardState();
+
         const badge = document.getElementById('miroSaveIndicator');
-        if (badge) badge.textContent = 'Сохранение...';
+        if (badge) badge.textContent = 'Синхронизация...';
 
         clearTimeout(app.saveTimeout);
         app.saveTimeout = setTimeout(async () => {
           if (!app.activeBoard) return;
-          app.activeBoard.thumbnail = generateThumbnailDataUrl();
-          persistLocalOnly();
+          if (!app.isExternalGuest) {
+            app.activeBoard.thumbnail = generateThumbnailDataUrl();
+            persistLocalOnly();
+          }
 
-          if (typeof sb !== 'undefined' && sb && typeof state !== 'undefined' && state.profile?.id) {
+          if (typeof sb !== 'undefined' && sb) {
             try {
-              await sb.from('whiteboards').upsert({
-                id: app.activeBoard.id,
-                owner_id: state.profile.id,
-                title: app.activeBoard.title,
-                subtitle: app.activeBoard.subtitle,
-                bg_type: app.activeBoard.bgType || 'grid',
-                pages: app.activeBoard.pages,
-                thumbnail: app.activeBoard.thumbnail,
-                updated_at: app.activeBoard.updated_at
-              });
+              const myId = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : null;
+              if (!app.isExternalGuest && myId) {
+                await sb.from('whiteboards').upsert({
+                  id: app.activeBoard.id,
+                  owner_id: app.activeBoard.owner_id || myId,
+                  title: app.activeBoard.title,
+                  subtitle: app.activeBoard.subtitle,
+                  bg_type: app.activeBoard.bgType || 'grid',
+                  is_shared: app.activeBoard.is_shared !== false,
+                  allow_edit: app.activeBoard.allow_edit !== false,
+                  pages: app.activeBoard.pages,
+                  thumbnail: app.activeBoard.thumbnail || '',
+                  updated_at: app.activeBoard.updated_at
+                });
+              } else if (canCurrentUserEdit()) {
+                await sb.from('whiteboards')
+                  .update({
+                    pages: app.activeBoard.pages,
+                    updated_at: app.activeBoard.updated_at
+                  })
+                  .eq('id', app.activeBoard.id);
+              }
             } catch (_) {}
           }
 
           const b2 = document.getElementById('miroSaveIndicator');
-          if (b2) b2.textContent = app.activeBoard.subtitle || 'Сохранено';
-        }, 450);
+          if (b2) b2.textContent = canCurrentUserEdit() ? (app.activeBoard.subtitle || 'Сохранено') : 'Только просмотр';
+        }, 350);
+      }
+
+      function connectBoardRealtime(boardId) {
+        disconnectBoardRealtime();
+        if (typeof sb === 'undefined' || !sb) return;
+
+        try {
+          const channel = sb.channel('ts_miro_room_' + boardId, {
+            config: {
+              broadcast: { self: false },
+              presence: { key: app.clientPeerId }
+            }
+          });
+
+          channel
+            .on('broadcast', { event: 'board_sync' }, ({ payload }) => {
+              if (!payload || payload.sender === app.clientPeerId || !app.activeBoard) return;
+              if (Array.isArray(payload.pages)) app.activeBoard.pages = payload.pages;
+              if (payload.title) {
+                app.activeBoard.title = payload.title;
+                const tEl = document.getElementById('miroBoardTitleBtn');
+                if (tEl) tEl.textContent = payload.title;
+              }
+              if (payload.bgType) app.activeBoard.bgType = payload.bgType;
+              if (typeof payload.allow_edit === 'boolean') {
+                app.activeBoard.allow_edit = payload.allow_edit;
+                updateToolbarStyles();
+              }
+              requestRender();
+            })
+            .on('presence', { event: 'sync' }, () => {
+              const pState = channel.presenceState();
+              const count = Math.max(1, Object.keys(pState || {}).length);
+              app.onlineCount = count;
+              const cntEl = document.getElementById('miroOnlineCount');
+              if (cntEl) cntEl.textContent = String(count);
+            })
+            .subscribe(async (status) => {
+              if (status === 'SUBSCRIBED') {
+                const userName = (typeof state !== 'undefined' && state.profile?.full_name) ? state.profile.full_name : 'Гость';
+                await channel.track({ user: userName, joined_at: Date.now() });
+              }
+            });
+
+          app.realtimeChannel = channel;
+        } catch (_) {}
+
+        // Резервная синхронизация каждые 3 сек на случай блокировки WebSocket
+        app.pollInterval = setInterval(async () => {
+          if (!app.activeBoard || app.isDragging) return;
+          try {
+            const { data } = await sb
+              .from('whiteboards')
+              .select('pages,title,bg_type,allow_edit,is_shared,updated_at')
+              .eq('id', app.activeBoard.id)
+              .single();
+
+            if (data && data.updated_at && data.updated_at !== app.activeBoard.updated_at) {
+              app.activeBoard.updated_at = data.updated_at;
+              if (Array.isArray(data.pages)) app.activeBoard.pages = data.pages;
+              if (data.bg_type) app.activeBoard.bgType = data.bg_type;
+              if (typeof data.allow_edit === 'boolean') app.activeBoard.allow_edit = data.allow_edit;
+              updateToolbarStyles();
+              requestRender();
+            }
+          } catch (_) {}
+        }, 3000);
+      }
+
+      function disconnectBoardRealtime() {
+        clearInterval(app.pollInterval);
+        app.pollInterval = null;
+        if (app.realtimeChannel && typeof sb !== 'undefined' && sb) {
+          try { sb.removeChannel(app.realtimeChannel); } catch (_) {}
+        }
+        app.realtimeChannel = null;
+        app.onlineCount = 1;
       }
 
       function getCurrentPage() {
@@ -4080,7 +4211,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
 
       function undoAction() {
-        if (app.history.length === 0) return;
+        if (!canCurrentUserEdit() || app.history.length === 0) return;
         const page = getCurrentPage();
         app.redoStack.push(JSON.stringify(page.elements));
         page.elements = JSON.parse(app.history.pop());
@@ -4090,7 +4221,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
 
       function redoAction() {
-        if (app.redoStack.length === 0) return;
+        if (!canCurrentUserEdit() || app.redoStack.length === 0) return;
         const page = getCurrentPage();
         app.history.push(JSON.stringify(page.elements));
         page.elements = JSON.parse(app.redoStack.pop());
@@ -4110,7 +4241,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-2xl font-bold">✎</div>
               <div>
                 <h3 class="font-display text-lg font-bold text-slate-900">У вас пока нет сохранённых досок</h3>
-                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Создайте бесконечную интерактивную доску для объяснения тем, геометрических построений и совместной работы с учениками.</p>
+                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Создайте бесконечную интерактивную доску, приглашайте учеников по ссылке и работайте вместе в реальном времени.</p>
               </div>
               <button type="button" onclick="window.tsMiroCreateBoard()" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold shadow-md shadow-rose-500/20 transition">
                 <span>+ Создать первую доску</span>
@@ -4150,14 +4281,19 @@ print(count_paths(2, 24))  # Результат: 14</pre>
                       <p class="text-xs text-slate-400 mt-0.5">${esc(b.subtitle || 'Черновик')} • изм. ${dateStr}</p>
                     </div>
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-                      <button type="button" onclick="window.tsMiroOpenBoard('${esc(b.id)}')" class="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition">
-                        Открыть
-                      </button>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="window.tsMiroOpenBoard('${esc(b.id)}')" class="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold transition">
+                          Открыть
+                        </button>
+                        <button type="button" onclick="window.tsMiroCopyQuickLink('${esc(b.id)}')" title="Скопировать ссылку-приглашение" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">
+                          Ссылка
+                        </button>
+                      </div>
                       <div class="flex items-center gap-1">
-                        <button type="button" onclick="window.tsMiroDuplicateBoard('${esc(b.id)}')" title="Дублировать" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition">
+                        <button type="button" onclick="window.tsMiroDuplicateBoard('${esc(b.id)}')" title="Дублировать" class="px-2 py-1.5 rounded-xl text-xs font-medium text-slate-500 hover:bg-slate-100 transition">
                           Копия
                         </button>
-                        <button type="button" onclick="window.tsMiroDeleteBoard('${esc(b.id)}')" title="Удалить" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition">
+                        <button type="button" onclick="window.tsMiroDeleteBoard('${esc(b.id)}')" title="Удалить" class="px-2 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition">
                           Удалить
                         </button>
                       </div>
@@ -4172,7 +4308,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm">
               <div>
                 <h2 class="font-display text-xl font-bold text-slate-900">Интерактивные доски</h2>
-                <p class="text-xs text-slate-500 mt-1">Бесконечный холст для уроков: создавайте, называйте и сохраняйте доски под каждого ученика или тему</p>
+                <p class="text-xs text-slate-500 mt-1">Создавайте доски, называйте их и приглашайте учеников по ссылке для совместной работы</p>
               </div>
               <button type="button" onclick="window.tsMiroCreateBoard()" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-rose-500/20 transition cursor-pointer">
                 <span class="text-base leading-none">+</span>
@@ -4201,18 +4337,44 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         });
       }
 
+      window.tsMiroCopyQuickLink = async function(boardId) {
+        loadBoardsFromLocal();
+        const b = app.boards.find((item) => item.id === boardId);
+        if (b && typeof sb !== 'undefined' && sb && typeof state !== 'undefined' && state.profile?.id) {
+          b.is_shared = true;
+          await sb.from('whiteboards').upsert({
+            id: b.id,
+            owner_id: b.owner_id || state.profile.id,
+            title: b.title,
+            subtitle: b.subtitle,
+            bg_type: b.bgType || 'grid',
+            is_shared: true,
+            allow_edit: b.allow_edit !== false,
+            pages: b.pages,
+            updated_at: new Date().toISOString()
+          });
+        }
+        const link = getBoardShareUrl(boardId);
+        navigator.clipboard?.writeText(link);
+        if (typeof showToast === 'function') showToast('Ссылка-приглашение на доску скопирована!');
+      };
+
       window.tsMiroCreateBoard = function() {
         const nameInput = prompt('Введите название новой доски (например: ЕГЭ Профиль — Стереометрия):', 'Новая доска');
         if (nameInput === null) return;
         const title = nameInput.trim() || 'Новая доска';
         const subInput = prompt('Подзаголовок или имя ученика (необязательно):', 'Черновик');
         const subtitle = (subInput !== null && subInput.trim()) ? subInput.trim() : 'Черновик';
+        const myId = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : null;
 
         const newBoard = {
           id: 'board_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          owner_id: myId,
           title,
           subtitle,
           bgType: 'grid',
+          is_shared: true,
+          allow_edit: true,
           pages: [{ name: 'Страница 1', elements: [] }],
           thumbnail: '',
           updated_at: new Date().toISOString()
@@ -4297,9 +4459,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           const tctx = thumb.getContext('2d');
           tctx.fillStyle = app.activeBoard?.bgType === 'chalk' ? '#1e293b' : '#fafafa';
           tctx.fillRect(0, 0, 480, 270);
-          if (canvasEl) {
-            tctx.drawImage(canvasEl, 0, 0, 480, 270);
-          }
+          if (canvasEl) tctx.drawImage(canvasEl, 0, 0, 480, 270);
           return thumb.toDataURL('image/jpeg', 0.65);
         } catch (_) {
           return '';
@@ -4403,7 +4563,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           c.beginPath(); c.arc(x1, y1, r, 0, Math.PI * 2); c.stroke();
           c.beginPath(); c.arc(x1, y1, 3, 0, Math.PI * 2); c.fill();
         } else if (type === 'ellipse') {
-          c.beginPath(); c.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2); c.stroke();
+          ctx.beginPath(); c.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2); c.stroke();
         } else if (type === 'hexagon') {
           const r = Math.min(w, h) / 2;
           c.beginPath();
@@ -4542,9 +4702,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           c.lineJoin = 'round';
           c.beginPath();
           c.moveTo(el.points[0].x, el.points[0].y);
-          for (let i = 1; i < el.points.length; i++) {
-            c.lineTo(el.points[i].x, el.points[i].y);
-          }
+          for (let i = 1; i < el.points.length; i++) c.lineTo(el.points[i].x, el.points[i].y);
           c.stroke();
           c.restore();
         } else if (el.type === 'shape') {
@@ -4580,9 +4738,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             img.src = el.src;
             app.imageCache[el.id] = img;
           }
-          if (img && img.complete) {
-            c.drawImage(img, el.x, el.y, el.w, el.h);
-          }
+          if (img && img.complete) c.drawImage(img, el.x, el.y, el.w, el.h);
         }
       }
 
@@ -4640,7 +4796,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         const step = bg === 'mm' ? 20 : 40;
         const topLeft = screenToWorld(0, 0);
         const bottomRight = screenToWorld(w, h);
-
         const startX = Math.floor(topLeft.x / step) * step;
         const startY = Math.floor(topLeft.y / step) * step;
 
@@ -4700,7 +4855,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         (page.elements || []).forEach((el) => renderElement(ctx, el));
         if (app.currentDraft) renderElement(ctx, app.currentDraft);
 
-        // Рамка выделения выбранного элемента
         if (app.selectedId) {
           const sel = (page.elements || []).find((e) => e.id === app.selectedId);
           if (sel) {
@@ -4714,7 +4868,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           }
         }
 
-        // Лазерная указка
         const now = Date.now();
         app.laserTrail = app.laserTrail.filter((pt) => now - pt.t < 750);
         for (let i = 1; i < app.laserTrail.length; i++) {
@@ -4748,14 +4901,13 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         const list = getCurrentPage().elements || [];
         for (let i = list.length - 1; i >= 0; i--) {
           const b = getElementBounds(list[i]);
-          if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
-            return list[i];
-          }
+          if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) return list[i];
         }
         return null;
       }
 
       function promptTextEditor(wx, wy, existingEl = null) {
+        if (!canCurrentUserEdit()) return;
         const val = prompt(
           existingEl?.type === 'sticky' ? 'Текст стикера:' : 'Введите текст или формулу:',
           existingEl ? existingEl.text : ''
@@ -4780,6 +4932,135 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         scheduleSaveActiveBoard();
       }
 
+      // ==================== МОДАЛЬНОЕ ОКНО «ПОДЕЛИТЬСЯ ДОСКОЙ» ====================
+      async function openShareModal() {
+        if (!app.activeBoard) return;
+        const modal = document.getElementById('miroShareModal');
+        if (!modal) return;
+
+        // Гарантируем, что доска сохранена в облаке перед выдачей ссылки
+        app.activeBoard.is_shared = true;
+        scheduleSaveActiveBoard(true);
+
+        const shareUrl = getBoardShareUrl(app.activeBoard.id);
+        const studentsList = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        const isOwner = !app.isExternalGuest;
+
+        modal.style.display = 'flex';
+        modal.innerHTML = `
+          <div style="width:100%; max-width:460px; background:#18181b; color:#fafafa; border-radius:20px; padding:22px; border:1px solid rgba(255,255,255,0.12); box-shadow:0 24px 60px rgba(0,0,0,0.55); space-y:16px;">
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px;">
+              <div>
+                <div style="font-size:16px; font-weight:800;">Пригласить на доску</div>
+                <div style="font-size:12px; color:#a1a1aa; margin-top:2px;">«${esc(app.activeBoard.title)}»</div>
+              </div>
+              <button type="button" id="miroCloseShareBtn" style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.07); color:#d4d4d8; cursor:pointer; font-size:15px;">✕</button>
+            </div>
+
+            ${isOwner ? `
+              <div style="margin-top:14px; padding:12px; border-radius:14px; background:rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div>
+                  <div style="font-size:12px; font-weight:700;">Права доступа по ссылке</div>
+                  <div style="font-size:11px; color:#a1a1aa;">Кто открыл ссылку, может рисовать</div>
+                </div>
+                <select id="miroAccessModeSelect" style="background:#27272a; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer;">
+                  <option value="edit" ${app.activeBoard.allow_edit !== false ? 'selected' : ''}>Могут редактировать</option>
+                  <option value="view" ${app.activeBoard.allow_edit === false ? 'selected' : ''}>Только просмотр</option>
+                </select>
+              </div>
+            ` : ''}
+
+            <div style="margin-top:14px;">
+              <div style="font-size:11px; font-weight:700; color:#a1a1aa; margin-bottom:6px;">Прямая ссылка для входа на эту доску:</div>
+              <div style="display:flex; gap:8px;">
+                <input type="text" readonly value="${esc(shareUrl)}" id="miroShareUrlInput" style="flex:1; background:#27272a; color:#e4e4e7; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 12px; font-size:12px; outline:none;">
+                <button type="button" id="miroCopyLinkBtn" style="padding:9px 16px; border-radius:11px; background:#f85a68; color:#fff; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">Копировать</button>
+              </div>
+            </div>
+
+            ${studentsList.length > 0 ? `
+              <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.1);">
+                <div style="font-size:11px; font-weight:700; color:#a1a1aa; margin-bottom:8px;">Быстро пригласить ученика с платформы:</div>
+                <div style="max-height:170px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
+                  ${studentsList.map((st) => `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:11px; background:rgba(255,255,255,0.04);">
+                      <div>
+                        <div style="font-size:12px; font-weight:700;">${esc(st.full_name || 'Ученик')}</div>
+                        <div style="font-size:10px; color:${st.tg_chat_id ? '#34d399' : '#71717a'};">
+                          ${st.tg_chat_id ? '● Telegram подключён' : 'Telegram не привязан'}
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:6px;">
+                        ${st.tg_chat_id ? `
+                          <button type="button" data-invitetg="${esc(st.id)}" style="padding:6px 10px; border-radius:8px; background:#0ea5e9; color:#fff; font-size:11px; font-weight:700; cursor:pointer;">
+                            Отправить в ТГ
+                          </button>
+                        ` : ''}
+                        <button type="button" data-copyfor="${esc(st.full_name || 'ученика')}" style="padding:6px 10px; border-radius:8px; background:rgba(255,255,255,0.08); color:#e4e4e7; font-size:11px; font-weight:600; cursor:pointer;">
+                          Ссылка
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+        document.getElementById('miroCloseShareBtn').onclick = () => { modal.style.display = 'none'; };
+
+        const accSel = document.getElementById('miroAccessModeSelect');
+        if (accSel) {
+          accSel.onchange = async (e) => {
+            app.activeBoard.allow_edit = e.target.value === 'edit';
+            scheduleSaveActiveBoard();
+            if (typeof showToast === 'function') {
+              showToast(app.activeBoard.allow_edit ? 'Гости могут рисовать на доске' : 'Включён режим только для просмотра');
+            }
+          };
+        }
+
+        document.getElementById('miroCopyLinkBtn').onclick = () => {
+          const inp = document.getElementById('miroShareUrlInput');
+          inp?.select();
+          navigator.clipboard?.writeText(shareUrl);
+          if (typeof showToast === 'function') showToast('Ссылка скопирована — отправьте её ученику!');
+        };
+
+        modal.querySelectorAll('[data-copyfor]').forEach((btn) => {
+          btn.onclick = () => {
+            navigator.clipboard?.writeText(shareUrl);
+            if (typeof showToast === 'function') showToast('Ссылка для ' + btn.dataset.copyfor + ' скопирована!');
+          };
+        });
+
+        modal.querySelectorAll('[data-invitetg]').forEach((btn) => {
+          btn.onclick = async () => {
+            const stId = btn.dataset.invitetg;
+            btn.disabled = true;
+            btn.textContent = 'Отправка...';
+            try {
+              await fetch('/api/tg?action=event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  type: 'lesson_created',
+                  studentId: stId,
+                  title: `Приглашение на доску «${app.activeBoard.title}»: ${shareUrl}`,
+                  extra: { scheduledAt: new Date().toISOString() }
+                })
+              });
+              btn.textContent = '✓ Отправлено';
+              if (typeof showToast === 'function') showToast('Приглашение со ссылкой отправлено ученику в Telegram!');
+            } catch (_) {
+              btn.textContent = 'Ошибка';
+            }
+          };
+        });
+      }
+
       function buildOverlayDOM() {
         let overlay = document.getElementById('tsMiroOverlay');
         if (overlay) overlay.remove();
@@ -4791,9 +5072,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         overlay.innerHTML = `
           <canvas id="tsMiroInfiniteCanvas" style="position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;"></canvas>
 
-          <!-- ВЕРХНИЙ ЛЕВЫЙ ОСТРОВ (КАК НА СКРИНШОТЕ) -->
+          <!-- ВЕРХНИЙ ЛЕВЫЙ ОСТРОВ -->
           <div style="position:fixed; top:14px; left:14px; z-index:20; display:flex; align-items:center; gap:10px; background:#18181b; color:#fff; padding:8px 14px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
-            <button type="button" id="miroBackBtn" title="Сохранить и выйти к списку досок" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; background:transparent; cursor:pointer; font-size:16px;">←</button>
+            <button type="button" id="miroBackBtn" title="Сохранить и выйти" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; background:transparent; cursor:pointer; font-size:16px;">←</button>
             <div style="min-width:110px; max-width:220px;">
               <div id="miroBoardTitleBtn" title="Нажмите, чтобы переименовать" style="font-size:13px; font-weight:700; color:#fafafa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;">${esc(app.activeBoard.title)}</div>
               <div id="miroSaveIndicator" style="font-size:11px; color:#a1a1aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(app.activeBoard.subtitle || 'Черновик')}</div>
@@ -4807,7 +5088,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             <button type="button" id="miroSettingsBtn" title="Фон холста и экспорт" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; background:transparent; cursor:pointer; font-size:15px;">⚙</button>
           </div>
 
-          <!-- ВЕРХНИЙ ПРАВЫЙ ОСТРОВ (КАК НА СКРИНШОТЕ) -->
+          <!-- ВЕРХНИЙ ПРАВЫЙ ОСТРОВ -->
           <div style="position:fixed; top:14px; right:14px; z-index:20; display:flex; align-items:center; gap:6px; background:#18181b; color:#fff; padding:7px 10px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
             <button type="button" id="miroTimerBtn" style="display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:9px; color:#e4e4e7; font-size:12px; font-weight:600; cursor:pointer;">
               <span>⏱</span>
@@ -4815,15 +5096,15 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </button>
             <button type="button" id="miroCenterBtn" title="Вернуться в центр холста (0, 0)" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; font-size:14px; cursor:pointer;">⊞</button>
             <button type="button" id="miroPasteShortcutBtn" title="Вставить картинку с компьютера" style="width:30px; height:30px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#d4d4d8; font-size:14px; cursor:pointer;">🖼</button>
-            <div style="display:flex; align-items:center; gap:4px; padding:0 6px; color:#a1a1aa; font-size:12px; font-weight:600;">
-              <span>👥</span><span>1</span>
+            <div title="Участников сейчас на доске" style="display:flex; align-items:center; gap:4px; padding:0 6px; color:#34d399; font-size:12px; font-weight:700;">
+              <span>👥</span><span id="miroOnlineCount">1</span>
             </div>
             <button type="button" id="miroShareBtn" style="display:flex; align-items:center; gap:6px; padding:7px 14px; border-radius:10px; background:#f85a68; color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(248,90,104,0.35);">
               <span>Поделиться</span>
             </button>
           </div>
 
-          <!-- ЛЕВЫЙ ВЕРТИКАЛЬНЫЙ ТУЛБАР (ТОЧНАЯ КОПИЯ ПАНЕЛИ СО СКРИНШОТА) -->
+          <!-- ЛЕВЫЙ ВЕРТИКАЛЬНЫЙ ТУЛБАР -->
           <div id="miroLeftToolbar" style="position:fixed; top:78px; left:14px; z-index:20; display:flex; flex-direction:column; align-items:center; gap:4px; background:#18181b; padding:7px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
             <button type="button" data-tool="select" title="Курсор — выбрать и переместить (V)" class="miro-tbtn" style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
@@ -4850,10 +5131,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </button>
           </div>
 
-          <!-- ВЫДВИЖНАЯ ПАНЕЛЬ ДЛЯ ФИГУР / НАСТРОЕК / СТРАНИЦ -->
           <div id="miroFloatingDrawer" style="display:none; position:fixed; top:78px; left:72px; z-index:25; width:310px; max-height:calc(100vh - 110px); overflow-y:auto; background:#18181b; color:#fafafa; padding:14px; border-radius:16px; box-shadow:0 16px 40px rgba(0,0,0,0.32); border:1px solid rgba(255,255,255,0.1);"></div>
 
-          <!-- НИЖНИЙ ПРАВЫЙ ОСТРОВ (UNDO / REDO / ZOOM КАК НА СКРИНШОТЕ) -->
+          <!-- НИЖНИЙ ПРАВЫЙ ОСТРОВ -->
           <div style="position:fixed; bottom:14px; right:14px; z-index:20; display:flex; align-items:center; gap:6px; background:#18181b; color:#fff; padding:6px 10px; border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08);">
             <button type="button" id="miroUndoBtn" title="Отменить (Ctrl+Z)" style="width:28px; height:28px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:15px;">↶</button>
             <button type="button" id="miroRedoBtn" title="Повторить (Ctrl+Y)" style="width:28px; height:28px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:15px;">↷</button>
@@ -4862,6 +5142,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             <button type="button" id="miroZoomResetBtn" title="Сбросить масштаб до 100%" style="min-width:46px; text-align:center; font-size:12px; font-weight:700; color:#fafafa; cursor:pointer;">100%</button>
             <button type="button" id="miroZoomInBtn" style="width:26px; height:26px; border-radius:8px; color:#d4d4d8; cursor:pointer; font-size:16px;">+</button>
           </div>
+
+          <!-- МОДАЛЬНОЕ ОКНО ПРИГЛАШЕНИЯ -->
+          <div id="miroShareModal" style="display:none; position:fixed; inset:0; z-index:40; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px;"></div>
 
           <input type="file" id="miroHiddenImageInput" accept="image/*" style="display:none;">
         `;
@@ -4876,6 +5159,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
 
       function updateToolbarStyles() {
+        const editable = canCurrentUserEdit();
+        if (!editable && app.tool !== 'pan' && app.tool !== 'laser') {
+          app.tool = 'pan';
+        }
+
         document.querySelectorAll('#miroLeftToolbar .miro-tbtn').forEach((btn) => {
           const t = btn.getAttribute('data-tool');
           const active = (t && app.tool === t)
@@ -4884,6 +5172,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
           btn.style.background = active ? 'rgba(244, 63, 94, 0.22)' : 'transparent';
           btn.style.color = active ? '#fb7185' : '#d4d4d8';
+          btn.style.opacity = (!editable && t && t !== 'pan') ? '0.35' : '1';
         });
 
         const zBtn = document.getElementById('miroZoomResetBtn');
@@ -4954,6 +5243,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           });
           box.querySelectorAll('[data-sym]').forEach((b) => {
             b.onclick = () => {
+              if (!canCurrentUserEdit()) return;
               pushHistory();
               getCurrentPage().elements.push({
                 id: 'el_' + Date.now(),
@@ -4970,41 +5260,39 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           });
         } else if (drawerName === 'props') {
           box.innerHTML = `
-            <div style="space-y:12px;">
-              <div>
-                <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Цвет маркера и фигур:</div>
-                <div style="display:flex; gap:7px;">
-                  ${COLORS.map((c) => `
-                    <button type="button" data-col="${c}" style="width:26px; height:26px; border-radius:50%; background:${c}; border:2px solid ${app.color === c ? '#f85a68' : 'rgba(255,255,255,0.2)'}; cursor:pointer;"></button>
-                  `).join('')}
-                </div>
+            <div>
+              <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Цвет маркера и фигур:</div>
+              <div style="display:flex; gap:7px;">
+                ${COLORS.map((c) => `
+                  <button type="button" data-col="${c}" style="width:26px; height:26px; border-radius:50%; background:${c}; border:2px solid ${app.color === c ? '#f85a68' : 'rgba(255,255,255,0.2)'}; cursor:pointer;"></button>
+                `).join('')}
               </div>
-              <div style="margin-top:12px;">
-                <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Толщина линии:</div>
-                <div style="display:flex; gap:6px;">
-                  ${[1.5, 2.5, 4.5].map((w, i) => `
-                    <button type="button" data-wid="${w}" style="flex:1; padding:6px; border-radius:8px; font-size:11px; font-weight:600; cursor:pointer; background:${app.strokeWidth === w ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
-                      ${['Тонкая', 'Средняя', 'Толстая'][i]}
-                    </button>
-                  `).join('')}
-                </div>
+            </div>
+            <div style="margin-top:12px;">
+              <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Толщина линии:</div>
+              <div style="display:flex; gap:6px;">
+                ${[1.5, 2.5, 4.5].map((w, i) => `
+                  <button type="button" data-wid="${w}" style="flex:1; padding:6px; border-radius:8px; font-size:11px; font-weight:600; cursor:pointer; background:${app.strokeWidth === w ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
+                    ${['Тонкая', 'Средняя', 'Толстая'][i]}
+                  </button>
+                `).join('')}
               </div>
-              <div style="margin-top:12px;">
-                <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Цвет стикеров:</div>
-                <div style="display:flex; gap:7px;">
-                  ${STICKY_COLORS.map((sc) => `
-                    <button type="button" data-scol="${sc}" style="width:26px; height:26px; border-radius:7px; background:${sc}; border:2px solid ${app.stickyColor === sc ? '#f85a68' : 'transparent'}; cursor:pointer;"></button>
-                  `).join('')}
-                </div>
+            </div>
+            <div style="margin-top:12px;">
+              <div style="font-size:11px; color:#a1a1aa; margin-bottom:6px;">Цвет стикеров:</div>
+              <div style="display:flex; gap:7px;">
+                ${STICKY_COLORS.map((sc) => `
+                  <button type="button" data-scol="${sc}" style="width:26px; height:26px; border-radius:7px; background:${sc}; border:2px solid ${app.stickyColor === sc ? '#f85a68' : 'transparent'}; cursor:pointer;"></button>
+                `).join('')}
               </div>
-              <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:6px;">
-                <button type="button" id="miroActivateLaserBtn" style="padding:8px 10px; border-radius:9px; font-size:12px; font-weight:700; text-align:left; cursor:pointer; background:${app.tool === 'laser' ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
-                  🔴 Лазерная указка (исчезающий луч)
-                </button>
-                <button type="button" id="miroUploadImgBtn" style="padding:8px 10px; border-radius:9px; font-size:12px; font-weight:600; text-align:left; cursor:pointer; background:rgba(255,255,255,0.07); color:#e4e4e7;">
-                  🖼 Загрузить фото / условие задачи
-                </button>
-              </div>
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:6px;">
+              <button type="button" id="miroActivateLaserBtn" style="padding:8px 10px; border-radius:9px; font-size:12px; font-weight:700; text-align:left; cursor:pointer; background:${app.tool === 'laser' ? '#f85a68' : 'rgba(255,255,255,0.07)'}; color:#fff;">
+                🔴 Лазерная указка (исчезающий луч)
+              </button>
+              <button type="button" id="miroUploadImgBtn" style="padding:8px 10px; border-radius:9px; font-size:12px; font-weight:600; text-align:left; cursor:pointer; background:rgba(255,255,255,0.07); color:#e4e4e7;">
+                🖼 Загрузить фото / условие задачи
+              </button>
             </div>
           `;
           box.querySelectorAll('[data-col]').forEach((b) => {
@@ -5029,11 +5317,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               ${app.activeBoard.pages.map((p, idx) => `
                 <div style="display:flex; align-items:center; justify-content:space-between; padding:7px 9px; border-radius:9px; background:${idx === app.pageIndex ? 'rgba(248,90,104,0.22)' : 'rgba(255,255,255,0.05)'}; cursor:pointer;" data-pidx="${idx}">
                   <span style="font-size:12px; font-weight:600;">${idx + 1}. ${esc(p.name || 'Страница ' + (idx + 1))}</span>
-                  ${app.activeBoard.pages.length > 1 ? `<button type="button" data-delpage="${idx}" style="color:#fda4af; font-size:11px; padding:2px 6px;">✕</button>` : ''}
+                  ${app.activeBoard.pages.length > 1 && canCurrentUserEdit() ? `<button type="button" data-delpage="${idx}" style="color:#fda4af; font-size:11px; padding:2px 6px;">✕</button>` : ''}
                 </div>
               `).join('')}
             </div>
-            <button type="button" id="miroAddPageBtn" style="margin-top:10px; width:100%; padding:8px; border-radius:9px; background:#f85a68; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">+ Добавить страницу</button>
+            ${canCurrentUserEdit() ? `<button type="button" id="miroAddPageBtn" style="margin-top:10px; width:100%; padding:8px; border-radius:9px; background:#f85a68; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">+ Добавить страницу</button>` : ''}
           `;
           box.querySelectorAll('[data-pidx]').forEach((row) => {
             row.onclick = (e) => {
@@ -5041,8 +5329,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               app.pageIndex = parseInt(row.dataset.pidx, 10);
               app.selectedId = null;
               app.history = []; app.redoStack = [];
-              updateToolbarStyles();
-              requestRender();
+              updateToolbarStyles(); requestRender();
               app.openDrawer = null; toggleDrawer('pages');
             };
           });
@@ -5056,13 +5343,16 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               app.openDrawer = null; toggleDrawer('pages');
             };
           });
-          box.querySelector('#miroAddPageBtn').onclick = () => {
-            const num = app.activeBoard.pages.length + 1;
-            app.activeBoard.pages.push({ name: 'Страница ' + num, elements: [] });
-            app.pageIndex = num - 1;
-            updateToolbarStyles(); requestRender(); scheduleSaveActiveBoard();
-            app.openDrawer = null; toggleDrawer('pages');
-          };
+          const addBtn = box.querySelector('#miroAddPageBtn');
+          if (addBtn) {
+            addBtn.onclick = () => {
+              const num = app.activeBoard.pages.length + 1;
+              app.activeBoard.pages.push({ name: 'Страница ' + num, elements: [] });
+              app.pageIndex = num - 1;
+              updateToolbarStyles(); requestRender(); scheduleSaveActiveBoard();
+              app.openDrawer = null; toggleDrawer('pages');
+            };
+          }
         } else if (drawerName === 'settings') {
           const curBg = app.activeBoard.bgType || 'grid';
           box.innerHTML = `
@@ -5082,7 +5372,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
             <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:6px;">
               <button type="button" id="miroExportPngBtn" style="padding:8px 10px; border-radius:9px; background:rgba(255,255,255,0.08); color:#fff; font-size:12px; font-weight:600; text-align:left; cursor:pointer;">📥 Скачать текущую страницу (PNG)</button>
-              <button type="button" id="miroClearPageBtn" style="padding:8px 10px; border-radius:9px; background:rgba(244,63,94,0.15); color:#fda4af; font-size:12px; font-weight:600; text-align:left; cursor:pointer;">🗑 Очистить текущую страницу</button>
+              ${canCurrentUserEdit() ? `<button type="button" id="miroClearPageBtn" style="padding:8px 10px; border-radius:9px; background:rgba(244,63,94,0.15); color:#fda4af; font-size:12px; font-weight:600; text-align:left; cursor:pointer;">🗑 Очистить текущую страницу</button>` : ''}
             </div>
           `;
           box.querySelectorAll('[data-bgtype]').forEach((b) => {
@@ -5101,18 +5391,22 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             link.href = canvasEl.toDataURL('image/png');
             link.click();
           };
-          box.querySelector('#miroClearPageBtn').onclick = () => {
-            if (!confirm('Очистить все элементы на текущей странице?')) return;
-            pushHistory();
-            getCurrentPage().elements = [];
-            app.selectedId = null;
-            requestRender(); scheduleSaveActiveBoard();
-          };
+          const clrBtn = box.querySelector('#miroClearPageBtn');
+          if (clrBtn) {
+            clrBtn.onclick = () => {
+              if (!confirm('Очистить все элементы на текущей странице?')) return;
+              pushHistory();
+              getCurrentPage().elements = [];
+              app.selectedId = null;
+              requestRender(); scheduleSaveActiveBoard();
+            };
+          }
         }
         updateToolbarStyles();
       }
 
       function insertImageFromDataUrl(dataUrl) {
+        if (!canCurrentUserEdit()) return;
         const img = new Image();
         img.onload = () => {
           const maxW = 420;
@@ -5143,14 +5437,22 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       function bindOverlayEvents() {
         document.getElementById('miroBackBtn').onclick = () => {
           scheduleSaveActiveBoard();
+          disconnectBoardRealtime();
           clearInterval(app.timerInterval);
           app.timerRunning = false;
           document.getElementById('tsMiroOverlay')?.remove();
           app.activeBoard = null;
+          app.isExternalGuest = false;
+          const cleanUrl = new URL(window.location.href);
+          if (cleanUrl.searchParams.has('board')) {
+            cleanUrl.searchParams.delete('board');
+            window.history.replaceState({}, '', cleanUrl.toString());
+          }
           refreshBoardManagerView();
         };
 
         document.getElementById('miroBoardTitleBtn').onclick = () => {
+          if (app.isExternalGuest) return;
           const next = prompt('Название доски:', app.activeBoard.title);
           if (next === null || !next.trim()) return;
           app.activeBoard.title = next.trim();
@@ -5160,8 +5462,11 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         document.getElementById('miroPagesBtn').onclick = () => toggleDrawer('pages');
         document.getElementById('miroSettingsBtn').onclick = () => toggleDrawer('settings');
-        document.getElementById('miroShapesDrawerBtn').onclick = () => toggleDrawer('shapes');
+        document.getElementById('miroShapesDrawerBtn').onclick = () => {
+          if (canCurrentUserEdit()) toggleDrawer('shapes');
+        };
         document.getElementById('miroPropsDrawerBtn').onclick = () => toggleDrawer('props');
+        document.getElementById('miroShareBtn').onclick = () => openShareModal();
 
         document.getElementById('miroCenterBtn').onclick = () => {
           app.camera = { x: 0, y: 0, zoom: 1 };
@@ -5169,7 +5474,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         };
 
         document.getElementById('miroPasteShortcutBtn').onclick = () => {
-          document.getElementById('miroHiddenImageInput')?.click();
+          if (canCurrentUserEdit()) document.getElementById('miroHiddenImageInput')?.click();
         };
 
         document.getElementById('miroHiddenImageInput').onchange = (e) => {
@@ -5178,13 +5483,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           const reader = new FileReader();
           reader.onload = (ev) => insertImageFromDataUrl(ev.target.result);
           reader.readAsDataURL(file);
-        };
-
-        document.getElementById('miroShareBtn').onclick = () => {
-          navigator.clipboard?.writeText(window.location.href);
-          if (typeof showToast === 'function') {
-            showToast('Ссылка на платформу скопирована! Также можно скачать PNG в настройках ⚙');
-          }
         };
 
         document.getElementById('miroTimerBtn').onclick = () => {
@@ -5216,7 +5514,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         document.querySelectorAll('#miroLeftToolbar [data-tool]').forEach((btn) => {
           btn.onclick = () => {
-            app.tool = btn.getAttribute('data-tool');
+            const chosen = btn.getAttribute('data-tool');
+            if (!canCurrentUserEdit() && chosen !== 'pan') return;
+            app.tool = chosen;
             app.openDrawer = null;
             const box = document.getElementById('miroFloatingDrawer');
             if (box) box.style.display = 'none';
@@ -5239,7 +5539,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           updateToolbarStyles(); requestRender();
         };
 
-        // События указателя на бесконечном холсте
         canvasEl.addEventListener('pointerdown', (e) => {
           if (app.openDrawer) {
             app.openDrawer = null;
@@ -5253,7 +5552,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           const wpt = screenToWorld(e.clientX, e.clientY);
           app.startWorld = wpt;
 
-          if (e.button === 1 || app.tool === 'pan' || app.spacePressed) {
+          if (!canCurrentUserEdit() || e.button === 1 || app.tool === 'pan' || app.spacePressed) {
             app.dragMode = 'pan';
             canvasEl.style.cursor = 'grabbing';
             return;
@@ -5404,21 +5703,46 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         }, { passive: false });
       }
 
-      window.tsMiroOpenBoard = function(boardId) {
+      window.tsMiroOpenBoard = async function(boardId) {
         loadBoardsFromLocal();
-        const found = app.boards.find((b) => b.id === boardId);
-        if (!found) return;
+        let found = app.boards.find((b) => b.id === boardId);
+        app.isExternalGuest = false;
+
+        if (!found && typeof sb !== 'undefined' && sb) {
+          const { data } = await sb.from('whiteboards').select('*').eq('id', boardId).single();
+          if (data) {
+            found = {
+              id: data.id,
+              owner_id: data.owner_id,
+              title: data.title || 'Совместная доска',
+              subtitle: data.subtitle || 'Общий доступ',
+              bgType: data.bg_type || 'grid',
+              is_shared: data.is_shared !== false,
+              allow_edit: data.allow_edit !== false,
+              pages: Array.isArray(data.pages) && data.pages.length ? data.pages : [{ name: 'Страница 1', elements: [] }],
+              thumbnail: ''
+            };
+            const myId = (typeof state !== 'undefined' && state.profile?.id) ? state.profile.id : null;
+            app.isExternalGuest = !myId || data.owner_id !== myId;
+          }
+        }
+
+        if (!found) {
+          if (typeof showToast === 'function') showToast('Доска не найдена или доступ к ней закрыт');
+          return;
+        }
+
         app.activeBoard = found;
         app.pageIndex = 0;
         app.camera = { x: 0, y: 0, zoom: 1 };
-        app.tool = 'select';
+        app.tool = canCurrentUserEdit() ? 'select' : 'pan';
         app.selectedId = null;
         app.history = [];
         app.redoStack = [];
         buildOverlayDOM();
+        connectBoardRealtime(found.id);
       };
 
-      // Глобальные горячие клавиши и вставка картинок Ctrl+V / Cmd+V
       window.addEventListener('resize', () => { if (app.activeBoard) requestRender(); });
 
       window.addEventListener('keydown', (e) => {
@@ -5427,7 +5751,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           app.spacePressed = true;
           updateToolbarStyles();
         }
-        if ((e.key === 'Delete' || e.key === 'Backspace') && app.selectedId && document.activeElement?.tagName !== 'INPUT') {
+        if ((e.key === 'Delete' || e.key === 'Backspace') && app.selectedId && canCurrentUserEdit() && document.activeElement?.tagName !== 'INPUT') {
           pushHistory();
           const pg = getCurrentPage();
           pg.elements = pg.elements.filter((el) => el.id !== app.selectedId);
@@ -5449,7 +5773,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       });
 
       window.addEventListener('paste', (e) => {
-        if (!app.activeBoard) return;
+        if (!app.activeBoard || !canCurrentUserEdit()) return;
         const items = e.clipboardData?.items || [];
         for (const item of items) {
           if (item.type.startsWith('image/')) {
@@ -5467,7 +5791,6 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         if (app.activeBoard && app.laserTrail.length > 0) requestRender();
       }, 30);
 
-      // Подключаемся к переключению вкладок репетитора и ученика
       if (typeof switchTutorTab === 'function') {
         const _origSwitchTutor = switchTutorTab;
         switchTutorTab = function(tab) {
@@ -5490,12 +5813,17 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         };
       }
 
-      // Начальная синхронизация с облаком
-      setTimeout(() => {
+      // Автоматически открываем доску, если человек перешёл по ссылке ?board=...
+      setTimeout(async () => {
         loadBoardsFromLocal();
         refreshBoardManagerView();
-        syncBoardsFromSupabase();
-      }, 1200);
+        await syncBoardsFromSupabase();
+
+        const sharedBoardId = new URLSearchParams(window.location.search).get('board');
+        if (sharedBoardId) {
+          window.tsMiroOpenBoard(sharedBoardId);
+        }
+      }, 1000);
     })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
