@@ -3816,11 +3816,22 @@ print(count_paths(2, 24))  # Результат: 14</pre>
     }
 
     async function refreshTelegramLinkStatus(containerId) {
-      await loadAllData();
+      if (sb && state.profile?.id) {
+        const { data } = await sb
+          .from('profiles')
+          .select('*')
+          .eq('id', state.profile.id)
+          .single();
+
+        if (data) {
+          state.profile = { ...state.profile, ...data };
+        }
+      }
+
       if (state.profile?.tg_chat_id) {
         showToast('Отлично! Telegram привязан к вашему аккаунту.');
       } else {
-        showToast('Пока не видим нажатия Start в боте. Попробуйте ещё раз.');
+        showToast('В базе пока пусто. Нажмите «Подключить Telegram в 1 клик» и кнопку Запустить в боте.');
       }
       if (typeof mountSettingsTab === 'function') mountSettingsTab(containerId);
       else renderTgSettingsBlock(containerId);
