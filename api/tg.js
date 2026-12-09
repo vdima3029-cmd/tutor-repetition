@@ -220,7 +220,7 @@ module.exports = async function handler(req, res) {
       const chatId = String(msg.chat.id);
       const text = (msg.text || '').trim();
 
-      if (text.startsWith('/start')) {
+      if (text.startsWith('/start')) if (text.startsWith('/start')) {
         const parts = text.split(/\s+/);
         const profileId = parts[1];
 
@@ -230,11 +230,18 @@ module.exports = async function handler(req, res) {
             body: JSON.stringify({ tg_chat_id: chatId })
           });
 
-          if (updated && updated.length > 0) {
+          if (Array.isArray(updated) && updated.length > 0) {
             const user = updated[0];
             await sendTg(
               chatId,
-              `🎉 <b>Аккаунт успешно привязан!</b>\n\nЗдравствуйте, <b>${esc(user.full_name)}</b>!\nТеперь сюда будут приходить напоминания о занятиях за 24 часа и за 1 час, а также уведомления о домашних заданиях.`,
+              `🎉 <b>Аккаунт успешно привязан!</b>\n\nЗдравствуйте, <b>${esc(user.full_name)}</b>!\nТеперь сюда будут приходить напоминания о занятиях и домашних заданиях.`,
+              mainKeyboard
+            );
+            return res.status(200).json({ ok: true });
+          } else {
+            await sendTg(
+              chatId,
+              `⚠️ Код профиля <code>${esc(profileId)}</code> получен, но база Supabase не обновилась.\nОтвет базы: <code>${esc(JSON.stringify(updated).slice(0, 220))}</code>`,
               mainKeyboard
             );
             return res.status(200).json({ ok: true });
@@ -248,81 +255,3 @@ module.exports = async function handler(req, res) {
         );
         return res.status(200).json({ ok: true });
       }
-
-      const found = await sbFetch(`profiles?tg_chat_id=eq.${encodeURIComponent(chatId)}&limit=1`);
-      const profile = found && found[0];
-
-      if (!profile) {
-        await sendTg(
-          chatId,
-          `Ваш Telegram ещё не привязан к аккаунту.\nЗайдите в <b>Настройки</b> на сайте <a href="${APP_URL}">TutorSpace</a> и нажмите кнопку подключения.`
-        );
-        return res.status(200).json({ ok: true });
-      }
-
-      if (text === '🎨 Открыть платформу') {
-        await sendTg(chatId, `👉 Нажмите для входа в кабинет и на интерактивную доску:\n${APP_URL}`, mainKeyboard);
-      } else if (text === '💳 Мой баланс') {
-        if (profile.role === 'tutor') {
-          const students = await sbFetch('profiles?role=eq.student&select=full_name,balance_lessons');
-          const low = students.filter((s) => (s.balance_lessons || 0) <= 1);
-          const lowList = low.length > 0
-            ? low.map((s) => `• ${esc(s.full_name)}: <b>${s.balance_lessons || 0} ур.</b>`).join('\n')
-            : 'У всех учеников достаточно оплаченных уроков.';
-          await sendTg(
-            chatId,
-            `👥 <b>Всего учеников:</b> ${students.length}\n\n⚠️ <b>Заканчивается абонемент:</b>\n${lowList}`,
-            mainKeyboard
-          );
-        } else {
-          await sendTg(
-            chatId,
-            `💳 <b>Ваш баланс абонемента:</b> ${profile.balance_lessons || 0} занятий.\nСтавка: ${profile.hourly_rate || 1000} ₽ / урок.`,
-            mainKeyboard
-          );
-        }
-      } else if (text === '📅 Ближайшие уроки') {
-        const nowIso = new Date().toISOString();
-        const query = profile.role === 'tutor'
-          ? `lessons?status=eq.scheduled&scheduled_at=gte.${encodeURIComponent(nowIso)}&order=scheduled_at.asc&limit=5`
-          : `lessons?student_id=eq.${profile.id}&status=eq.scheduled&scheduled_at=gte.${encodeURIComponent(nowIso)}&order=scheduled_at.asc&limit=5`;
-        const upcoming = await sbFetch(query);
-
-        if (!upcoming || upcoming.length === 0) {
-          await sendTg(chatId, '📅 Запланированных занятий впереди пока нет.', mainKeyboard);
-        } else {
-          const lines = upcoming.map((l) => `• <b>${fmtDate(l.scheduled_at)}</b> — ${esc(l.title)}`).join('\n');
-          await sendTg(chatId, `📅 <b>Ближайшие занятия (МСК):</b>\n\n${lines}`, mainKeyboard);
-        }
-      } else if (text === '📚 Домашние задания') {
-        const query = profile.role === 'tutor'
-          ? 'homeworks?status=eq.submitted&order=created_at.desc&limit=5'
-          : `homeworks?student_id=eq.${profile.id}&status=eq.assigned&order=created_at.desc&limit=5`;
-        const hws = await sbFetch(query);
-
-        if (!hws || hws.length === 0) {
-          await sendTg(
-            chatId,
-            profile.role === 'tutor' ? '✅ Непроверенных домашних работ сейчас нет.' : '🎉 Все домашние задания выполнены!',
-            mainKeyboard
-          );
-        } else {
-          const lines = hws.map((h) => `• <b>${esc(h.title)}</b>${h.due_date ? ` (до ${esc(h.due_date)})` : ''}`).join('\n');
-          await sendTg(
-            chatId,
-            `${profile.role === 'tutor' ? '📥 <b>Работы на проверке:</b>' : '📝 <b>Активные задания:</b>'}\n\n${lines}\n\n👉 <a href="${APP_URL}">Открыть в кабинете</a>`,
-            mainKeyboard
-          );
-        }
-      } else {
-        await sendTg(chatId, 'Выберите нужный раздел на клавиатуре ниже 👇', mainKeyboard);
-      }
-
-      return res.status(200).json({ ok: true });
-    }
-
-    return res.status(200).json({ status: 'TutorSpace Telegram Bot API is running' });
-  } catch (err) {
-    return res.status(200).json({ ok: false, crashError: err.message });
-  }
-};
