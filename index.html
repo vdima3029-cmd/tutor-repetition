@@ -8454,8 +8454,424 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         setupLiveNotificationBell();
       }, 1300);
     })();
+// ==================== ПУНКТЫ 2, 4, 5: COUNT-UP ЦИФР, ШКАЛЫ АБОНЕМЕНТОВ И ШТОРКА УЧЕНИКА ====================
+    (function initCountUpAndStudentDrawer() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
+      // 1. Стили для анимации шкал и выезжающей шторки (Drawer)
+      if (!document.getElementById('tsDrawerAndBarsStyles')) {
+        const st = document.createElement('style');
+        st.id = 'tsDrawerAndBarsStyles';
+        st.textContent = `
+          @keyframes tsDrawerSlideIn {
+            from { transform: translateX(100%); opacity: 0.4; }
+            to { transform: translateX(0); opacity: 1; }
+          }
+          @keyframes tsDrawerBackdropIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes tsLowBalPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+            50% { box-shadow: 0 0 12px 2px rgba(244, 63, 94, 0.75); }
+          }
+          #tsStudentDrawerBackdrop {
+            animation: tsDrawerBackdropIn 0.22s ease both;
+          }
+          #tsStudentDrawerPanel {
+            animation: tsDrawerSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+          .ts-ab-bar-fill {
+            transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+          .ts-ab-bar-critical {
+            animation: tsLowBalPulse 2s infinite ease-in-out;
+          }
+          .ts-student-clickable {
+            cursor: pointer !important;
+            transition: transform 0.18s ease, border-color 0.2s ease, background-color 0.2s ease !important;
+          }
+          .ts-student-clickable:hover {
+            border-color: rgba(99, 102, 241, 0.45) !important;
+            transform: translateY(-2px);
+          }
+        `;
+        document.head.appendChild(st);
+      }
 
+      // 2. ПУНКТ 2: Анимированный рост цифр (Count-Up) в «Выплатах» и статистике
+      function animateNumericElement(el, targetVal, suffix = '', prefix = '') {
+        if (!el || el.dataset.tsCounted === String(targetVal)) return;
+        el.dataset.tsCounted = String(targetVal);
+
+        const duration = 620;
+        const startTime = performance.now();
+        const isFloat = !Number.isInteger(targetVal);
+
+        function step(now) {
+          const progress = Math.min(1, (now - startTime) / duration);
+          // Easing easeOutQuart
+          const eased = 1 - Math.pow(1 - progress, 4);
+          const current = targetVal * eased;
+          const formatted = isFloat
+            ? current.toFixed(1).replace('.', ',')
+            : Math.round(current).toLocaleString('ru-RU');
+
+          el.textContent = `${prefix}${formatted}${suffix}`;
+          if (progress < 1) {
+            requestAnimationFrame(step);
+          } else {
+            const finalFmt = isFloat
+              ? targetVal.toFixed(1).replace('.', ',')
+              : Math.round(targetVal).toLocaleString('ru-RU');
+            el.textContent = `${prefix}${finalFmt}${suffix}`;
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      function runCountUpOnContainer(rootEl) {
+        if (!rootEl) return;
+        const candidates = rootEl.querySelectorAll('div, span, p, h2, h3, strong, b');
+        candidates.forEach((el) => {
+          if (el.children.length > 0) return;
+          const raw = el.textContent.trim();
+          if (!raw || raw.length > 24) return;
+          // Пропускаем время и даты (содержат двоеточие или точки)
+          if (raw.includes(':') || /\d+\.\d+\.\d+/.test(raw)) return;
+
+          // Ищем числа с рублями, процентами, "ур." или чистые числа
+          const match = raw.match(/^([+\-]?\s*)(\d[\d\s\u00A0]*)(\s*(?:₽|руб\.?|%|ур\.?|занят\w*)?)$/i);
+          if (!match) return;
+
+          const prefix = match[1] || '';
+          const numStr = match[2].replace(/[\s\u00A0]/g, '');
+          const suffix = match[3] || '';
+          const val = parseInt(numStr, 10);
+
+          if (!isNaN(val) && val > 0 && val <= 10000000) {
+            // Сбрасываем метку при повторном открытии вкладки
+            delete el.dataset.tsCounted;
+            animateNumericElement(el, val, suffix, prefix);
+          }
+        });
+      }
+
+      // 3. ПУНКТ 5: Интерактивные прогресс-бары абонементов во вкладке «Ученики»
+      function getStudentBalanceInfo(student) {
+        const left = Math.max(0, Number(student.lessons_left ?? student.balance ?? 0) || 0);
+        const total = Math.max(left, Number(student.package_size ?? student.total_lessons ?? 8) || 8);
+        const pct = Math.min(100, Math.round((left / total) * 100));
+
+        let color = 'linear-gradient(90deg, #10b981, #34d399)';
+        let badgeColor = '#6ee7b7';
+        let statusText = 'Запас в норме';
+        let isCritical = false;
+
+        if (left <= 1) {
+          color = 'linear-gradient(90deg, #f43f5e, #fb7185)';
+          badgeColor = '#fda4af';
+          statusText = left === 0 ? 'Абонемент закончен' : 'Остался 1 урок';
+          isCritical = true;
+        } else if (left <= 2) {
+          color = 'linear-gradient(90deg, #f59e0b, #fbbf24)';
+          badgeColor = '#fcd34d';
+          statusText = 'Пора продлить';
+        }
+
+        return { left, total, pct, color, badgeColor, statusText, isCritical };
+      }
+
+      function enhanceStudentsListUI() {
+        const studentsTab = document.getElementById('tutorTab-students');
+        if (!studentsTab) return;
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        if (students.length === 0) return;
+
+        // Ищем карточки/строки учеников по имени
+        const allBlocks = Array.from(studentsTab.querySelectorAll('div, tr, li'));
+        students.forEach((st) => {
+          const name = (st.full_name || '').trim();
+          if (!name) return;
+
+          // Находим компактный контейнер карточки ученика
+          const card = allBlocks.find((el) => {
+            if (!el.textContent.includes(name)) return false;
+            const rect = el.getBoundingClientRect();
+            return rect.height >= 48 && rect.height <= 260 && el.querySelectorAll('div, td').length <= 18;
+          });
+
+          if (!card) return;
+          card.classList.add('ts-student-clickable');
+
+          if (!card.dataset.tsDrawerBound) {
+            card.dataset.tsDrawerBound = '1';
+            card.addEventListener('click', (e) => {
+              // Не перехватываем клик, если нажали на существующую кнопку/инпут внутри карточки
+              if (e.target.closest('button, input, select, a')) return;
+              openStudentSlideDrawer(st.id);
+            });
+          }
+
+          // Добавляем или обновляем прогресс-бар абонемента
+          const info = getStudentBalanceInfo(st);
+          let barWrap = card.querySelector('.ts-ab-progress-wrap');
+          if (!barWrap) {
+            barWrap = document.createElement('div');
+            barWrap.className = 'ts-ab-progress-wrap';
+            barWrap.style.cssText = 'width:100%; margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06);';
+            card.appendChild(barWrap);
+          }
+
+          barWrap.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; font-size:11px; margin-bottom:5px;">
+              <span style="color:#94a3b8; font-weight:600;">Абонемент: <strong style="color:${info.badgeColor};">${info.left}</strong> из ${info.total} ур.</span>
+              <span style="color:${info.badgeColor}; font-weight:700;">${info.statusText}</span>
+            </div>
+            <div style="width:100%; height:7px; border-radius:99px; background:rgba(255,255,255,0.07); overflow:hidden;">
+              <div class="ts-ab-bar-fill ${info.isCritical ? 'ts-ab-bar-critical' : ''}" style="width:0%; height:100%; border-radius:99px; background:${info.color};" data-targetw="${info.pct}%"></div>
+            </div>
+          `;
+
+          requestAnimationFrame(() => {
+            const fill = barWrap.querySelector('.ts-ab-bar-fill');
+            if (fill) fill.style.width = fill.dataset.targetw;
+          });
+        });
+      }
+
+      // 4. ПУНКТ 4: Выезжающая справа карточка ученика (Slide-Over Drawer)
+      function closeStudentSlideDrawer() {
+        document.getElementById('tsStudentDrawerBackdrop')?.remove();
+      }
+
+      function openStudentSlideDrawer(studentId) {
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        const lessons = (typeof state !== 'undefined' && Array.isArray(state.lessons)) ? state.lessons : [];
+        const homeworks = (typeof state !== 'undefined' && Array.isArray(state.homeworks)) ? state.homeworks : [];
+
+        const student = students.find((s) => String(s.id) === String(studentId));
+        if (!student) return;
+
+        closeStudentSlideDrawer();
+
+        const info = getStudentBalanceInfo(student);
+        const stLessons = lessons
+          .filter((l) => String(l.student_id) === String(student.id))
+          .sort((a, b) => new Date(b.scheduled_at || 0) - new Date(a.scheduled_at || 0));
+
+        const stHomeworks = homeworks.filter((h) => String(h.student_id) === String(student.id));
+        const doneHwCount = stHomeworks.filter((h) => ['graded', 'checked', 'completed', 'done'].includes(String(h.status || '').toLowerCase())).length;
+        const rate = Number(student.price_per_lesson ?? student.rate ?? 0);
+
+        const backdrop = document.createElement('div');
+        backdrop.id = 'tsStudentDrawerBackdrop';
+        backdrop.style.cssText = 'position:fixed; inset:0; z-index:9998; background:rgba(6, 9, 17, 0.68); backdrop-filter:blur(6px); display:flex; justify-content:flex-end; font-family:Inter,system-ui,sans-serif;';
+
+        const initials = (student.full_name || 'У').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+
+        backdrop.innerHTML = `
+          <div id="tsStudentDrawerPanel" style="width:100%; max-width:440px; height:100%; background:linear-gradient(180deg, #13192b 0%, #0b0f1a 100%); border-left:1px solid rgba(99, 102, 241, 0.3); box-shadow:-20px 0 60px rgba(0,0,0,0.72); padding:24px; color:#f8fafc; overflow-y:auto; display:flex; flex-direction:column; justify-content:space-between; gap:20px;">
+            <div>
+              <!-- Шапка шторки -->
+              <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:20px;">
+                <div style="display:flex; align-items:center; gap:13px;">
+                  <div style="width:50px; height:50px; border-radius:16px; background:linear-gradient(135deg, #6366f1, #4f46e5); display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; color:#fff; box-shadow:0 8px 20px rgba(99,102,241,0.35);">
+                    ${esc(initials)}
+                  </div>
+                  <div>
+                    <div style="font-size:18px; font-weight:800; color:#f8fafc;">${esc(student.full_name || 'Ученик')}</div>
+                    <div style="font-size:12px; color:#94a3b8; margin-top:2px;">
+                      ${esc(student.subject || student.goal || 'Индивидуальная программа')}
+                      ${student.tg_username ? ` • @${esc(student.tg_username.replace(/^@/, ''))}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <button type="button" id="tsCloseDrawerBtn" style="width:34px; height:34px; border-radius:11px; background:rgba(255,255,255,0.06); color:#94a3b8; font-size:15px; cursor:pointer;">✕</button>
+              </div>
+
+              <!-- Блок абонемента и быстрого пополнения -->
+              <div style="padding:16px; border-radius:18px; background:#182036; border:1px solid rgba(255,255,255,0.08); margin-bottom:16px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                  <span style="font-size:12px; font-weight:700; color:#cbd5e1;">Баланс абонемента</span>
+                  <span style="font-size:12px; font-weight:800; color:${info.badgeColor};">${info.left} из ${info.total} уроков</span>
+                </div>
+
+                <div style="width:100%; height:10px; border-radius:99px; background:rgba(255,255,255,0.07); overflow:hidden; margin-bottom:14px;">
+                  <div style="width:${info.pct}%; height:100%; border-radius:99px; background:${info.color}; transition:width 0.4s ease;"></div>
+                </div>
+
+                <div style="display:flex; gap:7px;">
+                  <button type="button" data-adjustbal="-1" style="padding:8px 12px; border-radius:10px; background:rgba(244,63,94,0.15); border:1px solid rgba(244,63,94,0.3); color:#fda4af; font-size:12px; font-weight:700; cursor:pointer;">
+                    −1 урок
+                  </button>
+                  <button type="button" data-adjustbal="1" style="flex:1; padding:8px 12px; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.32); color:#6ee7b7; font-size:12px; font-weight:700; cursor:pointer;">
+                    +1 урок
+                  </button>
+                  <button type="button" data-adjustbal="8" style="flex:1; padding:8px 12px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                    +8 (абонемент)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Мини-метрики ученика -->
+              <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:18px;">
+                <div style="padding:11px; border-radius:14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); text-align:center;">
+                  <div style="font-size:10.5px; color:#94a3b8;">Всего уроков</div>
+                  <div style="font-size:17px; font-weight:800; color:#f8fafc; margin-top:2px;">${stLessons.length}</div>
+                </div>
+                <div style="padding:11px; border-radius:14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); text-align:center;">
+                  <div style="font-size:10.5px; color:#94a3b8;">Сдано ДЗ</div>
+                  <div style="font-size:17px; font-weight:800; color:#a5b4fc; margin-top:2px;">${doneHwCount}/${stHomeworks.length}</div>
+                </div>
+                <div style="padding:11px; border-radius:14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); text-align:center;">
+                  <div style="font-size:10.5px; color:#94a3b8;">Ставка</div>
+                  <div style="font-size:17px; font-weight:800; color:#6ee7b7; margin-top:2px;">${rate > 0 ? rate + ' ₽' : '—'}</div>
+                </div>
+              </div>
+
+              <!-- История последних занятий -->
+              <div>
+                <div style="font-size:12px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:9px;">
+                  Последние и ближайшие занятия
+                </div>
+                <div style="display:flex; flex-direction:column; gap:7px;">
+                  ${stLessons.length === 0
+                    ? `<div style="padding:20px; text-align:center; border-radius:14px; background:rgba(255,255,255,0.02); color:#64748b; font-size:12px;">Занятий пока не назначено</div>`
+                    : stLessons.slice(0, 6).map((l) => {
+                        const dt = new Date(l.scheduled_at || Date.now());
+                        const dStr = dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+                        const tStr = dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                        const isDone = ['completed', 'done'].includes(String(l.status || '').toLowerCase());
+                        return `
+                          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05);">
+                            <div style="min-width:0;">
+                              <div style="font-size:12.5px; font-weight:700; color:#f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(l.title || 'Занятие')}</div>
+                              <div style="font-size:11px; color:#64748b;">${dStr}, ${tStr}</div>
+                            </div>
+                            <span style="padding:3px 8px; border-radius:7px; font-size:10.5px; font-weight:700; background:${isDone ? 'rgba(16,185,129,0.15)' : 'rgba(99,102,241,0.16)'}; color:${isDone ? '#6ee7b7' : '#c7d2fe'};">
+                              ${isDone ? 'Проведён' : 'В плане'}
+                            </span>
+                          </div>
+                        `;
+                      }).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Нижние быстрые действия -->
+            <div style="display:flex; flex-direction:column; gap:8px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);">
+              <div style="display:flex; gap:8px;">
+                <button type="button" id="tsDrawerGoBoardBtn" style="flex:1; padding:10px 12px; border-radius:12px; background:#4f46e5; color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">
+                  ✎ Открыть доску
+                </button>
+                <button type="button" id="tsDrawerGoSchedBtn" style="flex:1; padding:10px 12px; border-radius:12px; background:#182036; border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">
+                  📅 В расписание
+                </button>
+              </div>
+              ${student.tg_chat_id ? `
+                <button type="button" id="tsDrawerRemindPayBtn" style="width:100%; padding:10px 12px; border-radius:12px; background:rgba(14,165,233,0.15); border:1px solid rgba(14,165,233,0.3); color:#7dd3fc; font-size:12px; font-weight:700; cursor:pointer;">
+                  ✈ Отправить напоминание об абонементе в Telegram
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(backdrop);
+        backdrop.onclick = (e) => { if (e.target === backdrop) closeStudentSlideDrawer(); };
+        document.getElementById('tsCloseDrawerBtn').onclick = closeStudentSlideDrawer;
+
+        document.getElementById('tsDrawerGoBoardBtn')?.addEventListener('click', () => {
+          closeStudentSlideDrawer();
+          if (typeof switchTutorTab === 'function') switchTutorTab('board');
+        });
+
+        document.getElementById('tsDrawerGoSchedBtn')?.addEventListener('click', () => {
+          closeStudentSlideDrawer();
+          if (typeof switchTutorTab === 'function') switchTutorTab('schedule');
+        });
+
+        document.getElementById('tsDrawerRemindPayBtn')?.addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          btn.textContent = 'Отправка...';
+          try {
+            await fetch('/api/tg?action=event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                type: 'lesson_created',
+                studentId: student.id,
+                title: `Напоминание: на вашем абонементе осталось ${info.left} зан. Будем рады продлению!`,
+                extra: {}
+              })
+            });
+            btn.textContent = '✓ Напоминание отправлено';
+            if (typeof showToast === 'function') showToast('Уведомление отправлено в Telegram!');
+          } catch (_) {
+            btn.textContent = 'Ошибка отправки';
+          }
+        });
+
+        // Изменение баланса абонемента в 1 клик
+        backdrop.querySelectorAll('[data-adjustbal]').forEach((btn) => {
+          btn.onclick = async () => {
+            const delta = parseInt(btn.dataset.adjustbal, 10);
+            const field = ('lessons_left' in student) ? 'lessons_left' : 'balance';
+            const nextVal = Math.max(0, (Number(student[field]) || 0) + delta);
+            student[field] = nextVal;
+
+            if (typeof sb !== 'undefined' && sb) {
+              await sb.from('students').update({ [field]: nextVal }).eq('id', student.id);
+              if (typeof loadAllData === 'function') await loadAllData();
+            }
+            enhanceStudentsListUI();
+            openStudentSlideDrawer(student.id);
+            if (typeof showToast === 'function') showToast(`Баланс обновлён: ${nextVal} ур.`);
+          };
+        });
+      }
+
+      // 5. Подключаем анимации к переключению вкладок и обновлению данных
+      if (typeof switchTutorTab === 'function') {
+        const _prevSwitchDrawer = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _prevSwitchDrawer(tab);
+          const activeSec = document.getElementById('tutorTab-' + tab);
+          if (activeSec) {
+            setTimeout(() => runCountUpOnContainer(activeSec), 40);
+          }
+          if (tab === 'students') {
+            setTimeout(enhanceStudentsListUI, 60);
+          }
+        };
+      }
+
+      if (typeof loadAllData === 'function') {
+        const _prevLoadDrawer = loadAllData;
+        loadAllData = async function() {
+          await _prevLoadDrawer();
+          enhanceStudentsListUI();
+          const visibleTab = document.querySelector('[id^="tutorTab-"]:not(.hidden)');
+          if (visibleTab) runCountUpOnContainer(visibleTab);
+        };
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeStudentSlideDrawer();
+      });
+
+      setTimeout(() => {
+        enhanceStudentsListUI();
+        const visibleTab = document.querySelector('[id^="tutorTab-"]:not(.hidden)');
+        if (visibleTab) runCountUpOnContainer(visibleTab);
+      }, 1350);
+    })();
   
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
