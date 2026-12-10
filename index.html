@@ -8873,6 +8873,521 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }, 1350);
     })();
 
+// ==================== БЕЗОПАСНАЯ ОТДЕЛЬНАЯ ВКЛАДКА «ПОДПИСКА» (НЕ ТРОГАЕТ НАСТРОЙКИ) ====================
+    (function initStandaloneSubscriptionTab() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const PLANS = [
+        {
+          id: 'free',
+          name: '«Базовый»',
+          badge: 'FREE',
+          price: '0 ₽ / мес',
+          progressPct: 35,
+          barColor: 'linear-gradient(90deg, #64748b, #94a3b8)',
+          features: [
+            'До 3 активных учеников',
+            'Базовое расписание и учёт уроков',
+            'Интерактивная математическая доска'
+          ]
+        },
+        {
+          id: 'tg',
+          name: '«С Telegram»',
+          badge: 'PRO',
+          price: '490 ₽ / мес',
+          progressPct: 80,
+          barColor: 'linear-gradient(90deg, #6366f1, #818cf8)',
+          features: [
+            'Авто-уведомления ученикам и родителям в Telegram',
+            'Безлимит учеников, досок и заметок',
+            'Мини-тесты ОГЭ / ЕГЭ с автопроверкой',
+            'Трекер абонементов и финансовая аналитика'
+          ]
+        },
+        {
+          id: 'max',
+          name: '«Максимум»',
+          badge: 'ULTRA',
+          price: '990 ₽ / мес',
+          progressPct: 100,
+          barColor: 'linear-gradient(90deg, #8b5cf6, #ec4899)',
+          features: [
+            'Всё из тарифа «С Telegram»',
+            'Приоритетная поддержка и помощь с переносом базы',
+            'Ранний доступ ко всем новым модулям TutorSpace'
+          ]
+        }
+      ];
+
+      function getActivePlan() {
+        const fromProfile = (typeof state !== 'undefined' && state.profile?.subscription_plan)
+          ? state.profile.subscription_plan
+          : null;
+        const planId = fromProfile || localStorage.getItem('ts_standalone_plan') || 'tg';
+        return PLANS.find((p) => p.id === planId) || PLANS[1];
+      }
+
+      function getPlanTermInfo() {
+        const rawEnd = (typeof state !== 'undefined' && state.profile?.subscription_until)
+          ? state.profile.subscription_until
+          : localStorage.getItem('ts_standalone_plan_until');
+
+        if (!rawEnd) {
+          return { label: 'Активна • Автопродление включено', pct: null };
+        }
+        const endMs = new Date(rawEnd).getTime();
+        if (isNaN(endMs)) return { label: 'Активна', pct: null };
+
+        const days = Math.max(0, Math.ceil((endMs - Date.now()) / (24 * 60 * 60 * 1000)));
+        const pct = Math.min(100, Math.max(8, Math.round((days / 30) * 100)));
+        return {
+          label: days > 0 ? `Осталось ${days} дн. до продления` : 'Продление сегодня',
+          pct
+        };
+      }
+
+      // Компактная карточка в левом меню (как на вашем скриншоте)
+      function renderSidebarMiniCard() {
+        const nav = document.getElementById('sidebarNav');
+        const sidebar = nav?.closest('aside') || nav?.parentElement;
+        if (!sidebar || !nav) return;
+
+        let slot = document.getElementById('tsSafeSubSidebarCard');
+        if (!slot) {
+          slot = document.createElement('div');
+          slot.id = 'tsSafeSubSidebarCard';
+          slot.style.cssText = 'margin: 0 12px 12px 12px;';
+          sidebar.insertBefore(slot, nav);
+        }
+
+        const plan = getActivePlan();
+        const term = getPlanTermInfo();
+        const widthPct = term.pct !== null ? term.pct : plan.progressPct;
+
+        slot.innerHTML = `
+          <div id="tsOpenSubTabCard" title="Открыть вкладку «Подписка»" style="border-radius:18px; padding:13px 15px; background:linear-gradient(145deg, rgba(99, 102, 241, 0.16) 0%, rgba(19, 25, 43, 0.96) 74%); border:1px solid rgba(129, 140, 248, 0.34); box-shadow:0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08); cursor:pointer;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
+              <span style="font-size:10px; font-weight:800; letter-spacing:0.11em; text-transform:uppercase; color:#818cf8;">ПОДПИСКА</span>
+              <span style="padding:1px 6px; border-radius:6px; background:rgba(99,102,241,0.22); border:1px solid rgba(129,140,248,0.34); color:#c7d2fe; font-size:9px; font-weight:800;">${esc(plan.badge)}</span>
+            </div>
+            <div style="font-size:17px; font-weight:800; color:#f8fafc; letter-spacing:-0.02em; margin-bottom:10px;">
+              ${esc(plan.name)}
+            </div>
+            <div style="width:100%; height:5px; border-radius:99px; background:rgba(129, 140, 248, 0.16); overflow:hidden;">
+              <div style="width:${widthPct}%; height:100%; border-radius:99px; background:${plan.barColor};"></div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('tsOpenSubTabCard')?.addEventListener('click', () => {
+          if (typeof switchTutorTab === 'function') switchTutorTab('subscription');
+        });
+      }
+
+      // Создаём изолированную секцию tutorTab-subscription
+      function ensureSubscriptionSection() {
+        let sec = document.getElementById('tutorTab-subscription');
+        if (sec) return sec;
+
+        const sibling = document.getElementById('tutorTab-schedule')
+          || document.getElementById('tutorTab-students')
+          || document.querySelector('[id^="tutorTab-"]');
+
+        const host = sibling?.parentElement || document.querySelector('main') || document.body;
+        sec = document.createElement('section');
+        sec.id = 'tutorTab-subscription';
+        sec.className = 'hidden';
+        host.appendChild(sec);
+        return sec;
+      }
+
+      // Отрисовка отдельной вкладки «Подписка»
+      function renderSubscriptionPage() {
+        const container = ensureSubscriptionSection();
+        if (!container) return;
+
+        const current = getActivePlan();
+        const term = getPlanTermInfo();
+        const widthPct = term.pct !== null ? term.pct : current.progressPct;
+
+        container.innerHTML = `
+          <div style="max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:20px; font-family:Inter,system-ui,sans-serif;">
+
+            <!-- ГЛАВНАЯ КАРТОЧКА ТЕКУЩЕЙ ПОДПИСКИ (ПО ВАШЕМУ МАКЕТУ В СТИЛЕ TUTORSPACE) -->
+            <div style="position:relative; overflow:hidden; border-radius:26px; padding:26px 28px; background:linear-gradient(145deg, rgba(99, 102, 241, 0.2) 0%, rgba(19, 25, 43, 0.98) 68%); border:1px solid rgba(129, 140, 248, 0.36); box-shadow:0 20px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.09);">
+              <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:18px;">
+                <div>
+                  <div style="display:inline-flex; align-items:center; gap:8px; margin-bottom:6px;">
+                    <span style="font-size:12px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:#818cf8;">ПОДПИСКА</span>
+                    <span style="padding:2px 8px; border-radius:7px; background:rgba(99,102,241,0.22); border:1px solid rgba(129,140,248,0.38); color:#c7d2fe; font-size:10.5px; font-weight:800;">${esc(current.badge)}</span>
+                  </div>
+                  <div style="font-size:32px; font-weight:800; color:#f8fafc; letter-spacing:-0.02em; line-height:1.15;">
+                    ${esc(current.name)}
+                  </div>
+                  <div style="font-size:13px; color:#94a3b8; margin-top:6px;">
+                    ${esc(term.label)} • Стоимость: <strong style="color:#e2e8f0;">${esc(current.price)}</strong>
+                  </div>
+                </div>
+
+                <button type="button" id="tsRenewPlan30Btn" style="padding:10px 18px; border-radius:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 22px rgba(99,102,241,0.36);">
+                  ⚡ Продлить на 30 дней
+                </button>
+              </div>
+
+              <!-- Нижняя прогресс-полоска как на референсе -->
+              <div style="width:100%; height:8px; border-radius:99px; background:rgba(129, 140, 248, 0.16); overflow:hidden;">
+                <div style="width:${widthPct}%; height:100%; border-radius:99px; background:${current.barColor}; box-shadow:0 0 14px rgba(99, 102, 241, 0.55); transition:width 0.5s ease;"></div>
+              </div>
+            </div>
+
+            <!-- СЕТКА ДОСТУПНЫХ ТАРИФОВ -->
+            <div>
+              <div style="font-size:14px; font-weight:800; color:#cbd5e1; margin-bottom:12px;">Доступные тарифные планы</div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+                ${PLANS.map((p) => {
+                  const isActive = p.id === current.id;
+                  return `
+                    <div style="padding:20px; border-radius:22px; background:${isActive ? 'rgba(99, 102, 241, 0.13)' : '#13192b'}; border:1px solid ${isActive ? 'rgba(129, 140, 248, 0.5)' : 'rgba(255, 255, 255, 0.08)'}; display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+                      <div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                          <span style="font-size:10.5px; font-weight:800; letter-spacing:0.1em; color:#818cf8;">ПОДПИСКА</span>
+                          <span style="padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.07); font-size:10px; font-weight:800; color:#a5b4fc;">${esc(p.badge)}</span>
+                        </div>
+                        <div style="font-size:21px; font-weight:800; color:#f8fafc; margin-bottom:4px;">${esc(p.name)}</div>
+                        <div style="font-size:14px; font-weight:700; color:#a5b4fc; margin-bottom:14px;">${esc(p.price)}</div>
+
+                        <div style="display:flex; flex-direction:column; gap:7px;">
+                          ${p.features.map((f) => `
+                            <div style="display:flex; align-items:flex-start; gap:7px; font-size:12px; color:#cbd5e1; line-height:1.4;">
+                              <span style="color:#10b981; font-weight:800;">✓</span>
+                              <span>${esc(f)}</span>
+                            </div>
+                          `).join('')}
+                        </div>
+                      </div>
+
+                      <button type="button" data-selectplan="${p.id}" ${isActive ? 'disabled' : ''} style="width:100%; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; cursor:${isActive ? 'default' : 'pointer'}; background:${isActive ? 'rgba(16,185,129,0.16)' : 'linear-gradient(135deg,#6366f1,#4f46e5)'}; border:1px solid ${isActive ? 'rgba(16,185,129,0.34)' : 'transparent'}; color:${isActive ? '#6ee7b7' : '#ffffff'};">
+                        ${isActive ? '✓ Текущий тариф' : 'Перейти на этот тариф'}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('tsRenewPlan30Btn')?.addEventListener('click', () => {
+          const until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+          localStorage.setItem('ts_standalone_plan_until', until);
+          renderSidebarMiniCard();
+          renderSubscriptionPage();
+          if (typeof showToast === 'function') showToast('Подписка продлена на 30 дней!');
+        });
+
+        container.querySelectorAll('[data-selectplan]').forEach((btn) => {
+          btn.onclick = () => {
+            localStorage.setItem('ts_standalone_plan', btn.dataset.selectplan);
+            renderSidebarMiniCard();
+            renderSubscriptionPage();
+            if (typeof showToast === 'function') showToast('Тариф подписки успешно изменён!');
+          };
+        });
+      }
+
+// ==================== БЕЗОПАСНАЯ ОТДЕЛЬНАЯ ВКЛАДКА «ПОДПИСКА» (НЕ ТРОГАЕТ НАСТРОЙКИ) ====================
+    (function initStandaloneSubscriptionTab() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const PLANS = [
+        {
+          id: 'free',
+          name: '«Базовый»',
+          badge: 'FREE',
+          price: '0 ₽ / мес',
+          progressPct: 35,
+          barColor: 'linear-gradient(90deg, #64748b, #94a3b8)',
+          features: [
+            'До 3 активных учеников',
+            'Базовое расписание и учёт уроков',
+            'Интерактивная математическая доска'
+          ]
+        },
+        {
+          id: 'tg',
+          name: '«С Telegram»',
+          badge: 'PRO',
+          price: '490 ₽ / мес',
+          progressPct: 80,
+          barColor: 'linear-gradient(90deg, #6366f1, #818cf8)',
+          features: [
+            'Авто-уведомления ученикам и родителям в Telegram',
+            'Безлимит учеников, досок и заметок',
+            'Мини-тесты ОГЭ / ЕГЭ с автопроверкой',
+            'Трекер абонементов и финансовая аналитика'
+          ]
+        },
+        {
+          id: 'max',
+          name: '«Максимум»',
+          badge: 'ULTRA',
+          price: '990 ₽ / мес',
+          progressPct: 100,
+          barColor: 'linear-gradient(90deg, #8b5cf6, #ec4899)',
+          features: [
+            'Всё из тарифа «С Telegram»',
+            'Приоритетная поддержка и помощь с переносом базы',
+            'Ранний доступ ко всем новым модулям TutorSpace'
+          ]
+        }
+      ];
+
+      function getActivePlan() {
+        const fromProfile = (typeof state !== 'undefined' && state.profile?.subscription_plan)
+          ? state.profile.subscription_plan
+          : null;
+        const planId = fromProfile || localStorage.getItem('ts_standalone_plan') || 'tg';
+        return PLANS.find((p) => p.id === planId) || PLANS[1];
+      }
+
+      function getPlanTermInfo() {
+        const rawEnd = (typeof state !== 'undefined' && state.profile?.subscription_until)
+          ? state.profile.subscription_until
+          : localStorage.getItem('ts_standalone_plan_until');
+
+        if (!rawEnd) {
+          return { label: 'Активна • Автопродление включено', pct: null };
+        }
+        const endMs = new Date(rawEnd).getTime();
+        if (isNaN(endMs)) return { label: 'Активна', pct: null };
+
+        const days = Math.max(0, Math.ceil((endMs - Date.now()) / (24 * 60 * 60 * 1000)));
+        const pct = Math.min(100, Math.max(8, Math.round((days / 30) * 100)));
+        return {
+          label: days > 0 ? `Осталось ${days} дн. до продления` : 'Продление сегодня',
+          pct
+        };
+      }
+
+      // Компактная карточка в левом меню (как на вашем скриншоте)
+      function renderSidebarMiniCard() {
+        const nav = document.getElementById('sidebarNav');
+        const sidebar = nav?.closest('aside') || nav?.parentElement;
+        if (!sidebar || !nav) return;
+
+        let slot = document.getElementById('tsSafeSubSidebarCard');
+        if (!slot) {
+          slot = document.createElement('div');
+          slot.id = 'tsSafeSubSidebarCard';
+          slot.style.cssText = 'margin: 0 12px 12px 12px;';
+          sidebar.insertBefore(slot, nav);
+        }
+
+        const plan = getActivePlan();
+        const term = getPlanTermInfo();
+        const widthPct = term.pct !== null ? term.pct : plan.progressPct;
+
+        slot.innerHTML = `
+          <div id="tsOpenSubTabCard" title="Открыть вкладку «Подписка»" style="border-radius:18px; padding:13px 15px; background:linear-gradient(145deg, rgba(99, 102, 241, 0.16) 0%, rgba(19, 25, 43, 0.96) 74%); border:1px solid rgba(129, 140, 248, 0.34); box-shadow:0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08); cursor:pointer;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
+              <span style="font-size:10px; font-weight:800; letter-spacing:0.11em; text-transform:uppercase; color:#818cf8;">ПОДПИСКА</span>
+              <span style="padding:1px 6px; border-radius:6px; background:rgba(99,102,241,0.22); border:1px solid rgba(129,140,248,0.34); color:#c7d2fe; font-size:9px; font-weight:800;">${esc(plan.badge)}</span>
+            </div>
+            <div style="font-size:17px; font-weight:800; color:#f8fafc; letter-spacing:-0.02em; margin-bottom:10px;">
+              ${esc(plan.name)}
+            </div>
+            <div style="width:100%; height:5px; border-radius:99px; background:rgba(129, 140, 248, 0.16); overflow:hidden;">
+              <div style="width:${widthPct}%; height:100%; border-radius:99px; background:${plan.barColor};"></div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('tsOpenSubTabCard')?.addEventListener('click', () => {
+          if (typeof switchTutorTab === 'function') switchTutorTab('subscription');
+        });
+      }
+
+      // Создаём изолированную секцию tutorTab-subscription
+      function ensureSubscriptionSection() {
+        let sec = document.getElementById('tutorTab-subscription');
+        if (sec) return sec;
+
+        const sibling = document.getElementById('tutorTab-schedule')
+          || document.getElementById('tutorTab-students')
+          || document.querySelector('[id^="tutorTab-"]');
+
+        const host = sibling?.parentElement || document.querySelector('main') || document.body;
+        sec = document.createElement('section');
+        sec.id = 'tutorTab-subscription';
+        sec.className = 'hidden';
+        host.appendChild(sec);
+        return sec;
+      }
+
+      // Отрисовка отдельной вкладки «Подписка»
+      function renderSubscriptionPage() {
+        const container = ensureSubscriptionSection();
+        if (!container) return;
+
+        const current = getActivePlan();
+        const term = getPlanTermInfo();
+        const widthPct = term.pct !== null ? term.pct : current.progressPct;
+
+        container.innerHTML = `
+          <div style="max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:20px; font-family:Inter,system-ui,sans-serif;">
+
+            <!-- ГЛАВНАЯ КАРТОЧКА ТЕКУЩЕЙ ПОДПИСКИ (ПО ВАШЕМУ МАКЕТУ В СТИЛЕ TUTORSPACE) -->
+            <div style="position:relative; overflow:hidden; border-radius:26px; padding:26px 28px; background:linear-gradient(145deg, rgba(99, 102, 241, 0.2) 0%, rgba(19, 25, 43, 0.98) 68%); border:1px solid rgba(129, 140, 248, 0.36); box-shadow:0 20px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.09);">
+              <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:18px;">
+                <div>
+                  <div style="display:inline-flex; align-items:center; gap:8px; margin-bottom:6px;">
+                    <span style="font-size:12px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:#818cf8;">ПОДПИСКА</span>
+                    <span style="padding:2px 8px; border-radius:7px; background:rgba(99,102,241,0.22); border:1px solid rgba(129,140,248,0.38); color:#c7d2fe; font-size:10.5px; font-weight:800;">${esc(current.badge)}</span>
+                  </div>
+                  <div style="font-size:32px; font-weight:800; color:#f8fafc; letter-spacing:-0.02em; line-height:1.15;">
+                    ${esc(current.name)}
+                  </div>
+                  <div style="font-size:13px; color:#94a3b8; margin-top:6px;">
+                    ${esc(term.label)} • Стоимость: <strong style="color:#e2e8f0;">${esc(current.price)}</strong>
+                  </div>
+                </div>
+
+                <button type="button" id="tsRenewPlan30Btn" style="padding:10px 18px; border-radius:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 22px rgba(99,102,241,0.36);">
+                  ⚡ Продлить на 30 дней
+                </button>
+              </div>
+
+              <!-- Нижняя прогресс-полоска как на референсе -->
+              <div style="width:100%; height:8px; border-radius:99px; background:rgba(129, 140, 248, 0.16); overflow:hidden;">
+                <div style="width:${widthPct}%; height:100%; border-radius:99px; background:${current.barColor}; box-shadow:0 0 14px rgba(99, 102, 241, 0.55); transition:width 0.5s ease;"></div>
+              </div>
+            </div>
+
+            <!-- СЕТКА ДОСТУПНЫХ ТАРИФОВ -->
+            <div>
+              <div style="font-size:14px; font-weight:800; color:#cbd5e1; margin-bottom:12px;">Доступные тарифные планы</div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+                ${PLANS.map((p) => {
+                  const isActive = p.id === current.id;
+                  return `
+                    <div style="padding:20px; border-radius:22px; background:${isActive ? 'rgba(99, 102, 241, 0.13)' : '#13192b'}; border:1px solid ${isActive ? 'rgba(129, 140, 248, 0.5)' : 'rgba(255, 255, 255, 0.08)'}; display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+                      <div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                          <span style="font-size:10.5px; font-weight:800; letter-spacing:0.1em; color:#818cf8;">ПОДПИСКА</span>
+                          <span style="padding:2px 7px; border-radius:6px; background:rgba(255,255,255,0.07); font-size:10px; font-weight:800; color:#a5b4fc;">${esc(p.badge)}</span>
+                        </div>
+                        <div style="font-size:21px; font-weight:800; color:#f8fafc; margin-bottom:4px;">${esc(p.name)}</div>
+                        <div style="font-size:14px; font-weight:700; color:#a5b4fc; margin-bottom:14px;">${esc(p.price)}</div>
+
+                        <div style="display:flex; flex-direction:column; gap:7px;">
+                          ${p.features.map((f) => `
+                            <div style="display:flex; align-items:flex-start; gap:7px; font-size:12px; color:#cbd5e1; line-height:1.4;">
+                              <span style="color:#10b981; font-weight:800;">✓</span>
+                              <span>${esc(f)}</span>
+                            </div>
+                          `).join('')}
+                        </div>
+                      </div>
+
+                      <button type="button" data-selectplan="${p.id}" ${isActive ? 'disabled' : ''} style="width:100%; padding:10px 14px; border-radius:12px; font-size:12.5px; font-weight:700; cursor:${isActive ? 'default' : 'pointer'}; background:${isActive ? 'rgba(16,185,129,0.16)' : 'linear-gradient(135deg,#6366f1,#4f46e5)'}; border:1px solid ${isActive ? 'rgba(16,185,129,0.34)' : 'transparent'}; color:${isActive ? '#6ee7b7' : '#ffffff'};">
+                        ${isActive ? '✓ Текущий тариф' : 'Перейти на этот тариф'}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('tsRenewPlan30Btn')?.addEventListener('click', () => {
+          const until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+          localStorage.setItem('ts_standalone_plan_until', until);
+          renderSidebarMiniCard();
+          renderSubscriptionPage();
+          if (typeof showToast === 'function') showToast('Подписка продлена на 30 дней!');
+        });
+
+        container.querySelectorAll('[data-selectplan]').forEach((btn) => {
+          btn.onclick = () => {
+            localStorage.setItem('ts_standalone_plan', btn.dataset.selectplan);
+            renderSidebarMiniCard();
+            renderSubscriptionPage();
+            if (typeof showToast === 'function') showToast('Тариф подписки успешно изменён!');
+          };
+        });
+      }
+
+      // Добавляем кнопку «💎 Подписка» в меню строго ПОСЛЕ «Настроек», не изменяя сами «Настройки»
+      function ensureSubscriptionNavItem() {
+        if (typeof state !== 'undefined' && state.role && state.role !== 'tutor') return;
+        const nav = document.getElementById('sidebarNav');
+        if (!nav) return;
+
+        let subBtn = document.getElementById('nav-subscription');
+        if (!subBtn) {
+          subBtn = document.createElement('button');
+          subBtn.id = 'nav-subscription';
+          subBtn.type = 'button';
+          subBtn.setAttribute('onclick', "switchTutorTab('subscription')");
+          subBtn.className = 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+          subBtn.innerHTML = '<span>💎</span><span>Подписка</span>';
+        }
+
+        const settingsBtn = document.getElementById('nav-settings');
+        if (settingsBtn && settingsBtn.nextSibling) {
+          nav.insertBefore(subBtn, settingsBtn.nextSibling);
+        } else if (!subBtn.parentElement) {
+          nav.appendChild(subBtn);
+        }
+      }
+
+      if (typeof switchTutorTab === 'function') {
+        const _prevSwitchSubSafe = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _prevSwitchSubSafe(tab);
+          ensureSubscriptionNavItem();
+
+          const sec = ensureSubscriptionSection();
+          const btn = document.getElementById('nav-subscription');
+
+          if (tab === 'subscription') {
+            document.querySelectorAll('[id^="tutorTab-"]').forEach((el) => {
+              el.classList.toggle('hidden', el.id !== 'tutorTab-subscription');
+            });
+            document.querySelectorAll('#sidebarNav .nav-item').forEach((item) => {
+              item.className = item.id === 'nav-subscription'
+                ? 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg transition shrink-0'
+                : 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+            });
+            const titleEl = document.getElementById('workspacePageTitle');
+            if (titleEl) titleEl.textContent = 'Подписка';
+            document.getElementById('tutorStatsRow')?.classList.add('hidden');
+            renderSubscriptionPage();
+          } else {
+            if (sec) sec.classList.add('hidden');
+            if (btn) {
+              btn.className = 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+            }
+          }
+        };
+      }
+
+      setTimeout(() => {
+        ensureSubscriptionNavItem();
+        ensureSubscriptionSection();
+        renderSidebarMiniCard();
+      }, 1350);
+    })();
   
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
