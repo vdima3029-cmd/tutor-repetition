@@ -7569,18 +7569,30 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           btn.textContent = 'Сохранение...';
 
           try {
-            if (typeof sb !== 'undefined' && sb && state?.profile?.id) {
-              const { error } = await sb.from('lessons').insert({
-                tutor_id: state.profile.id,
+            if (typeof sb !== 'undefined' && sb) {
+              const payload = {
+                tutor_id: state?.profile?.id,
                 student_id: studentId,
                 title,
                 scheduled_at: scheduledAt,
                 duration,
                 status: 'scheduled'
-              });
-              if (error) throw error;
-            }
+              };
+              if (!payload.tutor_id) delete payload.tutor_id;
 
+              let res = await sb.from('lessons').insert(payload);
+              // Если какой-то колонки нет в таблице — убираем её и повторяем вставку
+              for (let attempt = 0; attempt < 4 && res.error; attempt++) {
+                const match = String(res.error.message || '').match(/Could not find the '([^']+)' column/);
+                if (match && match[1] in payload) {
+                  delete payload[match[1]];
+                  res = await sb.from('lessons').insert(payload);
+                } else {
+                  break;
+                }
+              }
+              if (res.error) throw res.error;
+            }
             try {
               await fetch('/api/tg?action=event', {
                 method: 'POST',
