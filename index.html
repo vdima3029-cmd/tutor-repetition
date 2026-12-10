@@ -8092,6 +8092,368 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }, 1250);
     })();
 
+// ==================== ЖИВОЙ ИНТЕРФЕЙС: ВЫЕЗД ВКЛАДОК, ПОДСВЕТКА И КОЛОКОЛЬЧИК ====================
+    (function initLiveUiAndNotifications() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      // 1. Глобальные стили движения, физики кнопок и скользящей подсветки
+      if (!document.getElementById('tsLiveMotionStyles')) {
+        const st = document.createElement('style');
+        st.id = 'tsLiveMotionStyles';
+        st.textContent = `
+          @keyframes tsTabSlideIn {
+            0% {
+              opacity: 0;
+              transform: translateY(12px) scale(0.992);
+              filter: blur(2px);
+            }
+            100% {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+              filter: blur(0);
+            }
+          }
+
+          @keyframes tsBellRing {
+            0%, 100% { transform: rotate(0deg); }
+            15% { transform: rotate(16deg); }
+            30% { transform: rotate(-14deg); }
+            45% { transform: rotate(10deg); }
+            60% { transform: rotate(-8deg); }
+            75% { transform: rotate(4deg); }
+          }
+
+          @keyframes tsPulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.45); opacity: 0.65; }
+          }
+
+          @keyframes tsShimmerSweep {
+            0% { transform: translateX(-140%) skewX(-20deg); }
+            100% { transform: translateX(260%) skewX(-20deg); }
+          }
+
+          @keyframes tsDropdownPop {
+            0% { opacity: 0; transform: translateY(-8px) scale(0.96); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+          }
+
+          /* Плавный выезд любой активной вкладки */
+          .ts-tab-entering {
+            animation: tsTabSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+
+          /* Физика нажатия и наведения всех кнопок */
+          button {
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.2s ease,
+                        border-color 0.2s ease,
+                        box-shadow 0.22s ease,
+                        color 0.2s ease !important;
+          }
+          button:hover:not(:disabled) {
+            transform: translateY(-1px);
+          }
+          button:active:not(:disabled) {
+            transform: scale(0.96) translateY(0px) !important;
+          }
+
+          /* Скользящая индиго-плашка в боковом меню */
+          #sidebarNav {
+            position: relative;
+          }
+          #tsSidebarSlidingPill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.18));
+            border: 1px solid rgba(129, 140, 248, 0.42);
+            box-shadow: 0 6px 20px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            pointer-events: none;
+            z-index: 0;
+            transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                        height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                        opacity 0.2s ease;
+          }
+          #sidebarNav .nav-item {
+            position: relative;
+            z-index: 1;
+            background: transparent !important;
+            box-shadow: none !important;
+          }
+          #sidebarNav .nav-item:hover {
+            padding-left: 18px;
+          }
+
+          /* Блик на главной кнопке доски в шапке */
+          .ts-shimmer-btn {
+            position: relative;
+            overflow: hidden;
+          }
+          .ts-shimmer-btn::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 42%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+            animation: tsShimmerSweep 3.4s infinite ease-in-out;
+            pointer-events: none;
+          }
+
+          /* Анимация живого колокольчика */
+          .ts-bell-has-unread svg,
+          .ts-bell-has-unread .ts-bell-glyph {
+            display: inline-block;
+            transform-origin: 50% 15%;
+            animation: tsBellRing 2.6s ease-in-out infinite;
+          }
+          .ts-bell-badge-dot {
+            animation: tsPulseDot 1.8s infinite ease-in-out;
+          }
+          #tsBellDropdownPanel {
+            animation: tsDropdownPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        `;
+        document.head.appendChild(st);
+      }
+
+      // 2. Скользящая подсветка активной вкладки в левом меню
+      function moveSidebarHighlightPill(activeBtn) {
+        const nav = document.getElementById('sidebarNav');
+        if (!nav) return;
+
+        let pill = document.getElementById('tsSidebarSlidingPill');
+        if (!pill) {
+          pill = document.createElement('div');
+          pill.id = 'tsSidebarSlidingPill';
+          nav.insertBefore(pill, nav.firstChild);
+        }
+
+        const target = activeBtn || nav.querySelector('.nav-item.bg-indigo-600, .nav-item.text-white');
+        if (!target) {
+          pill.style.opacity = '0';
+          return;
+        }
+
+        pill.style.opacity = '1';
+        pill.style.top = target.offsetTop + 'px';
+        pill.style.height = target.offsetHeight + 'px';
+      }
+
+      // 3. Сбор реальных уведомлений из данных платформы
+      let dismissedIds = new Set(JSON.parse(localStorage.getItem('ts_dismissed_notifs') || '[]'));
+
+      function saveDismissedNotifs() {
+        try {
+          localStorage.setItem('ts_dismissed_notifs', JSON.stringify(Array.from(dismissedIds).slice(-80)));
+        } catch (_) {}
+      }
+
+      function collectLiveNotifications() {
+        const list = [];
+        const lessons = (typeof state !== 'undefined' && Array.isArray(state.lessons)) ? state.lessons : [];
+        const homeworks = (typeof state !== 'undefined' && Array.isArray(state.homeworks)) ? state.homeworks : [];
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        const now = Date.now();
+
+        // Сданные на проверку ДЗ
+        homeworks.forEach((hw) => {
+          const st = String(hw.status || '').toLowerCase();
+          if (st === 'submitted' || st === 'review' || st === 'pending') {
+            const nid = 'hw_' + hw.id;
+            if (dismissedIds.has(nid)) return;
+            const studentName = students.find((s) => s.id === hw.student_id)?.full_name || 'Ученик';
+            list.push({
+              id: nid,
+              icon: '📋',
+              accent: '#f59e0b',
+              title: `${studentName} сдал(а) ДЗ`,
+              desc: hw.title || 'Домашняя работа ждёт проверки',
+              tab: 'homeworks'
+            });
+          }
+        });
+
+        // Ближайшие уроки в ближайшие 2 часа
+        lessons.forEach((l) => {
+          const st = String(l.status || '').toLowerCase();
+          if (st === 'cancelled' || st === 'canceled' || st === 'completed' || st === 'done') return;
+          const dt = new Date(l.scheduled_at || l.start_time || '');
+          if (isNaN(dt.getTime())) return;
+          const diffMin = Math.round((dt.getTime() - now) / 60000);
+          if (diffMin >= -15 && diffMin <= 120) {
+            const nid = 'les_' + l.id + '_' + dt.toISOString().slice(0, 10);
+            if (dismissedIds.has(nid)) return;
+            const studentName = students.find((s) => s.id === l.student_id)?.full_name || 'Ученик';
+            const timeStr = dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            list.push({
+              id: nid,
+              icon: '⏰',
+              accent: '#6366f1',
+              title: diffMin <= 0 ? `Урок уже идёт (${timeStr})` : `Урок через ${diffMin} мин (${timeStr})`,
+              desc: `${studentName} • ${l.title || 'Занятие'}`,
+              tab: 'schedule'
+            });
+          }
+        });
+
+        // Ученики с низким балансом абонемента (<= 1 урока)
+        students.forEach((s) => {
+          const bal = Number(s.lessons_left ?? s.balance ?? 99);
+          if (!isNaN(bal) && bal <= 1) {
+            const nid = 'bal_' + s.id + '_' + bal;
+            if (dismissedIds.has(nid)) return;
+            list.push({
+              id: nid,
+              icon: '💳',
+              accent: '#f43f5e',
+              title: `Заканчивается абонемент`,
+              desc: `${s.full_name || 'Ученик'} — осталось занятий: ${Math.max(0, bal)}`,
+              tab: 'students'
+            });
+          }
+        });
+
+        return list;
+      }
+
+      // 4. Живой колокольчик в шапке кабинета
+      function setupLiveNotificationBell() {
+        const headerBtns = Array.from(document.querySelectorAll('header button, #workspacePageTitle ~ div button'));
+        const bellBtn = headerBtns.find((b) => b.querySelector('svg') && b.textContent.trim() === '')
+          || document.querySelector('button[title*="Уведом"], button[aria-label*="Уведом"]');
+
+        // Добавим блик на кнопку «Открыть доску» в шапке
+        const boardHeaderBtn = headerBtns.find((b) => b.textContent.includes('Открыть доску'));
+        if (boardHeaderBtn) boardHeaderBtn.classList.add('ts-shimmer-btn');
+
+        if (!bellBtn || bellBtn.dataset.liveBellBound) return;
+        bellBtn.dataset.liveBellBound = '1';
+        bellBtn.style.position = 'relative';
+
+        const dot = document.createElement('span');
+        dot.id = 'tsBellUnreadDot';
+        dot.className = 'ts-bell-badge-dot';
+        dot.style.cssText = 'display:none; position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:99px; background:#f43f5e; box-shadow:0 0 8px #f43f5e;';
+        bellBtn.appendChild(dot);
+
+        function refreshBellState() {
+          const items = collectLiveNotifications();
+          const hasUnread = items.length > 0;
+          bellBtn.classList.toggle('ts-bell-has-unread', hasUnread);
+          dot.style.display = hasUnread ? 'block' : 'none';
+        }
+
+        function toggleBellDropdown() {
+          const existing = document.getElementById('tsBellDropdownPanel');
+          if (existing) {
+            existing.remove();
+            return;
+          }
+
+          const items = collectLiveNotifications();
+          const rect = bellBtn.getBoundingClientRect();
+
+          const panel = document.createElement('div');
+          panel.id = 'tsBellDropdownPanel';
+          panel.style.cssText = `position:fixed; top:${rect.bottom + 10}px; right:${Math.max(16, window.innerWidth - rect.right)}px; width:340px; max-width:calc(100vw - 32px); z-index:9997; border-radius:20px; background:#13192b; border:1px solid rgba(99,102,241,0.32); box-shadow:0 24px 60px rgba(0,0,0,0.68); padding:14px; color:#f8fafc; font-family:Inter,system-ui,sans-serif;`;
+
+          panel.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:2px 4px 10px; border-bottom:1px solid rgba(255,255,255,0.07); margin-bottom:10px;">
+              <div style="display:flex; align-items:center; gap:7px;">
+                <span style="font-size:13.5px; font-weight:800;">Уведомления</span>
+                ${items.length > 0 ? `<span style="padding:1px 7px; border-radius:99px; background:rgba(99,102,241,0.22); color:#a5b4fc; font-size:11px; font-weight:700;">${items.length}</span>` : ''}
+              </div>
+              ${items.length > 0 ? `<button type="button" id="tsClearAllNotifsBtn" style="font-size:11px; font-weight:600; color:#94a3b8; cursor:pointer; background:transparent;">Прочитать все</button>` : ''}
+            </div>
+
+            <div style="max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:7px;">
+              ${items.length === 0
+                ? `<div style="text-align:center; padding:28px 12px; color:#64748b; font-size:12.5px;">Новых уведомлений пока нет ✨</div>`
+                : items.map((it) => `
+                    <div data-notifgoto="${esc(it.tab)}" data-notifid="${esc(it.id)}" style="display:flex; align-items:flex-start; gap:10px; padding:10px 11px; border-radius:13px; background:#182036; border:1px solid rgba(255,255,255,0.06); cursor:pointer;">
+                      <div style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0;">
+                        ${it.icon}
+                      </div>
+                      <div style="flex:1; min-width:0;">
+                        <div style="font-size:12.5px; font-weight:700; color:#f8fafc;">${esc(it.title)}</div>
+                        <div style="font-size:11.5px; color:#94a3b8; margin-top:2px; line-height:1.35;">${esc(it.desc)}</div>
+                      </div>
+                    </div>
+                  `).join('')}
+            </div>
+          `;
+
+          document.body.appendChild(panel);
+
+          document.getElementById('tsClearAllNotifsBtn')?.addEventListener('click', () => {
+            items.forEach((it) => dismissedIds.add(it.id));
+            saveDismissedNotifs();
+            refreshBellState();
+            panel.remove();
+          });
+
+          panel.querySelectorAll('[data-notifgoto]').forEach((row) => {
+            row.addEventListener('click', () => {
+              dismissedIds.add(row.dataset.notifid);
+              saveDismissedNotifs();
+              refreshBellState();
+              panel.remove();
+              if (typeof switchTutorTab === 'function') switchTutorTab(row.dataset.notifgoto);
+            });
+          });
+        }
+
+        bellBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleBellDropdown();
+        });
+
+        document.addEventListener('click', (e) => {
+          const panel = document.getElementById('tsBellDropdownPanel');
+          if (panel && !panel.contains(e.target) && !bellBtn.contains(e.target)) {
+            panel.remove();
+          }
+        });
+
+        refreshBellState();
+        setInterval(refreshBellState, 15000);
+      }
+
+      // 5. Анимация выезда при переключении любой вкладки
+      if (typeof switchTutorTab === 'function') {
+        const _prevSwitchAnim = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _prevSwitchAnim(tab);
+
+          // Подсвечиваем активную кнопку скользящей плашкой
+          const activeBtn = document.getElementById('nav-' + tab)
+            || document.querySelector(`#sidebarNav button[onclick*="'${tab}'"]`);
+          moveSidebarHighlightPill(activeBtn);
+
+          // Запускаем плавный выезд открывшейся секции
+          const targetSection = document.getElementById('tutorTab-' + tab);
+          if (targetSection) {
+            targetSection.classList.remove('ts-tab-entering');
+            void targetSection.offsetWidth; // перезапуск CSS-анимации
+            targetSection.classList.add('ts-tab-entering');
+          }
+        };
+      }
+
+      setTimeout(() => {
+        moveSidebarHighlightPill();
+        setupLiveNotificationBell();
+      }, 1300);
+    })();
 
 
   
