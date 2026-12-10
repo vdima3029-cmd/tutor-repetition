@@ -6611,8 +6611,8 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         syncNotesFromSupabase();
       }, 1100);
     })();
-// ==================== КОМАНДНЫЙ ВИДЖЕТ «TUTORSPACE» (ЧАСЫ, ЦЕЛЬ, ОТСЧЁТ УРОКА) ====================
-    (function initTutorSpaceCommandCenter() {
+// ==================== ОТДЕЛЬНАЯ ВКЛАДКА-ДАШБОРД ПО КЛИКУ НА «TUTORSPACE» ====================
+    (function initTutorSpaceHomeTab() {
       const esc = (s) => String(s || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -6620,14 +6620,14 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         .replace(/"/g, '&quot;');
 
       const STATUS_LIST = [
-        { id: 'online', label: 'На связи', dot: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.32)', text: '#6ee7b7' },
-        { id: 'lesson', label: 'Идёт урок', dot: '#f43f5e', bg: 'rgba(244, 63, 94, 0.14)', border: 'rgba(244, 63, 94, 0.32)', text: '#fda4af' },
-        { id: 'break', label: 'Перерыв', dot: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.32)', text: '#fcd34d' },
-        { id: 'checking', label: 'Проверяю ДЗ', dot: '#818cf8', bg: 'rgba(99, 102, 241, 0.16)', border: 'rgba(99, 102, 241, 0.35)', text: '#c7d2fe' }
+        { id: 'online', label: 'На связи', dot: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.34)', text: '#6ee7b7' },
+        { id: 'lesson', label: 'Идёт урок', dot: '#f43f5e', bg: 'rgba(244, 63, 94, 0.14)', border: 'rgba(244, 63, 94, 0.34)', text: '#fda4af' },
+        { id: 'break', label: 'Перерыв', dot: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.34)', text: '#fcd34d' },
+        { id: 'checking', label: 'Проверяю ДЗ', dot: '#818cf8', bg: 'rgba(99, 102, 241, 0.16)', border: 'rgba(99, 102, 241, 0.36)', text: '#c7d2fe' }
       ];
 
-      const hub = {
-        isOpen: false,
+      const dash = {
+        active: false,
         statusId: localStorage.getItem('ts_hub_status') || 'online',
         monthlyGoal: parseInt(localStorage.getItem('ts_hub_monthly_goal') || '40', 10) || 40,
         safeMode: false,
@@ -6636,34 +6636,32 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         breakInterval: null
       };
 
-      // Стили анимаций и Safe Mode
-      if (!document.getElementById('tsCommandCenterStyles')) {
+      if (!document.getElementById('tsHomeDashStyles')) {
         const st = document.createElement('style');
-        st.id = 'tsCommandCenterStyles';
+        st.id = 'tsHomeDashStyles';
         st.textContent = `
-          @keyframes tsHubFadeIn {
-            from { opacity: 0; transform: scale(0.95) translateY(8px); }
-            to { opacity: 1; transform: scale(1) translateY(0); }
-          }
           .ts-brand-trigger {
             cursor: pointer;
             border-radius: 16px;
-            transition: background 0.2s ease, transform 0.15s ease;
+            transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
           }
           .ts-brand-trigger:hover {
             background: rgba(99, 102, 241, 0.12);
           }
-          .ts-brand-trigger:active {
-            transform: scale(0.98);
+          .ts-brand-trigger.is-active {
+            background: rgba(99, 102, 241, 0.18);
+            box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.42);
           }
           body.ts-safe-mode #tutorTab-payments,
-          body.ts-safe-mode #tutorStatsRow {
+          body.ts-safe-mode #tutorStatsRow,
+          body.ts-safe-mode .ts-blur-sensitive {
             filter: blur(7px);
             transition: filter 0.25s ease;
             user-select: none;
           }
           body.ts-safe-mode #tutorTab-payments:hover,
-          body.ts-safe-mode #tutorStatsRow:hover {
+          body.ts-safe-mode #tutorStatsRow:hover,
+          body.ts-safe-mode .ts-blur-sensitive:hover {
             filter: blur(0px);
           }
         `;
@@ -6692,7 +6690,7 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
 
       function applyStatusToSidebar() {
-        const cur = STATUS_LIST.find((s) => s.id === hub.statusId) || STATUS_LIST[0];
+        const cur = STATUS_LIST.find((s) => s.id === dash.statusId) || STATUS_LIST[0];
         const sidebar = document.getElementById('sidebarNav')?.parentElement || document.querySelector('aside');
         if (!sidebar) return;
 
@@ -6726,14 +6724,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         return null;
       }
 
-      function getNextLessonInfo() {
+      function getNextLessonsList() {
         const lessons = (typeof state !== 'undefined' && Array.isArray(state.lessons)) ? state.lessons : [];
         const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
         const now = Date.now();
 
-        let upcoming = null;
-        let upcomingTime = Infinity;
-
+        const list = [];
         lessons.forEach((l) => {
           const st = String(l.status || '').toLowerCase();
           if (st === 'cancelled' || st === 'canceled' || st === 'completed' || st === 'done') return;
@@ -6741,46 +6737,69 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           if (!dt) return;
           const ms = dt.getTime();
           const durMs = (Number(l.duration) || 60) * 60 * 1000;
-          // Показываем урок, если он ещё не начался или идёт прямо сейчас
-          if (ms + durMs > now && ms < upcomingTime) {
-            upcomingTime = ms;
-            upcoming = { lesson: l, startMs: ms, endMs: ms + durMs };
+          if (ms + durMs > now) {
+            const studentObj = students.find((s) => s.id === l.student_id) || null;
+            list.push({
+              lesson: l,
+              startMs: ms,
+              endMs: ms + durMs,
+              student: studentObj,
+              studentName: studentObj?.full_name || l.student_name || 'Ученик',
+              title: l.title || l.subject || 'Индивидуальное занятие'
+            });
           }
         });
 
-        if (!upcoming) return null;
-        const studentObj = students.find((s) => s.id === upcoming.lesson.student_id) || null;
-        return {
-          ...upcoming,
-          student: studentObj,
-          studentName: studentObj?.full_name || upcoming.lesson.student_name || 'Ученик',
-          title: upcoming.lesson.title || upcoming.lesson.subject || 'Индивидуальное занятие'
-        };
+        return list.sort((a, b) => a.startMs - b.startMs);
       }
 
-      function getMonthlyProgressData() {
+      function getDashboardMetrics() {
         const lessons = (typeof state !== 'undefined' && Array.isArray(state.lessons)) ? state.lessons : [];
+        const homeworks = (typeof state !== 'undefined' && Array.isArray(state.homeworks)) ? state.homeworks : [];
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+
         const now = new Date();
         const curMonth = now.getMonth();
         const curYear = now.getFullYear();
+        const todayStr = now.toISOString().slice(0, 10);
 
-        let completedCount = 0;
-        let plannedCount = 0;
+        let completedMonth = 0;
+        let todayTotal = 0;
+        let todayDone = 0;
 
         lessons.forEach((l) => {
           const dt = parseLessonStart(l);
-          if (!dt || dt.getMonth() !== curMonth || dt.getFullYear() !== curYear) return;
+          if (!dt) return;
           const st = String(l.status || '').toLowerCase();
           if (st === 'cancelled' || st === 'canceled') return;
-          plannedCount++;
-          if (st === 'completed' || st === 'done' || dt.getTime() < now.getTime()) {
-            completedCount++;
+
+          if (dt.getMonth() === curMonth && dt.getFullYear() === curYear) {
+            if (st === 'completed' || st === 'done' || dt.getTime() < now.getTime()) {
+              completedMonth++;
+            }
+          }
+
+          if (dt.toISOString().slice(0, 10) === todayStr) {
+            todayTotal++;
+            if (st === 'completed' || st === 'done' || dt.getTime() < now.getTime()) {
+              todayDone++;
+            }
           }
         });
 
-        const goal = Math.max(1, hub.monthlyGoal);
-        const pct = Math.min(100, Math.round((completedCount / goal) * 100));
-        return { completedCount, plannedCount, goal, pct };
+        const pendingHw = homeworks.filter((h) => ['submitted', 'review', 'pending'].includes(String(h.status || '').toLowerCase())).length;
+        const goal = Math.max(1, dash.monthlyGoal);
+        const pct = Math.min(100, Math.round((completedMonth / goal) * 100));
+
+        return {
+          completedMonth,
+          goal,
+          pct,
+          todayTotal,
+          todayDone,
+          pendingHw,
+          studentsCount: students.length
+        };
       }
 
       function formatDuration(ms) {
@@ -6794,13 +6813,12 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
       }
 
-      function updateLiveNumbers() {
-        if (!hub.isOpen) return;
+      function updateLiveDashboardTick() {
+        if (!dash.active) return;
         const now = new Date();
 
-        // 1. Часы и дата
-        const timeEl = document.getElementById('tsHubLiveTime');
-        const dateEl = document.getElementById('tsHubLiveDate');
+        const timeEl = document.getElementById('tsDashTime');
+        const dateEl = document.getElementById('tsDashDate');
         if (timeEl) {
           timeEl.textContent = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         }
@@ -6809,32 +6827,30 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           dateEl.textContent = rawDate.charAt(0).toUpperCase() + rawDate.slice(1);
         }
 
-        // 2. Обратный отсчёт до следующего урока
-        const nextInfo = getNextLessonInfo();
-        const cdValEl = document.getElementById('tsHubCountdownValue');
-        const cdBadgeEl = document.getElementById('tsHubCountdownBadge');
-        if (nextInfo && cdValEl) {
-          const diff = nextInfo.startMs - now.getTime();
+        const upcoming = getNextLessonsList()[0] || null;
+        const cdValEl = document.getElementById('tsDashCountdown');
+        const cdTagEl = document.getElementById('tsDashCountdownTag');
+        if (upcoming && cdValEl) {
+          const diff = upcoming.startMs - now.getTime();
           if (diff <= 0) {
-            cdValEl.textContent = formatDuration(nextInfo.endMs - now.getTime());
-            if (cdBadgeEl) {
-              cdBadgeEl.textContent = '🔴 Идёт сейчас (осталось)';
-              cdBadgeEl.style.color = '#fda4af';
+            cdValEl.textContent = formatDuration(upcoming.endMs - now.getTime());
+            if (cdTagEl) {
+              cdTagEl.textContent = '🔴 Идёт сейчас • до конца урока';
+              cdTagEl.style.color = '#fda4af';
             }
           } else {
             cdValEl.textContent = formatDuration(diff);
-            if (cdBadgeEl) {
-              cdBadgeEl.textContent = diff < 15 * 60 * 1000 ? '⚡ Скоро старт' : '⏳ До начала урока';
-              cdBadgeEl.style.color = diff < 15 * 60 * 1000 ? '#fcd34d' : '#a5b4fc';
+            if (cdTagEl) {
+              cdTagEl.textContent = diff < 15 * 60 * 1000 ? '⚡ Скоро начало занятия' : '⏳ Обратный отсчёт до старта';
+              cdTagEl.style.color = diff < 15 * 60 * 1000 ? '#fcd34d' : '#a5b4fc';
             }
           }
         }
 
-        // 3. Таймер перемены
-        const brkEl = document.getElementById('tsHubBreakStatus');
+        const brkEl = document.getElementById('tsDashBreakLabel');
         if (brkEl) {
-          if (hub.breakEndAt > Date.now()) {
-            brkEl.textContent = `☕ Перемена: ${formatDuration(hub.breakEndAt - Date.now())}`;
+          if (dash.breakEndAt > Date.now()) {
+            brkEl.textContent = `☕ Перемена: ${formatDuration(dash.breakEndAt - Date.now())}`;
             brkEl.style.color = '#fcd34d';
           } else {
             brkEl.textContent = 'Таймер перемены';
@@ -6844,93 +6860,95 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }
 
       function startBreakTimer(minutes) {
-        clearInterval(hub.breakInterval);
-        hub.breakEndAt = Date.now() + minutes * 60 * 1000;
-        hub.statusId = 'break';
+        clearInterval(dash.breakInterval);
+        dash.breakEndAt = Date.now() + minutes * 60 * 1000;
+        dash.statusId = 'break';
         localStorage.setItem('ts_hub_status', 'break');
         applyStatusToSidebar();
+        if (typeof showToast === 'function') showToast(`Перемена на ${minutes} мин запущена`);
 
-        if (typeof showToast === 'function') {
-          showToast(`Перемена на ${minutes} мин запущена`);
-        }
-
-        hub.breakInterval = setInterval(() => {
-          if (Date.now() >= hub.breakEndAt) {
-            clearInterval(hub.breakInterval);
-            hub.breakEndAt = 0;
-            hub.statusId = 'online';
+        dash.breakInterval = setInterval(() => {
+          if (Date.now() >= dash.breakEndAt) {
+            clearInterval(dash.breakInterval);
+            dash.breakEndAt = 0;
+            dash.statusId = 'online';
             localStorage.setItem('ts_hub_status', 'online');
             applyStatusToSidebar();
             playGentleChime();
-            if (typeof showToast === 'function') {
-              showToast('☕ Перемена закончилась! Пора возвращаться к занятиям.');
-            }
-            if (hub.isOpen) renderCommandModal();
-          } else if (hub.isOpen) {
-            updateLiveNumbers();
+            if (typeof showToast === 'function') showToast('☕ Перемена закончилась! Пора возвращаться к урокам.');
+            if (dash.active) renderDashboardTab();
+          } else if (dash.active) {
+            updateLiveDashboardTick();
           }
         }, 1000);
 
-        if (hub.isOpen) renderCommandModal();
+        if (dash.active) renderDashboardTab();
       }
 
-      function closeCommandModal() {
-        hub.isOpen = false;
-        clearInterval(hub.tickTimer);
-        hub.tickTimer = null;
-        document.getElementById('tsCommandCenterModal')?.remove();
+      function ensureDashboardSection() {
+        let sec = document.getElementById('tutorTab-home');
+        if (sec) return sec;
+
+        const siblingTab = document.getElementById('tutorTab-schedule')
+          || document.getElementById('tutorTab-settings')
+          || document.getElementById('tutorTab-students')
+          || document.querySelector('[id^="tutorTab-"]');
+
+        const host = siblingTab?.parentElement || document.querySelector('main') || document.body;
+        sec = document.createElement('section');
+        sec.id = 'tutorTab-home';
+        sec.className = 'hidden';
+        host.appendChild(sec);
+        return sec;
       }
 
-      function renderCommandModal() {
-        let overlay = document.getElementById('tsCommandCenterModal');
-        if (!overlay) {
-          overlay = document.createElement('div');
-          overlay.id = 'tsCommandCenterModal';
-          overlay.style.cssText = 'position:fixed; inset:0; z-index:9998; background:rgba(6, 9, 17, 0.74); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
-          document.body.appendChild(overlay);
-        }
+      function renderDashboardTab() {
+        const container = ensureDashboardSection();
+        if (!container) return;
 
-        hub.isOpen = true;
-        const curStatus = STATUS_LIST.find((s) => s.id === hub.statusId) || STATUS_LIST[0];
-        const nextInfo = getNextLessonInfo();
-        const progress = getMonthlyProgressData();
-        const userName = (typeof state !== 'undefined' && state.profile?.full_name) ? state.profile.full_name.split(' ')[0] : 'Репетитор';
+        const curStatus = STATUS_LIST.find((s) => s.id === dash.statusId) || STATUS_LIST[0];
+        const upcomingList = getNextLessonsList();
+        const nextLesson = upcomingList[0] || null;
+        const followingLessons = upcomingList.slice(1, 4);
+        const metrics = getDashboardMetrics();
 
+        const fullName = (typeof state !== 'undefined' && state.profile?.full_name) ? state.profile.full_name : 'Дмитрий';
+        const firstName = fullName.split(' ')[0];
         const monthName = new Date().toLocaleDateString('ru-RU', { month: 'long' });
         const monthTitle = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-        const remainingLessons = Math.max(0, progress.goal - progress.completedCount);
+        const remLessons = Math.max(0, metrics.goal - metrics.completedMonth);
 
-        let nextLessonHtml = '';
-        if (nextInfo) {
-          const startTimeStr = new Date(nextInfo.startMs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-          const startDateStr = new Date(nextInfo.startMs).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-          nextLessonHtml = `
-            <div style="padding:16px; border-radius:18px; background:linear-gradient(135deg, rgba(99,102,241,0.14), rgba(79,70,229,0.06)); border:1px solid rgba(99,102,241,0.28); margin-bottom:14px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-                <span id="tsHubCountdownBadge" style="font-size:11px; font-weight:700; color:#a5b4fc; letter-spacing:0.02em;">⏳ До начала урока</span>
-                <span style="font-size:11px; font-weight:600; color:#94a3b8; background:rgba(255,255,255,0.06); padding:2px 8px; border-radius:7px;">${startDateStr}, ${startTimeStr}</span>
-              </div>
+        const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Локальное время';
 
-              <div style="display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div id="tsHubCountdownValue" style="font-size:28px; font-weight:800; color:#ffffff; font-variant-numeric:tabular-nums; letter-spacing:-0.02em;">
+        // Блок следующего урока
+        let nextLessonCardHtml = '';
+        if (nextLesson) {
+          const tStr = new Date(nextLesson.startMs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+          const dStr = new Date(nextLesson.startMs).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+          nextLessonCardHtml = `
+            <div style="padding:22px; border-radius:24px; background:linear-gradient(155deg, rgba(99,102,241,0.16) 0%, rgba(19,25,43,0.95) 65%); border:1px solid rgba(99,102,241,0.32); display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+              <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+                  <span id="tsDashCountdownTag" style="font-size:12px; font-weight:700; color:#a5b4fc;">⏳ Обратный отсчёт до старта</span>
+                  <span style="padding:4px 10px; border-radius:9px; background:rgba(255,255,255,0.07); color:#e2e8f0; font-size:11.5px; font-weight:700;">${dStr} • ${tStr}</span>
+                </div>
+
+                <div id="tsDashCountdown" style="font-size:40px; font-weight:800; color:#ffffff; font-variant-numeric:tabular-nums; letter-spacing:-0.03em; line-height:1.1; margin-bottom:12px;">
                   00:00:00
                 </div>
-                <div style="text-align:right; min-width:0;">
-                  <div style="font-size:13px; font-weight:700; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">
-                    👤 ${esc(nextInfo.studentName)}
-                  </div>
-                  <div style="font-size:11px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">
-                    ${esc(nextInfo.title)}
-                  </div>
+
+                <div style="padding:12px 14px; border-radius:14px; background:rgba(10,14,26,0.55); border:1px solid rgba(255,255,255,0.06);">
+                  <div style="font-size:14px; font-weight:700; color:#f8fafc;">👤 ${esc(nextLesson.studentName)}</div>
+                  <div style="font-size:12px; color:#94a3b8; margin-top:2px;">${esc(nextLesson.title)}</div>
                 </div>
               </div>
 
-              <div style="display:flex; gap:7px; margin-top:12px;">
-                <button type="button" id="tsHubOpenBoardBtn" style="flex:1; padding:8px 12px; border-radius:11px; background:#4f46e5; color:#fff; font-size:12px; font-weight:700; cursor:pointer; box-shadow:0 4px 14px rgba(79,70,229,0.35);">
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="button" id="tsDashOpenBoardBtn" style="flex:1; min-width:140px; padding:10px 14px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(79,70,229,0.35);">
                   ✎ Открыть доску
                 </button>
-                ${nextInfo.student?.tg_chat_id ? `
-                  <button type="button" id="tsHubPingStudentBtn" style="padding:8px 12px; border-radius:11px; background:rgba(14,165,233,0.18); border:1px solid rgba(14,165,233,0.32); color:#7dd3fc; font-size:12px; font-weight:700; cursor:pointer;">
+                ${nextLesson.student?.tg_chat_id ? `
+                  <button type="button" id="tsDashPingTgBtn" style="padding:10px 14px; border-radius:12px; background:rgba(14,165,233,0.16); border:1px solid rgba(14,165,233,0.32); color:#7dd3fc; font-size:12.5px; font-weight:700; cursor:pointer;">
                     ✈ Напомнить в ТГ
                   </button>
                 ` : ''}
@@ -6938,142 +6956,225 @@ print(count_paths(2, 24))  # Результат: 14</pre>
             </div>
           `;
         } else {
-          nextLessonHtml = `
-            <div style="padding:15px 16px; border-radius:18px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          nextLessonCardHtml = `
+            <div style="padding:22px; border-radius:24px; background:#13192b; border:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
               <div>
-                <div style="font-size:12px; font-weight:700; color:#cbd5e1;">Ближайших уроков не запланировано</div>
-                <div style="font-size:11px; color:#64748b; margin-top:2px;">Самое время подготовить материалы или отдохнуть</div>
+                <div style="font-size:12px; font-weight:700; color:#818cf8; margin-bottom:8px;">⏳ СЛЕДУЮЩЕЕ ЗАНЯТИЕ</div>
+                <div style="font-size:20px; font-weight:800; color:#f8fafc; margin-bottom:6px;">Свободное окно</div>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.5;">Ближайших уроков в расписании пока нет. Можно добавить новое занятие или подготовить материалы на доске.</div>
               </div>
-              <button type="button" id="tsHubGoScheduleBtn" style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.34); color:#c7d2fe; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                + В расписание
-              </button>
+              <div style="display:flex; gap:8px;">
+                <button type="button" id="tsDashGoScheduleBtn" style="flex:1; padding:10px 14px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">
+                  + Поставить урок
+                </button>
+                <button type="button" id="tsDashOpenBoardBtn" style="padding:10px 14px; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.09); color:#e2e8f0; font-size:12.5px; font-weight:600; cursor:pointer;">
+                  Доска
+                </button>
+              </div>
             </div>
           `;
         }
 
-        overlay.innerHTML = `
-          <div id="tsHubCard" style="width:100%; max-width:460px; border-radius:28px; background:linear-gradient(165deg, #141b2e 0%, #0b0f1a 100%); border:1px solid rgba(99, 102, 241, 0.28); box-shadow:0 28px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255,255,255,0.04) inset; padding:22px; color:#f8fafc; animation:tsHubFadeIn 0.22s ease-out;">
+        container.innerHTML = `
+          <div style="max-width:1160px; margin:0 auto; display:flex; flex-direction:column; gap:18px; font-family:Inter,system-ui,sans-serif;">
 
-            <!-- ВЕРХНЯЯ ПАНЕЛЬ: СТАТУС + SAFE MODE + ЗАКРЫТЬ -->
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:18px;">
-              <button type="button" id="tsHubCycleStatusBtn" title="Нажмите, чтобы сменить рабочий статус" style="display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:99px; background:${curStatus.bg}; border:1px solid ${curStatus.border}; color:${curStatus.text}; font-size:11.5px; font-weight:700; cursor:pointer;">
-                <span style="width:8px; height:8px; border-radius:50%; background:${curStatus.dot}; box-shadow:0 0 8px ${curStatus.dot};"></span>
-                <span>${curStatus.label}</span>
-                <span style="opacity:0.65; font-size:10px;">↻</span>
-              </button>
+            <!-- ВЕРХНЯЯ ПАНЕЛЬ СТАТУСА И БЕЗОПАСНОГО ЭКРАНА -->
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-radius:18px; background:#13192b; border:1px solid rgba(255,255,255,0.07);">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+                <span style="font-size:11.5px; font-weight:600; color:#64748b; margin-right:4px;">Ваш статус:</span>
+                ${STATUS_LIST.map((s) => {
+                  const active = s.id === dash.statusId;
+                  return `
+                    <button type="button" data-setstatus="${s.id}" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:700; cursor:pointer; background:${active ? s.bg : 'rgba(255,255,255,0.03)'}; border:1px solid ${active ? s.border : 'rgba(255,255,255,0.06)'}; color:${active ? s.text : '#94a3b8'};">
+                      <span style="width:7px; height:7px; border-radius:50%; background:${s.dot};"></span>
+                      <span>${s.label}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
 
-              <div style="display:flex; align-items:center; gap:6px;">
-                <button type="button" id="tsHubSafeModeBtn" title="Безопасный экран: размыть суммы выплат перед демонстрацией ученику" style="padding:6px 10px; border-radius:10px; background:${hub.safeMode ? 'rgba(244,63,94,0.2)' : 'rgba(255,255,255,0.06)'}; border:1px solid ${hub.safeMode ? 'rgba(244,63,94,0.4)' : 'rgba(255,255,255,0.08)'}; color:${hub.safeMode ? '#fda4af' : '#cbd5e1'}; font-size:11.5px; font-weight:600; cursor:pointer;">
-                  ${hub.safeMode ? '🙈 Суммы скрыты' : '👁 Скрыть суммы'}
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" id="tsDashSafeModeBtn" style="padding:7px 12px; border-radius:11px; font-size:12px; font-weight:600; cursor:pointer; background:${dash.safeMode ? 'rgba(244,63,94,0.18)' : 'rgba(255,255,255,0.05)'}; border:1px solid ${dash.safeMode ? 'rgba(244,63,94,0.38)' : 'rgba(255,255,255,0.08)'}; color:${dash.safeMode ? '#fda4af' : '#cbd5e1'};">
+                  ${dash.safeMode ? '🙈 Суммы скрыты (Safe Mode)' : '👁 Безопасный экран'}
                 </button>
-                <button type="button" id="tsHubCloseBtn" style="width:32px; height:32px; border-radius:10px; background:rgba(255,255,255,0.06); color:#94a3b8; font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
               </div>
             </div>
 
-            <!-- ЦЕНТРАЛЬНЫЕ ЖИВЫЕ ЧАСЫ -->
-            <div style="text-align:center; padding:14px 12px 18px; margin-bottom:16px; border-radius:22px; background:radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.16), transparent 72%); border:1px solid rgba(255,255,255,0.05);">
-              <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; color:#818cf8; margin-bottom:4px;">
-                TutorSpace • ${esc(userName)}
+            <!-- ГЛАВНЫЙ ЦЕНТРАЛЬНЫЙ ВИДЖЕТ ВРЕМЕНИ -->
+            <div style="position:relative; overflow:hidden; padding:34px 24px; border-radius:28px; text-align:center; background:radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.24) 0%, rgba(19, 25, 43, 0.96) 62%, #0e1320 100%); border:1px solid rgba(99, 102, 241, 0.3); box-shadow:0 24px 60px rgba(0, 0, 0, 0.35);">
+              <div style="display:inline-flex; align-items:center; gap:8px; padding:5px 14px; border-radius:99px; background:rgba(99,102,241,0.14); border:1px solid rgba(99,102,241,0.3); color:#c7d2fe; font-size:11.5px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:12px;">
+                <span>✦ Командный центр • ${esc(firstName)}</span>
               </div>
-              <div id="tsHubLiveTime" style="font-size:46px; font-weight:800; line-height:1.05; letter-spacing:-0.03em; color:#ffffff; font-variant-numeric:tabular-nums; text-shadow:0 6px 24px rgba(99,102,241,0.35);">
+
+              <div id="tsDashTime" style="font-size:clamp(48px, 7vw, 76px); font-weight:800; line-height:1.02; letter-spacing:-0.03em; color:#ffffff; font-variant-numeric:tabular-nums; text-shadow:0 10px 32px rgba(99,102,241,0.4);">
                 00:00:00
               </div>
-              <div id="tsHubLiveDate" style="font-size:13px; font-weight:500; color:#94a3b8; margin-top:6px;">
+
+              <div id="tsDashDate" style="font-size:15px; font-weight:600; color:#cbd5e1; margin-top:10px;">
                 Загрузка даты...
               </div>
-            </div>
 
-            <!-- ОБРАТНЫЙ ОТСЧЁТ ДО СЛЕДУЮЩЕГО УРОКА -->
-            ${nextLessonHtml}
+              <div style="font-size:11.5px; color:#64748b; margin-top:4px;">
+                Часовой пояс: ${esc(tzName)}
+              </div>
 
-            <!-- ТРЕКЕР ЦЕЛИ НА МЕСЯЦ -->
-            <div style="padding:15px 16px; border-radius:18px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); margin-bottom:14px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <span style="font-size:14px;">🎯</span>
-                  <span style="font-size:12.5px; font-weight:700; color:#f1f5f9;">Цель на ${esc(monthTitle)}</span>
+              <!-- Мини-сводка дня прямо внутри главного виджета -->
+              <div style="max-width:680px; margin:22px auto 0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px;">
+                <div style="padding:12px; border-radius:16px; background:rgba(10, 14, 26, 0.55); border:1px solid rgba(255,255,255,0.06);">
+                  <div style="font-size:11px; color:#94a3b8;">Уроков сегодня</div>
+                  <div style="font-size:18px; font-weight:800; color:#f8fafc; margin-top:2px;">${metrics.todayDone} <span style="font-size:13px; color:#64748b; font-weight:600;">из ${metrics.todayTotal}</span></div>
                 </div>
-                <button type="button" id="tsHubEditGoalBtn" title="Изменить цель на месяц" style="font-size:11px; font-weight:700; color:#a5b4fc; background:rgba(99,102,241,0.14); border:1px solid rgba(99,102,241,0.28); padding:3px 9px; border-radius:8px; cursor:pointer;">
-                  ${progress.completedCount} / ${progress.goal} ур. ✎
-                </button>
-              </div>
-
-              <div style="width:100%; height:10px; border-radius:99px; background:rgba(255,255,255,0.07); overflow:hidden; margin-bottom:8px;">
-                <div style="width:${progress.pct}%; height:100%; border-radius:99px; background:linear-gradient(90deg, #6366f1 0%, #8b5cf6 55%, #ec4899 100%); box-shadow:0 0 12px rgba(139,92,246,0.5); transition:width 0.4s ease;"></div>
-              </div>
-
-              <div style="display:flex; align-items:center; justify-content:space-between; font-size:11px; color:#94a3b8;">
-                <span>${progress.pct >= 100 ? '🔥 Месячная цель выполнена!' : `Осталось ${remainingLessons} ур. до цели`}</span>
-                <span style="font-weight:700; color:#e2e8f0;">${progress.pct}%</span>
+                <div style="padding:12px; border-radius:16px; background:rgba(10, 14, 26, 0.55); border:1px solid rgba(255,255,255,0.06);">
+                  <div style="font-size:11px; color:#94a3b8;">ДЗ на проверке</div>
+                  <div style="font-size:18px; font-weight:800; color:${metrics.pendingHw > 0 ? '#fcd34d' : '#f8fafc'}; margin-top:2px;">${metrics.pendingHw}</div>
+                </div>
+                <div style="padding:12px; border-radius:16px; background:rgba(10, 14, 26, 0.55); border:1px solid rgba(255,255,255,0.06);">
+                  <div style="font-size:11px; color:#94a3b8;">Активных учеников</div>
+                  <div style="font-size:18px; font-weight:800; color:#a5b4fc; margin-top:2px;">${metrics.studentsCount}</div>
+                </div>
               </div>
             </div>
 
-            <!-- НИЖНИЙ РЯД: ТАЙМЕР ПЕРЕМЕНЫ + БЫСТРЫЕ ПЕРЕХОДЫ -->
-            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-top:4px;">
-              <div style="display:flex; align-items:center; gap:5px;">
-                <span id="tsHubBreakStatus" style="font-size:11px; font-weight:600; color:#94a3b8; margin-right:2px;">Таймер перемены</span>
-                ${[5, 10, 15].map((m) => `
-                  <button type="button" data-breakmin="${m}" style="padding:5px 8px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08); color:#e2e8f0; font-size:11px; font-weight:700; cursor:pointer;">
-                    ${m}м
-                  </button>
-                `).join('')}
+            <!-- СРЕДНИЙ РЯД: ОБРАТНЫЙ ОТСЧЁТ ДО УРОКА + ТРЕКЕР ЦЕЛИ НА МЕСЯЦ -->
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:18px;">
+              ${nextLessonCardHtml}
+
+              <!-- КАРТОЧКА ТРЕКЕРА ЦЕЛИ НА МЕСЯЦ -->
+              <div style="padding:22px; border-radius:24px; background:#13192b; border:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+                <div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <span style="width:32px; height:32px; border-radius:10px; background:rgba(139,92,246,0.16); border:1px solid rgba(139,92,246,0.3); display:flex; align-items:center; justify-content:center; font-size:16px;">🎯</span>
+                      <div>
+                        <div style="font-size:14px; font-weight:800; color:#f8fafc;">Цель на ${esc(monthTitle)}</div>
+                        <div style="font-size:11px; color:#94a3b8;">Прогресс проведённых занятий</div>
+                      </div>
+                    </div>
+                    <button type="button" id="tsDashEditGoalBtn" style="padding:6px 11px; border-radius:10px; background:rgba(99,102,241,0.16); border:1px solid rgba(99,102,241,0.3); color:#c7d2fe; font-size:11.5px; font-weight:700; cursor:pointer;">
+                      Изменить цель ✎
+                    </button>
+                  </div>
+
+                  <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px;">
+                    <div>
+                      <span style="font-size:34px; font-weight:800; color:#ffffff;">${metrics.completedMonth}</span>
+                      <span style="font-size:15px; font-weight:600; color:#64748b;"> / ${metrics.goal} уроков</span>
+                    </div>
+                    <span style="font-size:20px; font-weight:800; color:#a78bfa;">${metrics.pct}%</span>
+                  </div>
+
+                  <div style="width:100%; height:14px; border-radius:99px; background:rgba(255,255,255,0.06); overflow:hidden; padding:2px; border:1px solid rgba(255,255,255,0.05);">
+                    <div style="width:${metrics.pct}%; height:100%; border-radius:99px; background:linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%); box-shadow:0 0 16px rgba(139,92,246,0.55); transition:width 0.45s ease;"></div>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:11px 14px; border-radius:13px; background:rgba(255,255,255,0.03); font-size:12px; color:#cbd5e1;">
+                  <span>${metrics.pct >= 100 ? '🔥 Поздравляем! План на месяц выполнен.' : `До выполнения цели осталось: ${remLessons} ур.`}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- НИЖНИЙ РЯД: ТАЙМЕР ПЕРЕМЕНЫ + БЫСТРЫЕ ПЕРЕХОДЫ И БЛИЖАЙШАЯ ОЧЕРЕДЬ -->
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px;">
+              <!-- Таймер перемены -->
+              <div style="padding:18px 20px; border-radius:22px; background:#13192b; border:1px solid rgba(255,255,255,0.07); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                  <div id="tsDashBreakLabel" style="font-size:13px; font-weight:700; color:#94a3b8;">Таймер перемены</div>
+                  <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Звуковой сигнал напомнит вернуться к уроку</div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  ${[5, 10, 15].map((m) => `
+                    <button type="button" data-dashbreak="${m}" style="padding:8px 13px; border-radius:11px; background:#182036; border:1px solid rgba(255,255,255,0.09); color:#f8fafc; font-size:12px; font-weight:700; cursor:pointer;">
+                      ${m} мин
+                    </button>
+                  `).join('')}
+                </div>
               </div>
 
-              <div style="display:flex; align-items:center; gap:6px;">
-                <button type="button" id="tsHubQuickNoteBtn" title="Открыть заметки" style="padding:6px 10px; border-radius:9px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08); color:#cbd5e1; font-size:11.5px; font-weight:600; cursor:pointer;">
+              <!-- Быстрые действия -->
+              <div style="padding:18px 20px; border-radius:22px; background:#13192b; border:1px solid rgba(255,255,255,0.07); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                <button type="button" data-dashnav="notes" style="flex:1; padding:9px 12px; border-radius:11px; background:#182036; border:1px solid rgba(255,255,255,0.08); color:#e2e8f0; font-size:12px; font-weight:700; cursor:pointer;">
                   📝 Заметки
                 </button>
+                <button type="button" data-dashnav="homeworks" style="flex:1; padding:9px 12px; border-radius:11px; background:#182036; border:1px solid rgba(255,255,255,0.08); color:#e2e8f0; font-size:12px; font-weight:700; cursor:pointer;">
+                  📋 Проверить ДЗ
+                </button>
+                <button type="button" data-dashnav="students" style="flex:1; padding:9px 12px; border-radius:11px; background:#182036; border:1px solid rgba(255,255,255,0.08); color:#e2e8f0; font-size:12px; font-weight:700; cursor:pointer;">
+                  👥 Ученики
+                </button>
               </div>
             </div>
+
+            ${followingLessons.length > 0 ? `
+              <div style="padding:18px 20px; border-radius:22px; background:#13192b; border:1px solid rgba(255,255,255,0.07);">
+                <div style="font-size:12px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px;">Далее по расписанию</div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                  ${followingLessons.map((item) => {
+                    const t = new Date(item.startMs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                    const d = new Date(item.startMs).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+                    return `
+                      <div style="padding:11px 14px; border-radius:14px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div style="min-width:0;">
+                          <div style="font-size:12.5px; font-weight:700; color:#f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.studentName)}</div>
+                          <div style="font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.title)}</div>
+                        </div>
+                        <span style="font-size:11px; font-weight:700; color:#a5b4fc; background:rgba(99,102,241,0.14); padding:4px 8px; border-radius:8px; white-space:nowrap;">${d}, ${t}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+
           </div>
         `;
 
-        // Привязка событий модального окна
-        overlay.onclick = (e) => { if (e.target === overlay) closeCommandModal(); };
-        document.getElementById('tsHubCloseBtn').onclick = closeCommandModal;
+        // Привязка событий внутри вкладки
+        container.querySelectorAll('[data-setstatus]').forEach((btn) => {
+          btn.onclick = () => {
+            dash.statusId = btn.dataset.setstatus;
+            localStorage.setItem('ts_hub_status', dash.statusId);
+            applyStatusToSidebar();
+            renderDashboardTab();
+          };
+        });
 
-        document.getElementById('tsHubCycleStatusBtn').onclick = () => {
-          const idx = STATUS_LIST.findIndex((s) => s.id === hub.statusId);
-          const next = STATUS_LIST[(idx + 1) % STATUS_LIST.length];
-          hub.statusId = next.id;
-          localStorage.setItem('ts_hub_status', hub.statusId);
-          applyStatusToSidebar();
-          renderCommandModal();
-        };
+        document.getElementById('tsDashSafeModeBtn')?.addEventListener('click', () => {
+          dash.safeMode = !dash.safeMode;
+          document.body.classList.toggle('ts-safe-mode', dash.safeMode);
+          renderDashboardTab();
+        });
 
-        document.getElementById('tsHubSafeModeBtn').onclick = () => {
-          hub.safeMode = !hub.safeMode;
-          document.body.classList.toggle('ts-safe-mode', hub.safeMode);
-          renderCommandModal();
-        };
-
-        document.getElementById('tsHubEditGoalBtn').onclick = () => {
-          const val = prompt('Сколько уроков вы планируете провести за этот месяц?', String(hub.monthlyGoal));
+        document.getElementById('tsDashEditGoalBtn')?.addEventListener('click', () => {
+          const val = prompt('Сколько уроков вы ставите целью на этот месяц?', String(dash.monthlyGoal));
           const parsed = parseInt(val || '0', 10);
           if (parsed > 0 && parsed <= 500) {
-            hub.monthlyGoal = parsed;
+            dash.monthlyGoal = parsed;
             localStorage.setItem('ts_hub_monthly_goal', String(parsed));
-            renderCommandModal();
+            renderDashboardTab();
           }
-        };
+        });
 
-        document.getElementById('tsHubOpenBoardBtn')?.addEventListener('click', () => {
-          closeCommandModal();
+        document.getElementById('tsDashOpenBoardBtn')?.addEventListener('click', () => {
           if (typeof switchTutorTab === 'function') switchTutorTab('board');
         });
 
-        document.getElementById('tsHubGoScheduleBtn')?.addEventListener('click', () => {
-          closeCommandModal();
+        document.getElementById('tsDashGoScheduleBtn')?.addEventListener('click', () => {
           if (typeof switchTutorTab === 'function') switchTutorTab('schedule');
         });
 
-        document.getElementById('tsHubQuickNoteBtn')?.addEventListener('click', () => {
-          closeCommandModal();
-          if (typeof switchTutorTab === 'function') switchTutorTab('notes');
+        container.querySelectorAll('[data-dashnav]').forEach((btn) => {
+          btn.onclick = () => {
+            if (typeof switchTutorTab === 'function') switchTutorTab(btn.dataset.dashnav);
+          };
         });
 
-        document.getElementById('tsHubPingStudentBtn')?.addEventListener('click', async (e) => {
-          if (!nextInfo?.student?.id) return;
+        container.querySelectorAll('[data-dashbreak]').forEach((btn) => {
+          btn.onclick = () => startBreakTimer(parseInt(btn.dataset.dashbreak, 10));
+        });
+
+        document.getElementById('tsDashPingTgBtn')?.addEventListener('click', async (e) => {
+          if (!nextLesson?.student?.id) return;
           const btn = e.currentTarget;
           btn.disabled = true;
           btn.textContent = 'Отправка...';
@@ -7083,9 +7184,9 @@ print(count_paths(2, 24))  # Результат: 14</pre>
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 type: 'lesson_created',
-                studentId: nextInfo.student.id,
-                title: `Напоминание: скоро начинается наше занятие «${nextInfo.title}»!`,
-                extra: { scheduledAt: new Date(nextInfo.startMs).toISOString() }
+                studentId: nextLesson.student.id,
+                title: `Напоминание: скоро начинается наше занятие «${nextLesson.title}»!`,
+                extra: { scheduledAt: new Date(nextLesson.startMs).toISOString() }
               })
             });
             btn.textContent = '✓ Отправлено';
@@ -7095,16 +7196,41 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           }
         });
 
-        overlay.querySelectorAll('[data-breakmin]').forEach((btn) => {
-          btn.onclick = () => startBreakTimer(parseInt(btn.dataset.breakmin, 10));
-        });
-
-        updateLiveNumbers();
-        clearInterval(hub.tickTimer);
-        hub.tickTimer = setInterval(updateLiveNumbers, 1000);
+        updateLiveDashboardTick();
+        clearInterval(dash.tickTimer);
+        dash.tickTimer = setInterval(updateLiveDashboardTick, 1000);
       }
 
-      // Привязываем клик к логотипу TutorSpace в левом верхнем углу
+      // Переключатель на отдельную вкладку 'home'
+      if (typeof switchTutorTab === 'function') {
+        const _prevSwitchTutorHome = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _prevSwitchTutorHome(tab);
+          const sec = ensureDashboardSection();
+          const brandEl = document.querySelector('.ts-brand-trigger');
+
+          if (tab === 'home') {
+            dash.active = true;
+            document.querySelectorAll('[id^="tutorTab-"]').forEach((el) => {
+              el.classList.toggle('hidden', el.id !== 'tutorTab-home');
+            });
+            document.querySelectorAll('#sidebarNav .nav-item').forEach((btn) => {
+              btn.className = 'nav-item w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.06] transition shrink-0';
+            });
+            if (brandEl) brandEl.classList.add('is-active');
+            const titleEl = document.getElementById('workspacePageTitle');
+            if (titleEl) titleEl.textContent = 'Обзор пространства';
+            document.getElementById('tutorStatsRow')?.classList.add('hidden');
+            renderDashboardTab();
+          } else {
+            dash.active = false;
+            clearInterval(dash.tickTimer);
+            if (sec) sec.classList.add('hidden');
+            if (brandEl) brandEl.classList.remove('is-active');
+          }
+        };
+      }
+
       function bindBrandLogoClick() {
         const nav = document.getElementById('sidebarNav');
         const sidebar = nav?.parentElement || document.querySelector('aside');
@@ -7112,24 +7238,22 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
         const candidates = Array.from(sidebar.children);
         const brandBlock = candidates.find((el) => el.textContent && el.textContent.includes('TutorSpace'));
-        if (brandBlock && !brandBlock.dataset.hubBound) {
-          brandBlock.dataset.hubBound = '1';
+        if (brandBlock && !brandBlock.dataset.homeTabBound) {
+          brandBlock.dataset.homeTabBound = '1';
           brandBlock.classList.add('ts-brand-trigger');
-          brandBlock.title = 'Открыть пульт репетитора (время, цель, следующий урок)';
+          brandBlock.title = 'Открыть главную вкладку виджетов TutorSpace';
           brandBlock.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (hub.isOpen) closeCommandModal();
-            else renderCommandModal();
+            if (typeof switchTutorTab === 'function') {
+              switchTutorTab('home');
+            }
           });
         }
       }
 
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && hub.isOpen) closeCommandModal();
-      });
-
       setTimeout(() => {
+        ensureDashboardSection();
         bindBrandLogoClick();
         applyStatusToSidebar();
       }, 1200);
