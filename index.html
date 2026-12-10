@@ -7258,6 +7258,819 @@ print(count_paths(2, 24))  # Результат: 14</pre>
         applyStatusToSidebar();
       }, 1200);
     })();
+// ==================== ВСПЛЫВАЮЩЕЕ МЕНЮ + КАЛЕНДАРЬ РАСПИСАНИЯ TUTORSPACE ====================
+    (function initAutoSidebarAndSchedule() {
+      const esc = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const MONTHS_NOM = [
+        'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+        'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
+      ];
+      const MONTHS_GEN = [
+        'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+        'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
+      ];
+      const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+      // ==================== 1. ВСПЛЫВАЮЩАЯ ЛЕВАЯ ПАНЕЛЬ ВКЛАДОК ====================
+      let sidebarPinned = localStorage.getItem('ts_sidebar_pinned') === '1';
+
+      function injectAutoHideSidebar() {
+        if (!document.getElementById('tsAutoSidebarStyles')) {
+          const style = document.createElement('style');
+          style.id = 'tsAutoSidebarStyles';
+          style.textContent = `
+            @media (min-width: 768px) {
+              aside.ts-auto-sidebar {
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                bottom: 0 !important;
+                z-index: 60 !important;
+                width: 264px !important;
+                transform: translateX(calc(-100% + 12px));
+                transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease !important;
+                box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+              }
+              aside.ts-auto-sidebar::after {
+                content: '';
+                position: absolute;
+                top: 50%;
+                right: 4px;
+                transform: translateY(-50%);
+                width: 4px;
+                height: 54px;
+                border-radius: 99px;
+                background: rgba(99, 102, 241, 0.65);
+                box-shadow: 0 0 12px rgba(99, 102, 241, 0.8);
+                transition: opacity 0.2s ease;
+                pointer-events: none;
+              }
+              aside.ts-auto-sidebar:hover,
+              aside.ts-auto-sidebar.is-pinned {
+                transform: translateX(0) !important;
+                box-shadow: 18px 0 50px rgba(3, 6, 14, 0.78) !important;
+              }
+              aside.ts-auto-sidebar:hover::after,
+              aside.ts-auto-sidebar.is-pinned::after {
+                opacity: 0;
+              }
+              .ts-expanded-workspace {
+                margin-left: 12px !important;
+                width: calc(100% - 12px) !important;
+                max-width: none !important;
+                transition: margin-left 0.26s ease, width 0.26s ease;
+              }
+              .ts-expanded-workspace.has-pinned-sidebar {
+                margin-left: 264px !important;
+                width: calc(100% - 264px) !important;
+              }
+            }
+          `;
+          document.head.appendChild(style);
+        }
+
+        const nav = document.getElementById('sidebarNav');
+        const sidebar = nav?.closest('aside') || nav?.parentElement;
+        if (!sidebar) return;
+
+        sidebar.classList.add('ts-auto-sidebar');
+        if (sidebarPinned) sidebar.classList.add('is-pinned');
+
+        const mainWrapper = sidebar.nextElementSibling;
+        if (mainWrapper) {
+          mainWrapper.classList.add('ts-expanded-workspace');
+          mainWrapper.classList.toggle('has-pinned-sidebar', sidebarPinned);
+        }
+
+        // Кнопка закрепления/открепления меню рядом с логотипом
+        const brandRow = Array.from(sidebar.children).find((el) => el.textContent?.includes('TutorSpace'));
+        if (brandRow && !document.getElementById('tsPinSidebarBtn')) {
+          brandRow.style.position = 'relative';
+          const pinBtn = document.createElement('button');
+          pinBtn.id = 'tsPinSidebarBtn';
+          pinBtn.type = 'button';
+          pinBtn.title = sidebarPinned ? 'Скрывать панель автоматически' : 'Закрепить левую панель';
+          pinBtn.textContent = sidebarPinned ? '📌' : '⇄';
+          pinBtn.style.cssText = 'position:absolute; top:12px; right:12px; width:26px; height:26px; border-radius:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.09); color:#cbd5e1; font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center;';
+          pinBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            sidebarPinned = !sidebarPinned;
+            localStorage.setItem('ts_sidebar_pinned', sidebarPinned ? '1' : '0');
+            sidebar.classList.toggle('is-pinned', sidebarPinned);
+            if (mainWrapper) mainWrapper.classList.toggle('has-pinned-sidebar', sidebarPinned);
+            pinBtn.textContent = sidebarPinned ? '📌' : '⇄';
+            pinBtn.title = sidebarPinned ? 'Скрывать панель автоматически' : 'Закрепить левую панель';
+          };
+          brandRow.appendChild(pinBtn);
+        }
+      }
+
+      // ==================== 2. КАЛЕНДАРЬ РАСПИСАНИЯ В СТИЛЕ TUTORSPACE ====================
+      const cal = {
+        view: 'month', // 'month' | 'week' | 'day' | 'list'
+        cursorDate: new Date(),
+        importBannerDismissed: localStorage.getItem('ts_cal_import_hidden') === '1'
+      };
+
+      function toDateKey(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function parseLessonDateObj(lesson) {
+        if (!lesson) return null;
+        const raw = lesson.scheduled_at || lesson.start_time || lesson.starts_at || lesson.datetime;
+        if (raw) {
+          const dt = new Date(raw);
+          if (!isNaN(dt.getTime())) return dt;
+        }
+        if (lesson.date) {
+          const t = lesson.time || lesson.start || '12:00';
+          const dt = new Date(`${lesson.date}T${t}`);
+          if (!isNaN(dt.getTime())) return dt;
+        }
+        return null;
+      }
+
+      function getNormalizedLessons() {
+        const rawList = (typeof state !== 'undefined' && Array.isArray(state.lessons)) ? state.lessons : [];
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+
+        return rawList
+          .map((l) => {
+            const dt = parseLessonDateObj(l);
+            if (!dt) return null;
+            const stObj = students.find((s) => s.id === l.student_id) || null;
+            const status = String(l.status || 'scheduled').toLowerCase();
+            return {
+              raw: l,
+              id: l.id,
+              dt,
+              dateKey: toDateKey(dt),
+              timeStr: dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+              duration: Number(l.duration) || 60,
+              title: l.title || l.subject || 'Занятие',
+              studentId: l.student_id || '',
+              studentName: stObj?.full_name || l.student_name || 'Ученик',
+              studentTg: stObj?.tg_chat_id || '',
+              status
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.dt.getTime() - b.dt.getTime());
+      }
+
+      function getStatusBadgeStyle(status) {
+        if (status === 'completed' || status === 'done') {
+          return { bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.35)', text: '#6ee7b7', label: 'Проведён' };
+        }
+        if (status === 'cancelled' || status === 'canceled') {
+          return { bg: 'rgba(244, 63, 94, 0.14)', border: 'rgba(244, 63, 94, 0.3)', text: '#fda4af', label: 'Отменён' };
+        }
+        return { bg: 'rgba(99, 102, 241, 0.2)', border: 'rgba(99, 102, 241, 0.42)', text: '#c7d2fe', label: 'Запланирован' };
+      }
+
+      function getPeriodHeading() {
+        const d = cal.cursorDate;
+        if (cal.view === 'month' || cal.view === 'list') {
+          return `${MONTHS_NOM[d.getMonth()]} ${d.getFullYear()}`;
+        }
+        if (cal.view === 'day') {
+          return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
+        }
+        const start = getMondayOfWeek(d);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        if (start.getMonth() === end.getMonth()) {
+          return `${start.getDate()}–${end.getDate()} ${MONTHS_GEN[start.getMonth()]} ${start.getFullYear()}`;
+        }
+        return `${start.getDate()} ${MONTHS_GEN[start.getMonth()].slice(0, 3)} – ${end.getDate()} ${MONTHS_GEN[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
+      }
+
+      function getMondayOfWeek(date) {
+        const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const day = copy.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        copy.setDate(copy.getDate() + diff);
+        return copy;
+      }
+
+      function shiftPeriod(dir) {
+        const d = cal.cursorDate;
+        if (cal.view === 'month' || cal.view === 'list') {
+          cal.cursorDate = new Date(d.getFullYear(), d.getMonth() + dir, 1);
+        } else if (cal.view === 'week') {
+          cal.cursorDate = new Date(d.getFullYear(), d.getMonth(), d.getDate() + dir * 7);
+        } else {
+          cal.cursorDate = new Date(d.getFullYear(), d.getMonth(), d.getDate() + dir);
+        }
+        renderScheduleWorkspace();
+      }
+
+      // Модальное окно создания занятия
+      function openCreateLessonModal(presetDateKey = '') {
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        const defaultDate = presetDateKey || toDateKey(new Date());
+
+        let modal = document.getElementById('tsCalCreateModal');
+        if (modal) modal.remove();
+
+        modal = document.createElement('div');
+        modal.id = 'tsCalCreateModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:9998; background:rgba(6, 9, 17, 0.76); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:440px; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.3); box-shadow:0 24px 60px rgba(0,0,0,0.65); padding:22px; color:#f8fafc;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+              <div>
+                <div style="font-size:17px; font-weight:800;">Новое занятие</div>
+                <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Урок появится в календаре и уйдёт уведомление в Telegram</div>
+              </div>
+              <button type="button" id="tsCloseCreateLessonBtn" style="width:32px; height:32px; border-radius:10px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer;">✕</button>
+            </div>
+
+            <form id="tsCreateLessonForm" style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <label style="display:block; font-size:11.5px; font-weight:700; color:#94a3b8; margin-bottom:5px;">Ученик</label>
+                <select id="tsLessonStudentInp" required style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:10px 12px; font-size:13px; color:#f8fafc; outline:none;">
+                  <option value="">Выберите ученика...</option>
+                  ${students.map((st) => `<option value="${esc(st.id)}">${esc(st.full_name)}</option>`).join('')}
+                </select>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:11.5px; font-weight:700; color:#94a3b8; margin-bottom:5px;">Тема или предмет</label>
+                <input type="text" id="tsLessonTitleInp" placeholder="Например: ЕГЭ Профиль — Параметры" value="Индивидуальное занятие" required style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:10px 12px; font-size:13px; color:#f8fafc; outline:none;">
+              </div>
+
+              <div style="display:grid; grid-template-columns:1.2fr 1fr 0.9fr; gap:8px;">
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; margin-bottom:5px;">Дата</label>
+                  <input type="date" id="tsLessonDateInp" value="${esc(defaultDate)}" required style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:11px; padding:9px 10px; font-size:12px; color:#f8fafc; outline:none;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; margin-bottom:5px;">Время</label>
+                  <input type="time" id="tsLessonTimeInp" value="16:00" required style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:11px; padding:9px 10px; font-size:12px; color:#f8fafc; outline:none;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; margin-bottom:5px;">Мин.</label>
+                  <select id="tsLessonDurInp" style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:11px; padding:9px 8px; font-size:12px; color:#f8fafc; outline:none;">
+                    <option value="45">45</option>
+                    <option value="60" selected>60</option>
+                    <option value="90">90</option>
+                    <option value="120">120</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="submit" id="tsSubmitLessonBtn" style="margin-top:6px; width:100%; padding:11px; border-radius:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 8px 22px rgba(99,102,241,0.35);">
+                Сохранить занятие
+              </button>
+            </form>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('tsCloseCreateLessonBtn').onclick = () => modal.remove();
+
+        document.getElementById('tsCreateLessonForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const studentId = document.getElementById('tsLessonStudentInp').value;
+          const title = document.getElementById('tsLessonTitleInp').value.trim() || 'Занятие';
+          const dateVal = document.getElementById('tsLessonDateInp').value;
+          const timeVal = document.getElementById('tsLessonTimeInp').value;
+          const duration = parseInt(document.getElementById('tsLessonDurInp').value, 10) || 60;
+
+          if (!studentId || !dateVal || !timeVal) return;
+          const scheduledAt = new Date(`${dateVal}T${timeVal}`).toISOString();
+
+          const btn = document.getElementById('tsSubmitLessonBtn');
+          btn.disabled = true;
+          btn.textContent = 'Сохранение...';
+
+          try {
+            if (typeof sb !== 'undefined' && sb && state?.profile?.id) {
+              const { error } = await sb.from('lessons').insert({
+                tutor_id: state.profile.id,
+                student_id: studentId,
+                title,
+                scheduled_at: scheduledAt,
+                duration,
+                status: 'scheduled'
+              });
+              if (error) throw error;
+            }
+
+            try {
+              await fetch('/api/tg?action=event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  type: 'lesson_created',
+                  studentId,
+                  title,
+                  extra: { scheduledAt }
+                })
+              });
+            } catch (_) {}
+
+            if (typeof loadAllData === 'function') await loadAllData();
+            modal.remove();
+            renderScheduleWorkspace();
+            if (typeof showToast === 'function') showToast('Занятие добавлено в расписание!');
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = 'Сохранить занятие';
+            alert('Ошибка при создании занятия: ' + (err?.message || err));
+          }
+        };
+      }
+
+      // Модальное окно деталей и управления конкретным уроком
+      function openLessonDetailsModal(lessonItem) {
+        if (!lessonItem) return;
+        let modal = document.getElementById('tsCalDetailModal');
+        if (modal) modal.remove();
+
+        const stBadge = getStatusBadgeStyle(lessonItem.status);
+        const fullDateStr = lessonItem.dt.toLocaleDateString('ru-RU', {
+          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+        });
+
+        modal = document.createElement('div');
+        modal.id = 'tsCalDetailModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:9998; background:rgba(6, 9, 17, 0.76); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:430px; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.3); box-shadow:0 24px 60px rgba(0,0,0,0.65); padding:22px; color:#f8fafc;">
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:14px;">
+              <div>
+                <span style="display:inline-block; padding:3px 9px; border-radius:8px; background:${stBadge.bg}; border:1px solid ${stBadge.border}; color:${stBadge.text}; font-size:11px; font-weight:700; margin-bottom:6px;">
+                  ${stBadge.label}
+                </span>
+                <div style="font-size:18px; font-weight:800;">${esc(lessonItem.title)}</div>
+                <div style="font-size:13px; color:#a5b4fc; font-weight:600; margin-top:2px;">👤 ${esc(lessonItem.studentName)}</div>
+              </div>
+              <button type="button" id="tsCloseDetailModalBtn" style="width:32px; height:32px; border-radius:10px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="padding:12px 14px; border-radius:14px; background:#182036; border:1px solid rgba(255,255,255,0.06); font-size:12.5px; color:#cbd5e1; margin-bottom:16px;">
+              <div>📅 ${esc(fullDateStr)}</div>
+              <div style="margin-top:4px;">⏰ ${esc(lessonItem.timeStr)} (${lessonItem.duration} мин)</div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${lessonItem.status !== 'completed' && lessonItem.status !== 'done' ? `
+                <button type="button" id="tsMarkLessonDoneBtn" style="width:100%; padding:10px 14px; border-radius:12px; background:#10b981; color:#fff; font-size:13px; font-weight:700; cursor:pointer;">
+                  ✓ Отметить проведённым (списать урок с баланса)
+                </button>
+              ` : ''}
+
+              <div style="display:flex; gap:8px;">
+                <button type="button" id="tsDetailGoBoardBtn" style="flex:1; padding:9px 12px; border-radius:12px; background:#4f46e5; color:#fff; font-size:12px; font-weight:700; cursor:pointer;">
+                  ✎ Открыть доску
+                </button>
+                ${lessonItem.studentTg ? `
+                  <button type="button" id="tsDetailPingTgBtn" style="padding:9px 12px; border-radius:12px; background:rgba(14,165,233,0.16); border:1px solid rgba(14,165,233,0.32); color:#7dd3fc; font-size:12px; font-weight:700; cursor:pointer;">
+                    ✈ Напомнить
+                  </button>
+                ` : ''}
+              </div>
+
+              <button type="button" id="tsDeleteLessonBtn" style="width:100%; padding:9px 12px; border-radius:12px; background:rgba(244,63,94,0.14); border:1px solid rgba(244,63,94,0.28); color:#fda4af; font-size:12px; font-weight:600; cursor:pointer;">
+                🗑 Удалить занятие
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('tsCloseDetailModalBtn').onclick = () => modal.remove();
+
+        document.getElementById('tsDetailGoBoardBtn')?.addEventListener('click', () => {
+          modal.remove();
+          if (typeof switchTutorTab === 'function') switchTutorTab('board');
+        });
+
+        document.getElementById('tsDetailPingTgBtn')?.addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          btn.textContent = '...';
+          try {
+            await fetch('/api/tg?action=event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                type: 'lesson_created',
+                studentId: lessonItem.studentId,
+                title: `Напоминание о занятии «${lessonItem.title}»`,
+                extra: { scheduledAt: lessonItem.dt.toISOString() }
+              })
+            });
+            btn.textContent = '✓ Отправлено';
+            if (typeof showToast === 'function') showToast('Напоминание отправлено в Telegram!');
+          } catch (_) {
+            btn.textContent = 'Ошибка';
+          }
+        });
+
+        document.getElementById('tsMarkLessonDoneBtn')?.addEventListener('click', async () => {
+          if (typeof completeLesson === 'function') {
+            await completeLesson(lessonItem.id);
+          } else if (typeof sb !== 'undefined' && sb) {
+            await sb.from('lessons').update({ status: 'completed' }).eq('id', lessonItem.id);
+            if (typeof loadAllData === 'function') await loadAllData();
+          }
+          modal.remove();
+          renderScheduleWorkspace();
+          if (typeof showToast === 'function') showToast('Урок отмечен как проведённый');
+        });
+
+        document.getElementById('tsDeleteLessonBtn')?.addEventListener('click', async () => {
+          if (!confirm('Удалить это занятие из расписания?')) return;
+          if (typeof sb !== 'undefined' && sb) {
+            await sb.from('lessons').delete().eq('id', lessonItem.id);
+            if (typeof loadAllData === 'function') await loadAllData();
+          }
+          modal.remove();
+          renderScheduleWorkspace();
+          if (typeof showToast === 'function') showToast('Занятие удалено');
+        });
+      }
+
+      // Импорт из Google / Яндекс Календаря (.ics файл)
+      function handleIcsImport(file) {
+        if (!file) return;
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+        const defaultStudent = students[0]?.id || '';
+        if (!defaultStudent) {
+          alert('Сначала добавьте хотя бы одного ученика во вкладке «Ученики и абонементы», чтобы привязать импортированные уроки.');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          const text = String(ev.target?.result || '');
+          const events = text.split('BEGIN:VEVENT').slice(1);
+          const parsedRows = [];
+
+          events.forEach((block) => {
+            const sumMatch = block.match(/SUMMARY:(.*)/);
+            const dtMatch = block.match(/DTSTART[^:]*:(\d{8}T\d{6}Z?)/);
+            if (!dtMatch) return;
+            const rawDt = dtMatch[1];
+            const isoStr = `${rawDt.slice(0, 4)}-${rawDt.slice(4, 6)}-${rawDt.slice(6, 8)}T${rawDt.slice(9, 11)}:${rawDt.slice(11, 13)}:00${rawDt.endsWith('Z') ? 'Z' : ''}`;
+            const dt = new Date(isoStr);
+            if (isNaN(dt.getTime())) return;
+
+            const title = (sumMatch?.[1] || 'Занятие из календаря').trim();
+            const matchedStudent = students.find((s) => title.toLowerCase().includes((s.full_name || '').toLowerCase().split(' ')[0]));
+
+            parsedRows.push({
+              tutor_id: state.profile.id,
+              student_id: matchedStudent ? matchedStudent.id : defaultStudent,
+              title,
+              scheduled_at: dt.toISOString(),
+              duration: 60,
+              status: dt.getTime() < Date.now() ? 'completed' : 'scheduled'
+            });
+          });
+
+          if (parsedRows.length === 0) {
+            alert('В файле не найдено событий с датой и временем.');
+            return;
+          }
+
+          if (typeof sb !== 'undefined' && sb && state?.profile?.id) {
+            const { error } = await sb.from('lessons').insert(parsedRows.slice(0, 100));
+            if (error) {
+              alert('Ошибка импорта: ' + error.message);
+              return;
+            }
+            if (typeof loadAllData === 'function') await loadAllData();
+            renderScheduleWorkspace();
+            if (typeof showToast === 'function') showToast(`Импортировано занятий: ${Math.min(100, parsedRows.length)}`);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ==================== ОТРИСОВКА КАЛЕНДАРЯ ====================
+      function renderScheduleWorkspace() {
+        const container = document.getElementById('tutorTab-schedule');
+        if (!container) return;
+
+        const lessons = getNormalizedLessons();
+        const todayKey = toDateKey(new Date());
+        const d = cal.cursorDate;
+
+        let bodyHtml = '';
+
+        if (cal.view === 'month') {
+          const year = d.getFullYear();
+          const month = d.getMonth();
+          const firstDay = new Date(year, month, 1);
+          const startOffset = (firstDay.getDay() + 6) % 7; // Пн = 0
+          const gridStart = new Date(year, month, 1 - startOffset);
+
+          const cells = [];
+          for (let i = 0; i < 42; i++) {
+            const cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+            const key = toDateKey(cellDate);
+            const inCurMonth = cellDate.getMonth() === month;
+            const isToday = key === todayKey;
+            const dayLessons = lessons.filter((l) => l.dateKey === key);
+
+            cells.push(`
+              <div data-calday="${key}" style="min-height:112px; padding:8px; border-right:1px solid rgba(255,255,255,0.06); border-bottom:1px solid rgba(255,255,255,0.06); background:${isToday ? 'rgba(99, 102, 241, 0.08)' : (inCurMonth ? 'transparent' : 'rgba(6, 9, 17, 0.35)')}; cursor:pointer; transition:background 0.15s; display:flex; flex-direction:column; gap:5px;">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                  <span style="width:26px; height:26px; border-radius:99px; display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:${isToday ? '800' : '600'}; background:${isToday ? '#6366f1' : 'transparent'}; color:${isToday ? '#ffffff' : (inCurMonth ? '#e2e8f0' : '#475569')}; box-shadow:${isToday ? '0 4px 12px rgba(99,102,241,0.45)' : 'none'};">
+                    ${cellDate.getDate()}
+                  </span>
+                  ${dayLessons.length > 0 ? `<span style="font-size:10px; font-weight:700; color:#818cf8;">${dayLessons.length} ур.</span>` : ''}
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:4px; overflow:hidden;">
+                  ${dayLessons.slice(0, 3).map((item) => {
+                    const st = getStatusBadgeStyle(item.status);
+                    return `
+                      <div data-lessonid="${esc(item.id)}" style="padding:4px 7px; border-radius:8px; background:${st.bg}; border:1px solid ${st.border}; color:${st.text}; font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <span style="font-weight:800;">${esc(item.timeStr)}</span> ${esc(item.studentName)}
+                      </div>
+                    `;
+                  }).join('')}
+                  ${dayLessons.length > 3 ? `<div style="font-size:10.5px; color:#94a3b8; padding-left:4px;">+ ещё ${dayLessons.length - 3}</div>` : ''}
+                </div>
+              </div>
+            `);
+          }
+
+          bodyHtml = `
+            <div style="border-radius:20px; overflow:hidden; background:#13192b; border:1px solid rgba(255,255,255,0.08);">
+              <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); background:#182036; border-bottom:1px solid rgba(255,255,255,0.08);">
+                ${WEEKDAYS_SHORT.map((wd, idx) => `
+                  <div style="padding:11px 8px; text-align:center; font-size:12px; font-weight:700; color:${idx >= 5 ? '#818cf8' : '#94a3b8'};">
+                    ${wd}
+                  </div>
+                `).join('')}
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr));">
+                ${cells.join('')}
+              </div>
+            </div>
+          `;
+        } else if (cal.view === 'week') {
+          const monday = getMondayOfWeek(d);
+          const cols = [];
+          for (let i = 0; i < 7; i++) {
+            const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+            const key = toDateKey(cur);
+            const isToday = key === todayKey;
+            const dayLessons = lessons.filter((l) => l.dateKey === key);
+
+            cols.push(`
+              <div data-calday="${key}" style="min-height:380px; border-right:1px solid rgba(255,255,255,0.06); background:${isToday ? 'rgba(99,102,241,0.06)' : 'transparent'}; display:flex; flex-direction:column; cursor:pointer;">
+                <div style="padding:12px 8px; text-align:center; border-bottom:1px solid rgba(255,255,255,0.07); background:#182036;">
+                  <div style="font-size:11px; color:#94a3b8; font-weight:600;">${WEEKDAYS_SHORT[i]}</div>
+                  <div style="margin-top:4px; display:inline-flex; width:28px; height:28px; align-items:center; justify-content:center; border-radius:99px; font-size:13px; font-weight:800; background:${isToday ? '#6366f1' : 'transparent'}; color:${isToday ? '#fff' : '#f8fafc'};">
+                    ${cur.getDate()}
+                  </div>
+                </div>
+                <div style="padding:8px; display:flex; flex-direction:column; gap:7px; flex:1;">
+                  ${dayLessons.length === 0
+                    ? `<div style="text-align:center; font-size:11px; color:#475569; padding-top:24px;">Нет уроков</div>`
+                    : dayLessons.map((item) => {
+                        const st = getStatusBadgeStyle(item.status);
+                        return `
+                          <div data-lessonid="${esc(item.id)}" style="padding:9px 10px; border-radius:11px; background:${st.bg}; border:1px solid ${st.border}; color:${st.text}; cursor:pointer;">
+                            <div style="font-size:11.5px; font-weight:800;">${esc(item.timeStr)} • ${item.duration}м</div>
+                            <div style="font-size:12px; font-weight:700; color:#f8fafc; margin-top:2px;">${esc(item.studentName)}</div>
+                            <div style="font-size:10.5px; opacity:0.85; margin-top:1px;">${esc(item.title)}</div>
+                          </div>
+                        `;
+                      }).join('')}
+                </div>
+              </div>
+            `);
+          }
+
+          bodyHtml = `
+            <div style="border-radius:20px; overflow-x:auto; background:#13192b; border:1px solid rgba(255,255,255,0.08);">
+              <div style="min-width:780px; display:grid; grid-template-columns:repeat(7, minmax(0, 1fr));">
+                ${cols.join('')}
+              </div>
+            </div>
+          `;
+        } else if (cal.view === 'day') {
+          const key = toDateKey(d);
+          const dayLessons = lessons.filter((l) => l.dateKey === key);
+          bodyHtml = `
+            <div style="border-radius:20px; background:#13192b; border:1px solid rgba(255,255,255,0.08); padding:20px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+                <div style="font-size:14px; font-weight:700; color:#cbd5e1;">Занятий на этот день: ${dayLessons.length}</div>
+                <button type="button" data-calday="${key}" style="padding:7px 13px; border-radius:10px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.34); color:#c7d2fe; font-size:12px; font-weight:700; cursor:pointer;">
+                  + Поставить на этот день
+                </button>
+              </div>
+              ${dayLessons.length === 0
+                ? `<div style="text-align:center; padding:48px 16px; color:#64748b; font-size:13px;">На выбранный день занятий не запланировано</div>`
+                : `<div style="display:flex; flex-direction:column; gap:10px;">
+                    ${dayLessons.map((item) => {
+                      const st = getStatusBadgeStyle(item.status);
+                      return `
+                        <div data-lessonid="${esc(item.id)}" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:15px; background:#182036; border:1px solid rgba(255,255,255,0.08); cursor:pointer;">
+                          <div style="display:flex; align-items:center; gap:14px;">
+                            <div style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.16); color:#a5b4fc; font-size:14px; font-weight:800;">
+                              ${esc(item.timeStr)}
+                            </div>
+                            <div>
+                              <div style="font-size:14px; font-weight:700; color:#f8fafc;">👤 ${esc(item.studentName)} — ${esc(item.title)}</div>
+                              <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Длительность: ${item.duration} мин</div>
+                            </div>
+                          </div>
+                          <span style="padding:4px 10px; border-radius:8px; background:${st.bg}; border:1px solid ${st.border}; color:${st.text}; font-size:11.5px; font-weight:700;">
+                            ${st.label}
+                          </span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>`}
+            </div>
+          `;
+        } else {
+          // Режим «Список»
+          const monthLessons = lessons.filter((l) => l.dt.getMonth() === d.getMonth() && l.dt.getFullYear() === d.getFullYear());
+          bodyHtml = `
+            <div style="border-radius:20px; background:#13192b; border:1px solid rgba(255,255,255,0.08); padding:18px;">
+              ${monthLessons.length === 0
+                ? `<div style="text-align:center; padding:48px 16px; color:#64748b; font-size:13px;">В этом месяце занятий пока нет</div>`
+                : `<div style="display:flex; flex-direction:column; gap:8px;">
+                    ${monthLessons.map((item) => {
+                      const st = getStatusBadgeStyle(item.status);
+                      const dayLabel = `${item.dt.getDate()} ${MONTHS_GEN[item.dt.getMonth()]}`;
+                      return `
+                        <div data-lessonid="${esc(item.id)}" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 15px; border-radius:14px; background:#182036; border:1px solid rgba(255,255,255,0.06); cursor:pointer;">
+                          <div style="display:flex; align-items:center; gap:12px;">
+                            <span style="min-width:115px; font-size:12.5px; font-weight:700; color:#a5b4fc;">${dayLabel}, ${esc(item.timeStr)}</span>
+                            <span style="font-size:13.5px; font-weight:700; color:#f8fafc;">👤 ${esc(item.studentName)}</span>
+                            <span style="font-size:12.5px; color:#94a3b8;">• ${esc(item.title)}</span>
+                          </div>
+                          <span style="padding:3px 9px; border-radius:8px; background:${st.bg}; border:1px solid ${st.border}; color:${st.text}; font-size:11px; font-weight:700;">
+                            ${st.label}
+                          </span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>`}
+            </div>
+          `;
+        }
+
+        container.innerHTML = `
+          <div style="display:flex; flex-direction:column; gap:16px; font-family:Inter,system-ui,sans-serif;">
+
+            <!-- ВЕРХНЯЯ ПАНЕЛЬ КАЛЕНДАРЯ КАК НА СКРИНШОТЕ, НО В ЦВЕТАХ TUTORSPACE -->
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+                <div style="display:flex; align-items:center; gap:8px; font-size:21px; font-weight:800; color:#f8fafc;">
+                  <span>📅</span>
+                  <span>Занятия</span>
+                </div>
+
+                <!-- Переключатель Месяц / Неделя / День / Список -->
+                <div style="display:inline-flex; align-items:center; gap:3px; padding:4px; border-radius:13px; background:#13192b; border:1px solid rgba(255,255,255,0.08);">
+                  ${[
+                    { id: 'month', label: 'Месяц' },
+                    { id: 'week', label: 'Неделя' },
+                    { id: 'day', label: 'День' },
+                    { id: 'list', label: 'Список' }
+                  ].map((tab) => `
+                    <button type="button" data-calview="${tab.id}" style="padding:6px 13px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; background:${cal.view === tab.id ? '#4f46e5' : 'transparent'}; color:${cal.view === tab.id ? '#ffffff' : '#94a3b8'}; box-shadow:${cal.view === tab.id ? '0 4px 12px rgba(79,70,229,0.38)' : 'none'};">
+                      ${tab.label}
+                    </button>
+                  `).join('')}
+                </div>
+
+                <!-- Навигация по периоду -->
+                <div style="display:inline-flex; align-items:center; gap:8px;">
+                  <button type="button" id="tsCalPrevBtn" style="width:32px; height:32px; border-radius:10px; background:#13192b; border:1px solid rgba(255,255,255,0.08); color:#cbd5e1; font-size:14px; cursor:pointer;">‹</button>
+                  <span style="min-width:135px; text-align:center; font-size:14px; font-weight:800; color:#f8fafc;">${esc(getPeriodHeading())}</span>
+                  <button type="button" id="tsCalNextBtn" style="width:32px; height:32px; border-radius:10px; background:#13192b; border:1px solid rgba(255,255,255,0.08); color:#cbd5e1; font-size:14px; cursor:pointer;">›</button>
+                  <button type="button" id="tsCalTodayBtn" title="Перейти к сегодняшнему дню" style="padding:6px 10px; border-radius:10px; background:#13192b; border:1px solid rgba(255,255,255,0.08); color:#94a3b8; font-size:11.5px; font-weight:700; cursor:pointer;">Сегодня</button>
+                </div>
+              </div>
+
+              <button type="button" id="tsCalAddLessonBtn" style="padding:10px 18px; border-radius:13px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 6px 20px rgba(99,102,241,0.36);">
+                + Добавить занятие
+              </button>
+            </div>
+
+            <!-- БАННЕР ПЕРЕНОСА ИЗ GOOGLE / ЯНДЕКС КАЛЕНДАРЯ -->
+            ${!cal.importBannerDismissed ? `
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; border-radius:18px; background:linear-gradient(135deg, rgba(99,102,241,0.12), #13192b); border:1px solid rgba(99,102,241,0.24);">
+                <div>
+                  <div style="font-size:14px; font-weight:800; color:#f8fafc;">Расписание уже есть в другом календаре?</div>
+                  <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Перенесём занятия из Google или Яндекса (.ics) за пару секунд</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <button type="button" id="tsCalImportIcsBtn" style="padding:9px 15px; border-radius:11px; background:#182036; border:1px solid rgba(99,102,241,0.35); color:#e2e8f0; font-size:12px; font-weight:700; cursor:pointer;">
+                    📆 Перенести из календаря
+                  </button>
+                  <button type="button" id="tsCalHideBannerBtn" title="Скрыть подсказку" style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.05); color:#64748b; cursor:pointer;">✕</button>
+                </div>
+                <input type="file" id="tsCalIcsFileInp" accept=".ics,text/calendar" style="display:none;">
+              </div>
+            ` : ''}
+
+            <!-- ОСНОВНАЯ СЕТКА КАЛЕНДАРЯ -->
+            ${bodyHtml}
+          </div>
+        `;
+
+        // Привязка событий календаря
+        container.querySelectorAll('[data-calview]').forEach((btn) => {
+          btn.onclick = () => {
+            cal.view = btn.dataset.calview;
+            renderScheduleWorkspace();
+          };
+        });
+
+        document.getElementById('tsCalPrevBtn')?.addEventListener('click', () => shiftPeriod(-1));
+        document.getElementById('tsCalNextBtn')?.addEventListener('click', () => shiftPeriod(1));
+        document.getElementById('tsCalTodayBtn')?.addEventListener('click', () => {
+          cal.cursorDate = new Date();
+          renderScheduleWorkspace();
+        });
+
+        document.getElementById('tsCalAddLessonBtn')?.addEventListener('click', () => openCreateLessonModal());
+
+        document.getElementById('tsCalImportIcsBtn')?.addEventListener('click', () => {
+          document.getElementById('tsCalIcsFileInp')?.click();
+        });
+        document.getElementById('tsCalIcsFileInp')?.addEventListener('change', (e) => {
+          handleIcsImport(e.target.files?.[0]);
+        });
+        document.getElementById('tsCalHideBannerBtn')?.addEventListener('click', () => {
+          cal.importBannerDismissed = true;
+          localStorage.setItem('ts_cal_import_hidden', '1');
+          renderScheduleWorkspace();
+        });
+
+        container.querySelectorAll('[data-lessonid]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const found = lessons.find((item) => String(item.id) === String(el.dataset.lessonid));
+            if (found) openLessonDetailsModal(found);
+          });
+        });
+
+        container.querySelectorAll('[data-calday]').forEach((cell) => {
+          cell.addEventListener('click', () => {
+            openCreateLessonModal(cell.dataset.calday);
+          });
+        });
+      }
+
+      // Перехватываем открытие вкладки schedule и обновление данных
+      if (typeof switchTutorTab === 'function') {
+        const _prevSwitchSchedule = switchTutorTab;
+        switchTutorTab = function(tab) {
+          _prevSwitchSchedule(tab);
+          if (tab === 'schedule') {
+            renderScheduleWorkspace();
+          }
+        };
+      }
+
+      if (typeof loadAllData === 'function') {
+        const _prevLoadAllData = loadAllData;
+        loadAllData = async function() {
+          await _prevLoadAllData();
+          const schedSec = document.getElementById('tutorTab-schedule');
+          if (schedSec && !schedSec.classList.contains('hidden')) {
+            renderScheduleWorkspace();
+          }
+        };
+      }
+
+      setTimeout(() => {
+        injectAutoHideSidebar();
+        renderScheduleWorkspace();
+      }, 1250);
+    })();
+
+
+
   
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
