@@ -6508,14 +6508,25 @@ print(count_paths(2, 24))  # Результат: 14</pre>
           const title = activeNote.title || 'Домашнее задание по заметке';
           const description = activeNote.content || '';
 
-          const { error } = await sb.from('homeworks').insert({
-            tutor_id: state.profile.id,
-            student_id: activeNote.student_id,
-            title,
-            description,
-            due_date: due,
-            status: 'assigned'
-          });
+          let { error } = await sb.from('lessons').insert({
+                tutor_id: state.profile.id,
+                student_id: studentId,
+                title,
+                scheduled_at: scheduledAt,
+                duration,
+                status: 'scheduled'
+              });
+
+              if (error && String(error.message || '').includes('duration')) {
+                const retry = await sb.from('lessons').insert({
+                  tutor_id: state.profile.id,
+                  student_id: studentId,
+                  title,
+                  scheduled_at: scheduledAt,
+                  status: 'scheduled'
+                });
+                error = retry.error;
+              }
 
           if (error) {
             alert('Не удалось создать ДЗ: ' + error.message);
