@@ -10719,7 +10719,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         });
       }
     })();
-// ==================== 1. ОТДЕЛЬНАЯ ВКЛАДКА «ВИДЕОЗВОНОК» (ПЕРЕД «ЧАТАМИ») + LIVE-ДОСКА ====================
+// ==================== 1. ОТДЕЛЬНАЯ ВКЛАДКА «ВИДЕОЗВОНОК» (СТАБИЛЬНАЯ, ПЕРЕД «ЧАТАМИ») + LIVE-ДОСКА ====================
     (function initVideoCallTabAndLiveBoard() {
       let activeLessonRoom = '';
 
@@ -10737,44 +10737,72 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         return activeLessonRoom;
       }
 
-      // 1. Вставляем кнопку «🎥 Видеозвонок» строго ПЕРЕД вкладкой «Чаты»
-      function injectVideoCallNavTab() {
-        const sampleBtn = document.querySelector('[data-tutor-tab], [onclick*="switchTutorTab"]');
+      // Создаём кнопку вкладки «🎥 Видеозвонок»
+      function buildVideoCallNavButton(sampleBtn) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'repNavCallTabBtn';
+        btn.dataset.tutorTab = 'videocall';
+        btn.className = (sampleBtn.className || '').replace(/bg-indigo-\S+|active|is-active/g, '').trim();
+        btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer;';
+        btn.innerHTML = `
+          <span style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:16px;">🎥</span>
+            <span>Видеозвонок</span>
+          </span>
+          <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800;">HD</span>
+        `;
+        btn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openVideoCallTab();
+        };
+        return btn;
+      }
+
+      // Мгновенно вставляем кнопку перед «Чатами» и защищаем её от перезаписи через MutationObserver
+      function ensureVideoCallNavTab() {
+        const sampleBtn = document.querySelector('[data-tutor-tab]:not(#repNavCallTabBtn), [onclick*="switchTutorTab"]');
         if (!sampleBtn || !sampleBtn.parentElement) return;
 
         const navContainer = sampleBtn.parentElement;
         let btn = document.getElementById('repNavCallTabBtn');
-
         if (!btn) {
-          btn = document.createElement('button');
-          btn.type = 'button';
-          btn.id = 'repNavCallTabBtn';
-          btn.dataset.tutorTab = 'videocall';
-          btn.className = sampleBtn.className.replace(/bg-indigo-\S+|active|is-active/g, '').trim();
-          btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer;';
-          btn.innerHTML = `
-            <span style="display:flex; align-items:center; gap:10px;">
-              <span style="font-size:16px;">🎥</span>
-              <span>Видеозвонок</span>
-            </span>
-            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800;">HD</span>
-          `;
-          btn.onclick = () => openVideoCallTab();
+          btn = buildVideoCallNavButton(sampleBtn);
         }
 
-        // Находим вкладку «Чаты» и ставим «Видеозвонок» прямо перед ней
-        const chatsNav = Array.from(navContainer.children).find((el) => /чат/i.test(el.textContent || ''));
+        // Если сейчас открыта вкладка видеозвонка — сохраняем активную подсветку
+        const vTab = document.getElementById('tutorTab-videocall');
+        if (vTab && !vTab.classList.contains('hidden')) {
+          btn.style.background = 'rgba(16, 185, 129, 0.16)';
+          btn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
+        }
+
+        // Ставим строго ПЕРЕД вкладкой «Чаты»
+        const chatsNav = Array.from(navContainer.children).find(
+          (el) => el !== btn && /чат/i.test(el.textContent || '')
+        );
         if (chatsNav) {
           if (chatsNav.previousElementSibling !== btn) {
             navContainer.insertBefore(btn, chatsNav);
           }
-        } else if (!btn.parentElement) {
+        } else if (btn.parentElement !== navContainer) {
           navContainer.appendChild(btn);
+        }
+
+        // Наблюдатель: как только любой скрипт сайта перерисует меню, сразу возвращаем кнопку в ту же миллисекунду
+        if (!navContainer.dataset.repVideoObserver) {
+          navContainer.dataset.repVideoObserver = '1';
+          const observer = new MutationObserver(() => {
+            if (!document.getElementById('repNavCallTabBtn')) {
+              ensureVideoCallNavTab();
+            }
+          });
+          observer.observe(navContainer, { childList: true });
         }
       }
 
-      // Скрываем / показываем лишние блоки рабочей области (например, 4 верхние карточки статистики),
-      // чтобы на вкладке «Видеозвонок» не висели элементы с прошлых вкладок
+      // Скрываем верхние карточки статистики и остальные вкладки, когда открыт «Видеозвонок»
       function toggleOtherWorkspaceBlocks(tabEl, hideOthers) {
         const parent = tabEl?.parentElement;
         if (!parent) return;
@@ -10814,25 +10842,27 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         const tabEl = ensureVideoCallTabContainer();
         if (!tabEl) return;
 
-        // Скрываем все соседние блоки и вкладки в рабочей области (включая верхние карточки статистики)
         toggleOtherWorkspaceBlocks(tabEl, true);
         tabEl.classList.remove('hidden');
 
-        // Подсвечиваем кнопку «Видеозвонок» в меню
         document.querySelectorAll('[data-tutor-tab], [onclick*="switchTutorTab"]').forEach((b) => {
           b.style.background = '';
           b.style.borderColor = '';
         });
+
         const navBtn = document.getElementById('repNavCallTabBtn');
         if (navBtn) {
           navBtn.style.background = 'rgba(16, 185, 129, 0.16)';
           navBtn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
         }
 
-        renderVideoCallRoom(tabEl, room);
+        // Не перерисовываем iframe заново, если та же комната уже открыта
+        if (tabEl.dataset.activeRoom !== room) {
+          tabEl.dataset.activeRoom = room;
+          renderVideoCallRoom(tabEl, room);
+        }
       }
 
-      // При переключении на любую другую вкладку — закрываем «Видеозвонок» и возвращаем скрытые блоки
       function cleanupVideoCallBeforeOtherTab() {
         const vTab = document.getElementById('tutorTab-videocall');
         if (vTab) {
@@ -10846,6 +10876,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         }
       }
 
+      // Перехват переключения вкладок
       if (typeof switchTutorTab === 'function' && !window._repVideoTabHooked) {
         window._repVideoTabHooked = true;
         const _origSwitch = switchTutorTab;
@@ -10855,7 +10886,6 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         };
       }
 
-      // Также следим за кликом по вкладке «Чаты» (у неё свой обработчик)
       document.addEventListener('click', (e) => {
         const clickedBtn = e.target.closest('[data-tutor-tab], [onclick*="switchTutorTab"]');
         if (clickedBtn && clickedBtn.id !== 'repNavCallTabBtn') {
@@ -11146,13 +11176,278 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         }, 900);
       }
 
-      setTimeout(injectVideoCallNavTab, 400);
+      // Мгновенная инициализация и подключение доски
+      ensureVideoCallNavTab();
+      document.addEventListener('DOMContentLoaded', ensureVideoCallNavTab);
+      setTimeout(ensureVideoCallNavTab, 250);
       setInterval(() => {
-        injectVideoCallNavTab();
+        ensureVideoCallNavTab();
         initRealtimeBoardSync();
-      }, 1000);
+      }, 1500);
     })();
-  
+// ==================== КАБИНЕТ РОДИТЕЛЯ (ПУБЛИЧНЫЙ ОТЧЁТ ПО ССЫЛКЕ — ИСПРАВЛЕННЫЙ ПОИСК ВКЛАДКИ) ====================
+    (function initParentReportModuleFixed() {
+      function encodeReportPayload(obj) {
+        return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+      }
+
+      function decodeReportPayload(str) {
+        try {
+          return JSON.parse(decodeURIComponent(escape(atob(str))));
+        } catch (_) {
+          return null;
+        }
+      }
+
+      // 1. Витрина отчёта для родителя, если открыта ссылка ?parent_report=...
+      async function checkAndRenderParentLanding() {
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('parent_report');
+        const snap = params.get('snap');
+        if (!token && !snap) return;
+
+        let reportData = snap ? decodeReportPayload(snap) : null;
+
+        if (token && typeof sb !== 'undefined' && sb) {
+          try {
+            const { data } = await sb
+              .from('parent_reports')
+              .select('*')
+              .eq('token', token)
+              .maybeSingle();
+            if (data) {
+              reportData = {
+                studentName: data.student_name,
+                subject: data.subject,
+                lessonsLeft: data.lessons_left,
+                lessonsDone: data.lessons_done,
+                avgScore: data.avg_score,
+                tutorNote: data.tutor_note
+              };
+            }
+          } catch (_) {}
+        }
+
+        if (!reportData) return;
+
+        document.body.innerHTML = `
+          <div style="min-height:100vh; background:#0b0f1c; color:#f8fafc; font-family:Inter,system-ui,sans-serif; padding:24px 16px; display:flex; justify-content:center; align-items:flex-start;">
+            <div style="width:100%; max-width:680px; display:flex; flex-direction:column; gap:18px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-radius:20px; background:#13192b; border:1px solid rgba(99,102,241,0.28);">
+                <div style="display:flex; align-items:center; gap:11px;">
+                  <div style="width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#8b5cf6); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:18px; color:#fff;">R</div>
+                  <div>
+                    <div style="font-size:16px; font-weight:900; color:#fff;">Repetitorium</div>
+                    <div style="font-size:11px; color:#94a3b8;">Отчёт об успеваемости для родителей</div>
+                  </div>
+                </div>
+                <span style="padding:5px 11px; border-radius:999px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.32); color:#6ee7b7; font-size:11.5px; font-weight:700;">Актуально</span>
+              </div>
+
+              <div style="padding:24px; border-radius:24px; background:linear-gradient(145deg,#151c31,#111626); border:1px solid rgba(255,255,255,0.08); box-shadow:0 18px 44px rgba(0,0,0,0.45);">
+                <div style="font-size:12px; color:#a5b4fc; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">Карточка ученика</div>
+                <div style="font-size:26px; font-weight:900; color:#ffffff; margin-top:4px;">${(reportData.studentName || 'Ученик').replace(/</g, '&lt;')}</div>
+                <div style="font-size:14px; color:#94a3b8; margin-top:4px;">Предмет: <strong style="color:#e2e8f0;">${(reportData.subject || 'Индивидуальные занятия').replace(/</g, '&lt;')}</strong></div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin-top:20px;">
+                  <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(99,102,241,0.25);">
+                    <div style="font-size:12px; color:#94a3b8;">Остаток по абонементу</div>
+                    <div style="font-size:24px; font-weight:900; color:${Number(reportData.lessonsLeft) <= 1 ? '#fbbf24' : '#34d399'}; margin-top:4px;">${Number(reportData.lessonsLeft || 0)} зан.</div>
+                  </div>
+                  <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(255,255,255,0.07);">
+                    <div style="font-size:12px; color:#94a3b8;">Проведено уроков</div>
+                    <div style="font-size:24px; font-weight:900; color:#ffffff; margin-top:4px;">${Number(reportData.lessonsDone || 0)} зан.</div>
+                  </div>
+                  <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(255,255,255,0.07);">
+                    <div style="font-size:12px; color:#94a3b8;">Успеваемость / Тесты</div>
+                    <div style="font-size:24px; font-weight:900; color:#818cf8; margin-top:4px;">${(reportData.avgScore || '4.9 / 5').replace(/</g, '&lt;')}</div>
+                  </div>
+                </div>
+
+                <div style="margin-top:18px; padding:16px 18px; border-radius:16px; background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.24);">
+                  <div style="font-size:12.5px; font-weight:800; color:#c7d2fe; margin-bottom:6px;">💬 Комментарий преподавателя:</div>
+                  <div style="font-size:13.5px; line-height:1.55; color:#e2e8f0; white-space:pre-wrap;">${(reportData.tutorNote || 'Занятия проходят по плану, материал усваивается уверенно.').replace(/</g, '&lt;')}</div>
+                </div>
+              </div>
+
+              <div style="text-align:center; font-size:12px; color:#64748b;">Сформировано на образовательной платформе Repetitorium</div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. Модальное окно создания ссылки для родителя
+      function openParentLinkGeneratorModal() {
+        const old = document.getElementById('repParentGenModal');
+        if (old) old.remove();
+
+        const students = (typeof state !== 'undefined' && Array.isArray(state.students)) ? state.students : [];
+
+        const modal = document.createElement('div');
+        modal.id = 'repParentGenModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(6,9,17,0.82); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:460px; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.38); box-shadow:0 24px 64px rgba(0,0,0,0.75); padding:24px; color:#f8fafc;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+              <div style="font-size:17px; font-weight:800;">👨‍👩‍👧 Ссылка прогресса для родителя</div>
+              <button type="button" id="repParentModalClose" style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:11px;">
+              ${students.length > 0 ? `
+                <div>
+                  <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Выберите ученика из списка</label>
+                  <select id="repParentStudentSelect" style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:10px 12px; font-size:13px; color:#fff; outline:none;">
+                    <option value="">— Ввести вручную —</option>
+                    ${students.map((s, idx) => `<option value="${idx}">${s.name || s.full_name || 'Ученик'}</option>`).join('')}
+                  </select>
+                </div>
+              ` : ''}
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div>
+                  <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Имя ученика</label>
+                  <input type="text" id="repParentStName" placeholder="Например: Артём" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 12px; font-size:13px; color:#fff; outline:none;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Предмет</label>
+                  <input type="text" id="repParentSubject" value="Математика (ОГЭ)" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 12px; font-size:13px; color:#fff; outline:none;">
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                <div>
+                  <label style="display:block; font-size:11.5px; color:#94a3b8; margin-bottom:4px;">Осталось зан.</label>
+                  <input type="number" id="repParentLeft" value="4" min="0" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 10px; font-size:13px; color:#fff; outline:none;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; color:#94a3b8; margin-bottom:4px;">Проведено</label>
+                  <input type="number" id="repParentDone" value="12" min="0" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 10px; font-size:13px; color:#fff; outline:none;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:11.5px; color:#94a3b8; margin-bottom:4px;">Средний балл</label>
+                  <input type="text" id="repParentScore" value="4.8 / 5" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 10px; font-size:13px; color:#fff; outline:none;">
+                </div>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Комментарий для родителей</label>
+                <textarea id="repParentNote" rows="3" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:11px; padding:9px 12px; font-size:12.5px; color:#fff; outline:none; resize:vertical;">Отлично разобрали квадратные уравнения и текстовые задачи. Рекомендую закрепить тему домашним тестом.</textarea>
+              </div>
+
+              <button type="button" id="repGenerateParentUrlBtn" style="margin-top:4px; width:100%; padding:11px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13.5px; font-weight:800; cursor:pointer;">
+                🔗 Сформировать и скопировать ссылку
+              </button>
+
+              <div id="repParentUrlResult" style="display:none; padding:10px 12px; border-radius:11px; background:#0f1526; border:1px solid rgba(16,185,129,0.35); font-size:11.5px; color:#6ee7b7; word-break:break-all;"></div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('repParentModalClose').onclick = () => modal.remove();
+
+        const sel = document.getElementById('repParentStudentSelect');
+        if (sel) {
+          sel.onchange = () => {
+            const st = students[Number(sel.value)];
+            if (!st) return;
+            document.getElementById('repParentStName').value = st.name || st.full_name || '';
+            if (st.subject) document.getElementById('repParentSubject').value = st.subject;
+            if (st.lessons_left !== undefined) document.getElementById('repParentLeft').value = st.lessons_left;
+          };
+        }
+
+        document.getElementById('repGenerateParentUrlBtn').onclick = async () => {
+          const payload = {
+            studentName: document.getElementById('repParentStName').value.trim() || 'Ученик',
+            subject: document.getElementById('repParentSubject').value.trim() || 'Индивидуальные занятия',
+            lessonsLeft: Number(document.getElementById('repParentLeft').value || 0),
+            lessonsDone: Number(document.getElementById('repParentDone').value || 0),
+            avgScore: document.getElementById('repParentScore').value.trim() || '5.0',
+            tutorNote: document.getElementById('repParentNote').value.trim()
+          };
+
+          const token = 'rep_' + Math.random().toString(36).slice(2, 10);
+          const snap = encodeReportPayload(payload);
+
+          if (typeof sb !== 'undefined' && sb && state?.user?.id) {
+            try {
+              await sb.from('parent_reports').upsert({
+                token,
+                tutor_id: state.user.id,
+                student_name: payload.studentName,
+                subject: payload.subject,
+                lessons_left: payload.lessonsLeft,
+                lessons_done: payload.lessonsDone,
+                avg_score: payload.avgScore,
+                tutor_note: payload.tutorNote
+              });
+            } catch (_) {}
+          }
+
+          const shareUrl = `${window.location.origin}${window.location.pathname}?parent_report=${token}&snap=${encodeURIComponent(snap)}`;
+          const resBox = document.getElementById('repParentUrlResult');
+          resBox.style.display = 'block';
+          resBox.innerHTML = `✅ Ссылка скопирована! Отправьте её родителю:<br><a href="${shareUrl}" target="_blank" style="color:#a5b4fc; text-decoration:underline;">${shareUrl}</a>`;
+
+          try {
+            await navigator.clipboard.writeText(shareUrl);
+            if (typeof showToast === 'function') showToast('Ссылка для родителя скопирована!');
+          } catch (_) {}
+        };
+      }
+
+      // 3. Универсальный поиск вкладки «Ученики» (по ID или по видимой секции с заголовком «Ученики»)
+      function findVisibleStudentsContainer() {
+        const direct = document.getElementById('tutorTab-students');
+        if (direct && !direct.classList.contains('hidden')) return direct;
+
+        // Ищем любую видимую вкладку кабинета
+        const visibleTabs = Array.from(document.querySelectorAll('[id^="tutorTab-"], [id^="tab-"]')).filter(
+          (el) => !el.classList.contains('hidden') && el.offsetParent !== null
+        );
+        for (const tab of visibleTabs) {
+          if (/ученики|абонемент/i.test(tab.id) || /ученики и абонементы|мои ученики/i.test(tab.textContent.slice(0, 250))) {
+            return tab;
+          }
+        }
+        return null;
+      }
+
+      function injectParentReportBanner() {
+        const studentsBox = findVisibleStudentsContainer();
+        if (!studentsBox) return;
+        if (studentsBox.querySelector('#repParentReportBanner')) return;
+
+        const bar = document.createElement('div');
+        bar.id = 'repParentReportBanner';
+        bar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; padding:14px 18px; border-radius:16px; background:linear-gradient(90deg, rgba(99,102,241,0.16), rgba(16,185,129,0.10)); border:1px solid rgba(99,102,241,0.34); font-family:Inter,system-ui,sans-serif;';
+
+        bar.innerHTML = `
+          <div style="display:flex; align-items:center; gap:11px;">
+            <span style="font-size:20px;">👨‍👩‍👧</span>
+            <div>
+              <div style="font-size:14px; font-weight:800; color:#ffffff;">Кабинет родителя без регистрации</div>
+              <div style="font-size:12px; color:#94a3b8;">Создайте персональную ссылку для мамы или папы с остатком уроков и успеваемостью</div>
+            </div>
+          </div>
+          <button type="button" id="repOpenParentModalBtn" style="padding:9px 16px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12.5px; font-weight:800; cursor:pointer; box-shadow:0 6px 18px rgba(99,102,241,0.32);">
+            🔗 Создать ссылку для родителя
+          </button>
+        `;
+
+        studentsBox.insertBefore(bar, studentsBox.firstChild);
+        document.getElementById('repOpenParentModalBtn').onclick = openParentLinkGeneratorModal;
+      }
+
+      checkAndRenderParentLanding();
+      injectParentReportBanner();
+      setInterval(injectParentReportBanner, 800);
+    })();
+
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
