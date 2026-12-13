@@ -11921,107 +11921,81 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       mountProWidgets();
       setInterval(mountProWidgets, 1100);
     })();
-// ==================== ФИКС ВКЛАДКИ «ЧАТЫ»: НАДЁЖНОЕ ОТКРЫТИЕ И ЯРКАЯ ФИРМЕННАЯ ПОДСВЕТКА ====================
-    (function fixChatsTabClickAndHighlight() {
-      // 1. Фирменный CSS для активной кнопки «Чаты» (яркий индиго-градиент + неоновое свечение как у Выплат)
-      function ensureChatsActiveStyles() {
-        if (document.getElementById('repChatsBrightHighlightStyle')) return;
-        const style = document.createElement('style');
-        style.id = 'repChatsBrightHighlightStyle';
-        style.textContent = `
+// ==================== КОРРЕКТНОЕ ПЕРЕКЛЮЧЕНИЕ МЕЖДУ «ЧАТАМИ» И «ВИДЕОЗВОНКОМ» ====================
+    (function fixChatsAndVideoSwitch() {
+      // 1. CSS-правило: когда открыт «Видеозвонок», скрываем его только при снятии класса rep-videocall-open
+      if (!document.getElementById('repChatsCleanSwitchStyle')) {
+        const st = document.createElement('style');
+        st.id = 'repChatsCleanSwitchStyle';
+        st.textContent = `
+          body:not(.rep-videocall-open) #tutorTab-videocall {
+            display: none !important;
+          }
           body.rep-chats-open #repNavChatBtn {
             background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
             border: 1px solid rgba(129, 140, 248, 0.55) !important;
             box-shadow: 0 0 22px rgba(99, 102, 241, 0.30) !important;
             color: #ffffff !important;
-            font-weight: 700 !important;
           }
-          body.rep-chats-open #repNavChatBtn ~ button,
-          body.rep-chats-open button:has(~ #repNavChatBtn) {
+          body.rep-chats-open button:not(#repNavChatBtn) {
             background: transparent !important;
             border-color: transparent !important;
             box-shadow: none !important;
-            color: #94a3b8 !important;
-            font-weight: 500 !important;
           }
         `;
-        document.head.appendChild(style);
+        document.head.appendChild(st);
       }
 
-      // 2. Принудительное открытие вкладки «Чаты»
-      function forceOpenChatsView() {
-        ensureChatsActiveStyles();
-
-        // Скрываем видеозвонок, если был открыт
-        document.body.classList.remove('rep-videocall-open');
-        const vTab = document.getElementById('tutorTab-videocall');
-        if (vTab) vTab.classList.add('hidden');
-
-        // Находим или создаём контейнер #tutorTab-chats
-        let chatsTab = document.getElementById('tutorTab-chats');
-        const anyTab = document.querySelector('[id^="tutorTab-"]');
-        const workspace = anyTab?.parentElement || document.querySelector('main');
-
-        if (!chatsTab && workspace) {
-          chatsTab = document.createElement('div');
-          chatsTab.id = 'tutorTab-chats';
-          chatsTab.style.cssText = 'width:100%; height:calc(100vh - 76px); min-height:560px; font-family:Inter,system-ui,sans-serif;';
-          workspace.appendChild(chatsTab);
-        }
-
-        if (!chatsTab || !chatsTab.parentElement) return;
-
-        // Скрываем все соседние вкладки (но оставляем 4 верхние карточки или плашку email, если они вне вкладок)
-        Array.from(chatsTab.parentElement.children).forEach((el) => {
-          if (el === chatsTab || el.id === 'repEmailVerifyBanner') return;
-          if (el.id && el.id.startsWith('tutorTab-')) {
-            el.classList.add('hidden');
-          }
-        });
-
-        chatsTab.classList.remove('hidden');
-        document.body.classList.add('rep-chats-open');
-
-        // Если внутри #tutorTab-chats ещё пусто — вызываем отрисовку или показываем резервный интерфейс чата
-        if (!chatsTab.innerHTML.trim()) {
-          const chatBtn = document.getElementById('repNavChatBtn');
-          if (chatBtn && typeof chatBtn._origChatRender === 'function') {
-            chatBtn._origChatRender();
-          }
-        }
-      }
-
-      // 3. Перехватываем клики по левому меню в фазе захвата, чтобы ни один чужой скрипт не блокировал «Чаты»
+      // 2. Слушаем клики в фазе всплытия (НЕ блокируя штатный обработчик чатов!)
       document.addEventListener('click', (e) => {
         const clicked = e.target.closest('button, a, [role="button"]');
         if (!clicked) return;
 
         const rect = clicked.getBoundingClientRect();
-        if (rect.left > 280) return;
+        if (rect.left > 280 || rect.top < 70) return;
 
-        const isChatsBtn = clicked.id === 'repNavChatBtn' || /Чаты/i.test((clicked.textContent || '').trim());
-
-        if (isChatsBtn) {
-          e.preventDefault();
-          e.stopPropagation();
-          forceOpenChatsView();
-        } else {
-          // При переходе на любую другую вкладку — снимаем подсветку с «Чатов» и прячем их контейнер
+        // Если нажали на «Видеозвонок»
+        if (clicked.id === 'repNavCallTabBtn') {
           document.body.classList.remove('rep-chats-open');
-          const chatsTab = document.getElementById('tutorTab-chats');
-          if (chatsTab) chatsTab.classList.add('hidden');
-          const chatBtn = document.getElementById('repNavChatBtn');
-          if (chatBtn) {
-            chatBtn.style.background = 'transparent';
-            chatBtn.style.border = '1px solid transparent';
-            chatBtn.style.boxShadow = 'none';
-            chatBtn.style.color = '#cbd5e1';
+          document.body.classList.add('rep-videocall-open');
+          const vTab = document.getElementById('tutorTab-videocall');
+          if (vTab) {
+            vTab.classList.remove('hidden');
+            vTab.style.display = 'flex';
+          }
+          return;
+        }
+
+        // Если нажали на любую другую вкладку — закрываем «Видеозвонок» и возвращаем скрытые блоки
+        document.body.classList.remove('rep-videocall-open');
+        const vTab = document.getElementById('tutorTab-videocall');
+        if (vTab) {
+          vTab.classList.add('hidden');
+          vTab.style.display = 'none';
+          if (vTab.parentElement) {
+            Array.from(vTab.parentElement.children).forEach((child) => {
+              if (child.dataset.hiddenByVideoCall === '1') {
+                delete child.dataset.hiddenByVideoCall;
+                child.classList.remove('hidden');
+              }
+            });
           }
         }
-      }, true);
 
-      ensureChatsActiveStyles();
+        // Управляем подсветкой именно «Чатов»
+        const isChatsBtn = clicked.id === 'repNavChatBtn' || /Чаты/i.test((clicked.textContent || '').trim());
+        if (isChatsBtn) {
+          document.body.classList.add('rep-chats-open');
+          // Если у кнопки чатов есть штатный switchTutorTab('chats') — вызываем его на случай, если он не сработал
+          if (typeof switchTutorTab === 'function' && document.getElementById('tutorTab-chats')) {
+            switchTutorTab('chats');
+          }
+        } else {
+          document.body.classList.remove('rep-chats-open');
+        }
+      });
     })();
+  
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
