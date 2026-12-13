@@ -11921,32 +11921,341 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       mountProWidgets();
       setInterval(mountProWidgets, 1100);
     })();
-// ==================== КОРРЕКТНОЕ ПЕРЕКЛЮЧЕНИЕ МЕЖДУ «ЧАТАМИ» И «ВИДЕОЗВОНКОМ» ====================
-    (function fixChatsAndVideoSwitch() {
-      // 1. CSS-правило: когда открыт «Видеозвонок», скрываем его только при снятии класса rep-videocall-open
-      if (!document.getElementById('repChatsCleanSwitchStyle')) {
+// ==================== ПОЛНОЦЕННАЯ ВКЛАДКА «ЧАТЫ LIVE» + ЧИСТОЕ ПЕРЕКЛЮЧЕНИЕ С «ВИДЕОЗВОНКОМ» ====================
+    (function initFullChatsTabAndSwitch() {
+      const CHATS_STORAGE_KEY = 'rep_tutor_chats_messages_v1';
+      const CHAT_WALLPAPER_KEY = 'rep_tutor_chat_wallpaper_v1';
+
+      const WALLPAPERS = [
+        { id: 'dark', name: 'Ночной индиго', bg: 'radial-gradient(circle at 20% 20%, rgba(99,102,241,0.14), transparent 55%), #0e1322' },
+        { id: 'emerald', name: 'Изумрудный градиент', bg: 'radial-gradient(circle at 80% 10%, rgba(16,185,129,0.14), transparent 55%), #0c171d' },
+        { id: 'cosmos', name: 'Глубокий космос', bg: 'radial-gradient(circle at 50% 50%, rgba(139,92,246,0.16), transparent 60%), #0b0d18' },
+        { id: 'grid', name: 'Тетрадная сетка', bg: 'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px), #0e1322', size: '24px 24px' }
+      ];
+
+      const QUICK_TEMPLATES = [
+        'Привет! Напоминаю, что наше занятие начнётся через 15 минут. Ссылка на видеозвонок и доску уже ждёт в кабинете 👋',
+        'Отличная работа на сегодняшнем уроке! Домашнее задание уже доступно в твоём личном кабинете 📚',
+        'Здравствуйте! Напоминаю об окончании текущего абонемента. Буду рад продлить занятия на следующий месяц 🙌'
+      ];
+
+      // 1. Строгий CSS для одиночной подсветки активной вкладки и скрытия неактивных
+      if (!document.getElementById('repStrictNavHighlightStyle')) {
         const st = document.createElement('style');
-        st.id = 'repChatsCleanSwitchStyle';
+        st.id = 'repStrictNavHighlightStyle';
         st.textContent = `
           body:not(.rep-videocall-open) #tutorTab-videocall {
             display: none !important;
           }
+          body:not(.rep-chats-open) #tutorTab-chats {
+            display: none !important;
+          }
+          body.rep-videocall-open #repNavCallTabBtn {
+            background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
+            border: 1px solid rgba(129, 140, 248, 0.55) !important;
+            box-shadow: 0 0 22px rgba(99, 102, 241, 0.28) !important;
+            color: #ffffff !important;
+          }
+          body.rep-videocall-open #repNavChatBtn,
+          body.rep-videocall-open button:not(#repNavCallTabBtn) {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+            color: #94a3b8 !important;
+          }
           body.rep-chats-open #repNavChatBtn {
             background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
             border: 1px solid rgba(129, 140, 248, 0.55) !important;
-            box-shadow: 0 0 22px rgba(99, 102, 241, 0.30) !important;
+            box-shadow: 0 0 22px rgba(99, 102, 241, 0.28) !important;
             color: #ffffff !important;
           }
+          body.rep-chats-open #repNavCallTabBtn,
           body.rep-chats-open button:not(#repNavChatBtn) {
             background: transparent !important;
             border-color: transparent !important;
             box-shadow: none !important;
+            color: #94a3b8 !important;
           }
         `;
         document.head.appendChild(st);
       }
 
-      // 2. Слушаем клики в фазе всплытия (НЕ блокируя штатный обработчик чатов!)
+      function getSavedMessages() {
+        try {
+          return JSON.parse(localStorage.getItem(CHATS_STORAGE_KEY) || '{}');
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveMessages(map) {
+        localStorage.setItem(CHATS_STORAGE_KEY, JSON.stringify(map));
+      }
+
+      function getDialogsList() {
+        const dialogs = [
+          { id: 'group_oge', name: 'Группа: Подготовка к ОГЭ', role: 'Общий чат группы', avatar: '👥', online: true },
+          { id: 'group_ege', name: 'Группа: Профильный ЕГЭ', role: 'Общий чат группы', avatar: '🚀', online: true }
+        ];
+
+        if (typeof state !== 'undefined' && Array.isArray(state.students)) {
+          state.students.forEach((st, i) => {
+            const name = st.name || st.full_name || st.email || `Ученик ${i + 1}`;
+            dialogs.push({
+              id: 'st_' + (st.id || i),
+              name,
+              role: st.subject || 'Индивидуальный ученик',
+              avatar: name.slice(0, 1).toUpperCase(),
+              online: true
+            });
+          });
+        }
+
+        // Подтягиваем также учеников из «Кошелька», если они добавлены там
+        try {
+          const wallets = JSON.parse(localStorage.getItem('rep_student_wallets_v1') || '[]');
+          wallets.forEach((w, idx) => {
+            if (!dialogs.some((d) => d.name.toLowerCase() === w.name.toLowerCase())) {
+              dialogs.push({
+                id: 'wl_' + idx,
+                name: w.name,
+                role: w.subject || 'Ученик',
+                avatar: w.name.slice(0, 1).toUpperCase(),
+                online: true
+              });
+            }
+          });
+        } catch (_) {}
+
+        if (dialogs.length === 2) {
+          dialogs.push({ id: 'demo_student', name: 'Артём (7 класс)', role: 'Математика', avatar: 'А', online: true });
+        }
+        return dialogs;
+      }
+
+      // 2. Отрисовка полноценного интерфейса мессенджера внутри #tutorTab-chats
+      function renderChatsInterface(container, selectedDialogId) {
+        const dialogs = getDialogsList();
+        const activeId = selectedDialogId || container.dataset.activeDialog || dialogs[0].id;
+        container.dataset.activeDialog = activeId;
+
+        const activeDialog = dialogs.find((d) => d.id === activeId) || dialogs[0];
+        const allMsgs = getSavedMessages();
+        if (!allMsgs[activeDialog.id]) {
+          allMsgs[activeDialog.id] = [
+            { sender: 'them', text: 'Здравствуйте! Готов к сегодняшнему занятию, жду ссылку на доску.', time: '16:40' },
+            { sender: 'me', text: 'Привет! Отлично, начинаем ровно по расписанию.', time: '16:42' }
+          ];
+          saveMessages(allMsgs);
+        }
+
+        const currentWallId = localStorage.getItem(CHAT_WALLPAPER_KEY) || 'dark';
+        const wall = WALLPAPERS.find((w) => w.id === currentWallId) || WALLPAPERS[0];
+
+        container.innerHTML = `
+          <div style="display:grid; grid-template-columns:280px 1fr; height:calc(100vh - 90px); min-height:540px; border-radius:22px; background:#121829; border:1px solid rgba(99,102,241,0.28); overflow:hidden; font-family:Inter,system-ui,sans-serif; box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+            
+            <!-- Левая колонка: список учеников и групп -->
+            <div style="border-right:1px solid rgba(255,255,255,0.07); background:#101524; display:flex; flex-direction:column;">
+              <div style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.07);">
+                <div style="font-size:15px; font-weight:800; color:#ffffff; display:flex; align-items:center; justify-content:space-between;">
+                  <span>💬 Чаты с учениками</span>
+                  <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.18); color:#6ee7b7; font-size:10.5px;">LIVE</span>
+                </div>
+                <input type="text" id="repChatFilterInput" placeholder="Поиск ученика или группы..." style="margin-top:10px; width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:8px 11px; font-size:12.5px; color:#fff; outline:none;">
+              </div>
+
+              <div id="repChatDialogsList" style="flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px;">
+                ${dialogs.map((d) => {
+                  const isSel = d.id === activeDialog.id;
+                  const lastMsg = (allMsgs[d.id] || []).slice(-1)[0];
+                  return `
+                    <button type="button" class="rep-chat-dialog-item" data-did="${d.id}" style="width:100%; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:13px; background:${isSel ? 'rgba(99,102,241,0.2)' : 'transparent'}; border:1px solid ${isSel ? 'rgba(129,140,248,0.4)' : 'transparent'}; text-align:left; cursor:pointer; transition:all 0.15s ease;">
+                      <div style="width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        ${d.avatar}
+                      </div>
+                      <div style="min-width:0; flex:1;">
+                        <div style="font-size:13px; font-weight:700; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${d.name.replace(/</g, '&lt;')}</div>
+                        <div style="font-size:11.5px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
+                          ${lastMsg ? lastMsg.text.replace(/</g, '&lt;') : d.role}
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Правая колонка: активная переписка -->
+            <div style="display:flex; flex-direction:column; background:${wall.bg}; ${wall.size ? `background-size:${wall.size};` : ''}">
+              
+              <!-- Шапка диалога + выбор обоев -->
+              <div style="padding:13px 18px; background:rgba(16,21,36,0.88); backdrop-filter:blur(8px); border-bottom:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">
+                    ${activeDialog.avatar}
+                  </div>
+                  <div>
+                    <div style="font-size:14px; font-weight:800; color:#ffffff;">${activeDialog.name.replace(/</g, '&lt;')}</div>
+                    <div style="font-size:11.5px; color:#6ee7b7;">● ${activeDialog.role}</div>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span style="font-size:11px; color:#94a3b8;">Фон:</span>
+                  ${WALLPAPERS.map((w) => `
+                    <button type="button" class="rep-wall-btn" data-wid="${w.id}" title="${w.name}" style="padding:4px 8px; border-radius:7px; background:${w.id === wall.id ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.06)'}; border:1px solid ${w.id === wall.id ? 'rgba(129,140,248,0.5)' : 'transparent'}; color:#e2e8f0; font-size:11px; cursor:pointer;">
+                      ${w.name.split(' ')[0]}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- Лента сообщений -->
+              <div id="repChatMessagesFeed" style="flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:10px;">
+                ${(allMsgs[activeDialog.id] || []).map((m) => {
+                  const isMe = m.sender === 'me';
+                  return `
+                    <div style="align-self:${isMe ? 'flex-end' : 'flex-start'}; max-width:74%; padding:10px 14px; border-radius:${isMe ? '16px 16px 4px 16px' : '16px 16px 16px 4px'}; background:${isMe ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : '#182036'}; border:1px solid ${isMe ? 'rgba(129,140,248,0.4)' : 'rgba(255,255,255,0.08)'}; color:#ffffff; font-size:13.5px; line-height:1.45; box-shadow:0 6px 18px rgba(0,0,0,0.22);">
+                      <div>${m.text.replace(/</g, '&lt;')}</div>
+                      <div style="font-size:10px; color:${isMe ? 'rgba(255,255,255,0.75)' : '#94a3b8'}; text-align:right; margin-top:4px;">${m.time}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Быстрые шаблоны для репетитора -->
+              <div style="padding:8px 14px; background:rgba(16,21,36,0.85); border-top:1px solid rgba(255,255,255,0.06); display:flex; gap:6px; overflow-x:auto;">
+                ${QUICK_TEMPLATES.map((tpl, i) => `
+                  <button type="button" class="rep-tpl-chip" data-tpl="${i}" style="padding:5px 10px; border-radius:999px; background:rgba(99,102,241,0.16); border:1px solid rgba(99,102,241,0.3); color:#c7d2fe; font-size:11px; white-space:nowrap; cursor:pointer;">
+                    ⚡ ${tpl.slice(0, 34)}...
+                  </button>
+                `).join('')}
+              </div>
+
+              <!-- Поле ввода -->
+              <form id="repChatSendForm" style="padding:12px 16px; background:#101524; border-top:1px solid rgba(255,255,255,0.08); display:flex; gap:10px;">
+                <input type="text" id="repChatMsgInput" placeholder="Напишите сообщение ученику..." autocomplete="off" style="flex:1; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:10px 14px; font-size:13.5px; color:#ffffff; outline:none;">
+                <button type="submit" style="padding:10px 18px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:13px; font-weight:800; cursor:pointer;">
+                  Отправить ➤
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+
+        // Прокрутка вниз к последнему сообщению
+        const feed = document.getElementById('repChatMessagesFeed');
+        if (feed) feed.scrollTop = feed.scrollHeight;
+
+        // Переключение диалогов
+        container.querySelectorAll('.rep-chat-dialog-item').forEach((btn) => {
+          btn.onclick = () => renderChatsInterface(container, btn.dataset.did);
+        });
+
+        // Поиск по диалогам
+        const filterInp = document.getElementById('repChatFilterInput');
+        if (filterInp) {
+          filterInp.oninput = () => {
+            const q = filterInp.value.trim().toLowerCase();
+            container.querySelectorAll('.rep-chat-dialog-item').forEach((item) => {
+              item.style.display = item.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+            });
+          };
+        }
+
+        // Смена обоев фона
+        container.querySelectorAll('.rep-wall-btn').forEach((btn) => {
+          btn.onclick = () => {
+            localStorage.setItem(CHAT_WALLPAPER_KEY, btn.dataset.wid);
+            renderChatsInterface(container, activeDialog.id);
+          };
+        });
+
+        // Вставка шаблона в поле ввода
+        container.querySelectorAll('.rep-tpl-chip').forEach((chip) => {
+          chip.onclick = () => {
+            const inp = document.getElementById('repChatMsgInput');
+            if (inp) {
+              inp.value = QUICK_TEMPLATES[Number(chip.dataset.tpl)] || '';
+              inp.focus();
+            }
+          };
+        });
+
+        // Отправка сообщения
+        const form = document.getElementById('repChatSendForm');
+        if (form) {
+          form.onsubmit = (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('repChatMsgInput');
+            const text = inp?.value.trim();
+            if (!text) return;
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const updated = getSavedMessages();
+            if (!updated[activeDialog.id]) updated[activeDialog.id] = [];
+            updated[activeDialog.id].push({ sender: 'me', text, time: timeStr });
+            saveMessages(updated);
+            renderChatsInterface(container, activeDialog.id);
+          };
+        }
+      }
+
+      // 3. Открытие вкладки «Чаты LIVE»
+      function openFullChatsTab() {
+        document.body.classList.remove('rep-videocall-open');
+        const vTab = document.getElementById('tutorTab-videocall');
+        if (vTab) {
+          vTab.classList.add('hidden');
+          vTab.style.display = 'none';
+        }
+
+        const anyTab = document.querySelector('[id^="tutorTab-"]');
+        const workspace = anyTab?.parentElement || document.querySelector('main');
+        if (!workspace) return;
+
+        let chatsTab = document.getElementById('tutorTab-chats');
+        if (!chatsTab) {
+          chatsTab = document.createElement('div');
+          chatsTab.id = 'tutorTab-chats';
+          workspace.appendChild(chatsTab);
+        }
+
+        // Скрываем все соседние блоки (включая верхние карточки статистики), оставляя только чистый чат
+        Array.from(workspace.children).forEach((child) => {
+          if (child === chatsTab || child.id === 'repEmailVerifyBanner') return;
+          if (!child.classList.contains('hidden')) {
+            child.dataset.hiddenByChats = '1';
+            child.classList.add('hidden');
+          }
+        });
+
+        chatsTab.classList.remove('hidden');
+        chatsTab.style.display = 'block';
+        document.body.classList.add('rep-chats-open');
+        renderChatsInterface(chatsTab);
+      }
+
+      function closeFullChatsTab() {
+        document.body.classList.remove('rep-chats-open');
+        const chatsTab = document.getElementById('tutorTab-chats');
+        if (chatsTab) {
+          chatsTab.classList.add('hidden');
+          chatsTab.style.display = 'none';
+          if (chatsTab.parentElement) {
+            Array.from(chatsTab.parentElement.children).forEach((child) => {
+              if (child.dataset.hiddenByChats === '1') {
+                delete child.dataset.hiddenByChats;
+                child.classList.remove('hidden');
+              }
+            });
+          }
+        }
+      }
+
+      // 4. Единый координатор переключения между «Видеозвонком», «Чатами» и остальными вкладками
       document.addEventListener('click', (e) => {
         const clicked = e.target.closest('button, a, [role="button"]');
         if (!clicked) return;
@@ -11954,19 +12263,24 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         const rect = clicked.getBoundingClientRect();
         if (rect.left > 280 || rect.top < 70) return;
 
-        // Если нажали на «Видеозвонок»
-        if (clicked.id === 'repNavCallTabBtn') {
-          document.body.classList.remove('rep-chats-open');
+        const isVideoBtn = clicked.id === 'repNavCallTabBtn';
+        const isChatsBtn = clicked.id === 'repNavChatBtn' || /Чаты/i.test((clicked.textContent || '').trim());
+
+        if (isVideoBtn) {
+          closeFullChatsTab();
           document.body.classList.add('rep-videocall-open');
-          const vTab = document.getElementById('tutorTab-videocall');
-          if (vTab) {
-            vTab.classList.remove('hidden');
-            vTab.style.display = 'flex';
-          }
           return;
         }
 
-        // Если нажали на любую другую вкладку — закрываем «Видеозвонок» и возвращаем скрытые блоки
+        if (isChatsBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          openFullChatsTab();
+          return;
+        }
+
+        // Нажата любая другая вкладка меню -> закрываем и Видеозвонок, и Чаты
+        closeFullChatsTab();
         document.body.classList.remove('rep-videocall-open');
         const vTab = document.getElementById('tutorTab-videocall');
         if (vTab) {
@@ -11981,19 +12295,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
             });
           }
         }
-
-        // Управляем подсветкой именно «Чатов»
-        const isChatsBtn = clicked.id === 'repNavChatBtn' || /Чаты/i.test((clicked.textContent || '').trim());
-        if (isChatsBtn) {
-          document.body.classList.add('rep-chats-open');
-          // Если у кнопки чатов есть штатный switchTutorTab('chats') — вызываем его на случай, если он не сработал
-          if (typeof switchTutorTab === 'function' && document.getElementById('tutorTab-chats')) {
-            switchTutorTab('chats');
-          }
-        } else {
-          document.body.classList.remove('rep-chats-open');
-        }
-      });
+      }, true);
     })();
   
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
