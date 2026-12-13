@@ -9423,6 +9423,287 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setInterval(renderAdminGrantCard, 800);
       setTimeout(renderAdminGrantCard, 1500);
     })();
+// ==================== АККОРДЕОН «ДОКУМЕНТЫ» В САЙДБАРЕ + ПРОКРУТКА ВКЛАДОК ====================
+    (function initSidebarDocsAccordion() {
+      const DOCS_CONTENT = {
+        privacy: {
+          title: 'Политика обработки персональных данных',
+          html: `
+            <p><strong>1. Общие положения</strong><br>
+            Настоящая Политика обработки персональных данных составлена в соответствии с требованиями Федерального закона от 27.07.2006 № 152-ФЗ «О персональных данных» и определяет порядок обработки и меры по обеспечению безопасности персональных данных пользователей платформы <strong>Repetitorium</strong> (далее — Оператор).</p>
+            <p><strong>2. Состав обрабатываемых данных</strong><br>
+            Оператор обрабатывает следующие данные Пользователя: фамилия, имя, адрес электронной почты (email), идентификатор аккаунта Telegram (при подключении бота), а также технические данные (IP-адрес, файлы cookie, параметры браузера) для обеспечения корректной работы сервиса.</p>
+            <p><strong>3. Цели обработки персональных данных</strong><br>
+            • Регистрация и аутентификация Пользователя в личном кабинете Repetitorium;<br>
+            • Предоставление доступа к функционалу расписания, интерактивной доски и трекера занятий;<br>
+            • Оформление платной подписки, направление уведомлений и фискальных чеков;<br>
+            • Оказание технической и клиентской поддержки.</p>
+            <p><strong>4. Хранение, защита и передача данных</strong><br>
+            Персональные данные хранятся на защищённых серверах с использованием шифрования (HTTPS/TLS) и не передаются третьим лицам, за исключением случаев, предусмотренных законодательством РФ, а также платёжным оператором (Robokassa) исключительно в объёме, необходимом для проведения оплаты.</p>
+            <p><strong>5. Контакты Оператора</strong><br>
+            По вопросам уточнения, блокирования или удаления персональных данных Пользователь может направить обращение на электронную почту: <strong>vdima3029@gmail.com</strong>.</p>
+          `
+        },
+        consent: {
+          title: 'Согласие на обработку персональных данных',
+          html: `
+            <p>Регистрируясь на веб-платформе <strong>Repetitorium</strong>, заполняя формы в личном кабинете или оформляя подписку, Пользователь свободно, своей волей и в своём интересе даёт конкретное, предметное, информированное, сознательное и однозначное согласие Оператору платформы <strong>Repetitorium</strong> (самозанятому Волкову Дмитрию, email: <strong>vdima3029@gmail.com</strong>) на обработку своих персональных данных.</p>
+            <p><strong>1. Перечень персональных данных, на обработку которых даётся согласие:</strong><br>
+            • Имя и фамилия (псевдоним), указанные при регистрации;<br>
+            • Адрес электронной почты (email);<br>
+            • Имя пользователя (username) и ID в мессенджере Telegram (при активации уведомлений);<br>
+            • Сведения о статусе подписки и истории платежей.</p>
+            <p><strong>2. Перечень действий с персональными данными:</strong><br>
+            Сбор, запись, систематизация, накопление, хранение, уточнение (обновление, изменение), извлечение, использование, обезличивание, блокирование, удаление и уничтожение персональных данных с использованием средств автоматизации.</p>
+            <p><strong>3. Срок действия и порядок отзыва согласия:</strong><br>
+            Согласие действует с момента регистрации на сайте до момента достижения целей обработки или до отзыва согласия Пользователем. Согласие может быть отозвано в любой момент путём направления письменного уведомления на адрес электронной почты <strong>vdima3029@gmail.com</strong>.</p>
+          `
+        },
+        terms: {
+          title: 'Пользовательское соглашение (Публичная оферта)',
+          html: `
+            <p><strong>1. Предмет соглашения</strong><br>
+            Настоящее Пользовательское соглашение (публичная оферта) регулирует отношения между плательщиком налога на профессиональный доход (самозанятым) <strong>Волковым Дмитрием</strong> (далее — Администрация) и пользователем веб-платформы <strong>Repetitorium</strong> (далее — Пользователь) по предоставлению доступа к онлайн-сервису для организации работы репетиторов.</p>
+            <p><strong>2. Тарифы и стоимость услуг</strong><br>
+            • <strong>Тариф «Базовый» — 0 ₽ / мес:</strong> учёт до 3 учеников, расписание занятий и интерактивная доска.<br>
+            • <strong>Тариф «С Telegram» — 490 ₽ / мес:</strong> безлимит учеников, автоматические уведомления в Telegram, мини-тесты ОГЭ/ЕГЭ, трекер абонементов и аналитика.<br>
+            • <strong>Тариф «Максимум» — 990 ₽ / мес:</strong> полный функционал платформы, приоритетная поддержка и ранний доступ к новым модулям.</p>
+            <p><strong>3. Порядок оплаты и активации доступа</strong><br>
+            Оплата подписки производится безналичным способом через платёжный сервис Robokassa (банковские карты МИР, Visa, Mastercard, СБП). Доступ к выбранному тарифу активируется автоматически сразу после подтверждения платежа на 30 календарных дней с формированием электронного чека ФНС «Мой налог».</p>
+            <p><strong>4. Условия отказа от услуги и возврата средств</strong><br>
+            Пользователь вправе отказаться от платной подписки и запросить возврат денежных средств за неиспользованные полные дни оплаченного периода, написав в службу поддержки на <strong>vdima3029@gmail.com</strong>. Возврат производится в течение 3–5 рабочих дней на ту же карту или счёт, с которых была совершена оплата.</p>
+          `
+        }
+      };
+
+      // 1. Стили: увеличенные отступы между вкладками, плавный скролл сайдбара и дизайн блока «Документы»
+      function injectDocsStyles() {
+        if (document.getElementById('repSidebarDocsStyles')) return;
+        const style = document.createElement('style');
+        style.id = 'repSidebarDocsStyles';
+        style.textContent = `
+          /* Плавная прокрутка вверх/вниз в боковом меню */
+          #tutorSidebar, aside[id*="Sidebar"], .sidebar-nav-scroll {
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(99, 102, 241, 0.35) transparent;
+          }
+          #tutorSidebar::-webkit-scrollbar,
+          aside[id*="Sidebar"]::-webkit-scrollbar,
+          .sidebar-nav-scroll::-webkit-scrollbar {
+            width: 5px;
+          }
+          #tutorSidebar::-webkit-scrollbar-thumb,
+          aside[id*="Sidebar"]::-webkit-scrollbar-thumb,
+          .sidebar-nav-scroll::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.35);
+            border-radius: 999px;
+          }
+
+          /* Увеличиваем расстояние между вкладками навигации */
+          .rep-nav-spaced {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 10px !important;
+          }
+          .rep-nav-spaced > button,
+          .rep-nav-spaced > a {
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+            padding-top: 11px !important;
+            padding-bottom: 11px !important;
+          }
+
+          /* Блок «Документы» снизу сайдбара в фирменном стиле Repetitorium */
+          #repSidebarDocsWidget {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            font-family: Inter, system-ui, sans-serif;
+            flex-shrink: 0;
+          }
+          #repDocsAccordionToggle {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: transparent;
+            color: #cbd5e1;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.18s ease, color 0.18s ease;
+          }
+          #repDocsAccordionToggle:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: #ffffff;
+          }
+          #repDocsAccordionArrow {
+            font-size: 10px;
+            color: #94a3b8;
+            transition: transform 0.22s ease;
+          }
+          #repSidebarDocsWidget.is-collapsed #repDocsAccordionArrow {
+            transform: rotate(180deg);
+          }
+          #repDocsAccordionBody {
+            margin-top: 6px;
+            margin-left: 10px;
+            padding-left: 10px;
+            border-left: 1.5px solid rgba(99, 102, 241, 0.28);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow: hidden;
+            transition: max-height 0.25s ease, opacity 0.2s ease;
+          }
+          #repSidebarDocsWidget.is-collapsed #repDocsAccordionBody {
+            display: none;
+          }
+          .rep-doc-subitem {
+            width: 100%;
+            text-align: left;
+            padding: 10px 12px;
+            border-radius: 12px;
+            font-size: 12.5px;
+            line-height: 1.38;
+            font-weight: 500;
+            color: #94a3b8;
+            background: transparent;
+            cursor: pointer;
+            transition: all 0.18s ease;
+          }
+          .rep-doc-subitem:hover {
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.05);
+          }
+          .rep-doc-subitem.is-active {
+            background: rgba(99, 102, 241, 0.18);
+            color: #a5b4fc;
+            font-weight: 600;
+            box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.34);
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      // 2. Модальное окно просмотра выбранного документа
+      function openDocReaderModal(docKey) {
+        const doc = DOCS_CONTENT[docKey];
+        if (!doc) return;
+
+        document.querySelectorAll('.rep-doc-subitem').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.docKey === docKey);
+        });
+
+        let modal = document.getElementById('repDocReaderModal');
+        if (modal) modal.remove();
+
+        modal = document.createElement('div');
+        modal.id = 'repDocReaderModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(6, 9, 17, 0.82); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:650px; max-height:84vh; display:flex; flex-direction:column; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.34); box-shadow:0 24px 64px rgba(0,0,0,0.75); overflow:hidden;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px 24px; border-bottom:1px solid rgba(255,255,255,0.08); background:#161d31;">
+              <div style="font-size:16.5px; font-weight:800; color:#ffffff; line-height:1.3;">${doc.title}</div>
+              <button type="button" id="repCloseDocReaderBtn" style="width:32px; height:32px; flex-shrink:0; border-radius:10px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer; font-size:14px;">✕</button>
+            </div>
+            <div style="padding:22px 24px; overflow-y:auto; color:#cbd5e1; font-size:13px; line-height:1.65; display:flex; flex-direction:column; gap:12px;">
+              ${doc.html}
+            </div>
+            <div style="padding:14px 24px; border-top:1px solid rgba(255,255,255,0.07); background:#101524; display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#64748b;">
+              <span>Repetitorium • Актуальная редакция 2026</span>
+              <button type="button" id="repConfirmDocReaderBtn" style="padding:8px 16px; border-radius:10px; background:#6366f1; color:#ffffff; font-weight:700; font-size:12px; cursor:pointer;">Понятно</button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const closeModal = () => modal.remove();
+        modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+        document.getElementById('repCloseDocReaderBtn').onclick = closeModal;
+        document.getElementById('repConfirmDocReaderBtn').onclick = closeModal;
+      }
+
+      // 3. Встраивание аккордеона «Документы» вниз боковой панели
+      function mountDocsInSidebar() {
+        injectDocsStyles();
+
+        // Находим контейнер со вкладками репетитора (кнопками навигации)
+        const sampleTabBtn = document.querySelector('[data-tutor-tab], [onclick*="switchTutorTab"]');
+        if (!sampleTabBtn) return;
+
+        const navContainer = sampleTabBtn.parentElement;
+        if (navContainer && !navContainer.classList.contains('rep-nav-spaced')) {
+          navContainer.classList.add('rep-nav-spaced');
+        }
+
+        // Находим сам сайдбар или прокручиваемую область внутри него
+        const sidebarEl = document.getElementById('tutorSidebar')
+          || sampleTabBtn.closest('aside')
+          || navContainer?.parentElement;
+        if (!sidebarEl) return;
+
+        sidebarEl.classList.add('sidebar-nav-scroll');
+
+        // Если старый нижний футер был добавлен ранее, скрываем его, чтобы не дублировать
+        const oldFooter = document.getElementById('repLegalFooter');
+        if (oldFooter) oldFooter.style.display = 'none';
+
+        if (document.getElementById('repSidebarDocsWidget')) return;
+
+        const widget = document.createElement('div');
+        widget.id = 'repSidebarDocsWidget';
+        widget.innerHTML = `
+          <button type="button" id="repDocsAccordionToggle" aria-expanded="true">
+            <span>Документы</span>
+            <span id="repDocsAccordionArrow">▲</span>
+          </button>
+          <div id="repDocsAccordionBody">
+            <button type="button" class="rep-doc-subitem is-active" data-doc-key="privacy">
+              Политика обработки персональных данных
+            </button>
+            <button type="button" class="rep-doc-subitem" data-doc-key="consent">
+              Согласие на обработку персональных данных
+            </button>
+            <button type="button" class="rep-doc-subitem" data-doc-key="terms">
+              Пользовательское соглашение
+            </button>
+          </div>
+        `;
+
+        // Вставляем сразу после списка основных вкладок в нижней части сайдбара
+        if (navContainer && navContainer.parentElement) {
+          navContainer.parentElement.insertBefore(widget, navContainer.nextSibling);
+        } else {
+          sidebarEl.appendChild(widget);
+        }
+
+        // Сворачивание / разворачивание по клику на «Документы»
+        document.getElementById('repDocsAccordionToggle').onclick = () => {
+          const collapsed = widget.classList.toggle('is-collapsed');
+          document.getElementById('repDocsAccordionToggle').setAttribute('aria-expanded', String(!collapsed));
+          // При раскрытии плавно прокручиваем сайдбар вниз, чтобы сразу были видны все 3 пункта
+          if (!collapsed) {
+            setTimeout(() => {
+              sidebarEl.scrollTo({ top: sidebarEl.scrollHeight, behavior: 'smooth' });
+            }, 60);
+          }
+        };
+
+        // Открытие документа по клику на подпункт
+        widget.querySelectorAll('.rep-doc-subitem').forEach((btn) => {
+          btn.onclick = () => openDocReaderModal(btn.dataset.docKey);
+        });
+      }
+
+      setTimeout(mountDocsInSidebar, 400);
+      setInterval(mountDocsInSidebar, 1500);
+    })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
