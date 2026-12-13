@@ -10719,472 +10719,6 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         });
       }
     })();
-// ==================== 1. ОТДЕЛЬНАЯ ВКЛАДКА «ВИДЕОЗВОНОК» (СТАБИЛЬНАЯ, ПЕРЕД «ЧАТАМИ») + LIVE-ДОСКА ====================
-    (function initVideoCallTabAndLiveBoard() {
-      let activeLessonRoom = '';
-
-      function getLessonRoomId() {
-        const params = new URLSearchParams(window.location.search);
-        const fromUrl = params.get('lesson_room') || params.get('call_room');
-        if (fromUrl) return fromUrl.replace(/[^a-zA-Z0-9_-]/g, '');
-
-        if (!activeLessonRoom) {
-          const uid = (typeof state !== 'undefined' && state.user?.id)
-            ? state.user.id.slice(0, 8)
-            : 'rep';
-          activeLessonRoom = `RepetitoriumLive_${uid}_${Math.floor(1000 + Math.random() * 9000)}`;
-        }
-        return activeLessonRoom;
-      }
-
-      // Создаём кнопку вкладки «🎥 Видеозвонок»
-      function buildVideoCallNavButton(sampleBtn) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'repNavCallTabBtn';
-        btn.dataset.tutorTab = 'videocall';
-        btn.className = (sampleBtn.className || '').replace(/bg-indigo-\S+|active|is-active/g, '').trim();
-        btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer;';
-        btn.innerHTML = `
-          <span style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:16px;">🎥</span>
-            <span>Видеозвонок</span>
-          </span>
-          <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800;">HD</span>
-        `;
-        btn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openVideoCallTab();
-        };
-        return btn;
-      }
-
-      // Мгновенно вставляем кнопку перед «Чатами» и защищаем её от перезаписи через MutationObserver
-      function ensureVideoCallNavTab() {
-        const sampleBtn = document.querySelector('[data-tutor-tab]:not(#repNavCallTabBtn), [onclick*="switchTutorTab"]');
-        if (!sampleBtn || !sampleBtn.parentElement) return;
-
-        const navContainer = sampleBtn.parentElement;
-        let btn = document.getElementById('repNavCallTabBtn');
-        if (!btn) {
-          btn = buildVideoCallNavButton(sampleBtn);
-        }
-
-        // Если сейчас открыта вкладка видеозвонка — сохраняем активную подсветку
-        const vTab = document.getElementById('tutorTab-videocall');
-        if (vTab && !vTab.classList.contains('hidden')) {
-          btn.style.background = 'rgba(16, 185, 129, 0.16)';
-          btn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
-        }
-
-        // Ставим строго ПЕРЕД вкладкой «Чаты»
-        const chatsNav = Array.from(navContainer.children).find(
-          (el) => el !== btn && /чат/i.test(el.textContent || '')
-        );
-        if (chatsNav) {
-          if (chatsNav.previousElementSibling !== btn) {
-            navContainer.insertBefore(btn, chatsNav);
-          }
-        } else if (btn.parentElement !== navContainer) {
-          navContainer.appendChild(btn);
-        }
-
-        // Наблюдатель: как только любой скрипт сайта перерисует меню, сразу возвращаем кнопку в ту же миллисекунду
-        if (!navContainer.dataset.repVideoObserver) {
-          navContainer.dataset.repVideoObserver = '1';
-          const observer = new MutationObserver(() => {
-            if (!document.getElementById('repNavCallTabBtn')) {
-              ensureVideoCallNavTab();
-            }
-          });
-          observer.observe(navContainer, { childList: true });
-        }
-      }
-
-      // Скрываем верхние карточки статистики и остальные вкладки, когда открыт «Видеозвонок»
-      function toggleOtherWorkspaceBlocks(tabEl, hideOthers) {
-        const parent = tabEl?.parentElement;
-        if (!parent) return;
-
-        Array.from(parent.children).forEach((child) => {
-          if (child === tabEl || child.id === 'repEmailVerifyBanner') return;
-          if (hideOthers) {
-            if (!child.classList.contains('hidden')) {
-              child.dataset.hiddenByVideoCall = '1';
-              child.classList.add('hidden');
-            }
-          } else if (child.dataset.hiddenByVideoCall === '1') {
-            delete child.dataset.hiddenByVideoCall;
-            child.classList.remove('hidden');
-          }
-        });
-      }
-
-      function ensureVideoCallTabContainer() {
-        let tabEl = document.getElementById('tutorTab-videocall');
-        if (tabEl) return tabEl;
-
-        const anyTab = document.querySelector('[id^="tutorTab-"]');
-        if (!anyTab || !anyTab.parentElement) return null;
-
-        tabEl = document.createElement('div');
-        tabEl.id = 'tutorTab-videocall';
-        tabEl.className = 'hidden';
-        tabEl.style.cssText = 'width:100%; height:calc(100vh - 64px); min-height:620px; font-family:Inter,system-ui,sans-serif; display:flex; flex-direction:column; gap:12px;';
-        anyTab.parentElement.appendChild(tabEl);
-        return tabEl;
-      }
-
-      function openVideoCallTab(customRoom) {
-        if (customRoom) activeLessonRoom = customRoom;
-        const room = getLessonRoomId();
-        const tabEl = ensureVideoCallTabContainer();
-        if (!tabEl) return;
-
-        toggleOtherWorkspaceBlocks(tabEl, true);
-        tabEl.classList.remove('hidden');
-
-        document.querySelectorAll('[data-tutor-tab], [onclick*="switchTutorTab"]').forEach((b) => {
-          b.style.background = '';
-          b.style.borderColor = '';
-        });
-
-        const navBtn = document.getElementById('repNavCallTabBtn');
-        if (navBtn) {
-          navBtn.style.background = 'rgba(16, 185, 129, 0.16)';
-          navBtn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
-        }
-
-        // Не перерисовываем iframe заново, если та же комната уже открыта
-        if (tabEl.dataset.activeRoom !== room) {
-          tabEl.dataset.activeRoom = room;
-          renderVideoCallRoom(tabEl, room);
-        }
-      }
-
-      function cleanupVideoCallBeforeOtherTab() {
-        const vTab = document.getElementById('tutorTab-videocall');
-        if (vTab) {
-          toggleOtherWorkspaceBlocks(vTab, false);
-          vTab.classList.add('hidden');
-        }
-        const navBtn = document.getElementById('repNavCallTabBtn');
-        if (navBtn) {
-          navBtn.style.background = '';
-          navBtn.style.border = '';
-        }
-      }
-
-      // Перехват переключения вкладок
-      if (typeof switchTutorTab === 'function' && !window._repVideoTabHooked) {
-        window._repVideoTabHooked = true;
-        const _origSwitch = switchTutorTab;
-        switchTutorTab = function (tabName) {
-          cleanupVideoCallBeforeOtherTab();
-          _origSwitch(tabName);
-        };
-      }
-
-      document.addEventListener('click', (e) => {
-        const clickedBtn = e.target.closest('[data-tutor-tab], [onclick*="switchTutorTab"]');
-        if (clickedBtn && clickedBtn.id !== 'repNavCallTabBtn') {
-          cleanupVideoCallBeforeOtherTab();
-        }
-      }, true);
-
-      function renderVideoCallRoom(container, roomName) {
-        const userName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Преподаватель';
-        const inviteLink = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(roomName)}`;
-
-        const jitsiSrc = `https://meet.jit.si/${encodeURIComponent(roomName)}`
-          + `#userInfo.displayName="${encodeURIComponent(userName)}"`
-          + `&config.prejoinPageEnabled=false`
-          + `&config.startWithAudioMuted=false`
-          + `&config.startWithVideoMuted=false`
-          + `&config.disableDeepLinking=true`
-          + `&interfaceConfig.SHOW_JITSI_WATERMARK=false`
-          + `&interfaceConfig.SHOW_WATERMARK_FOR_GUESTS=false`
-          + `&interfaceConfig.TOOLBAR_BUTTONS=["microphone","camera","desktop","fullscreen","hangup","chat","raisehand","tileview","settings"]`;
-
-        container.innerHTML = `
-          <div style="padding:14px 20px; border-radius:20px; background:#13192b; border:1px solid rgba(99,102,241,0.28); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-              <div style="width:40px; height:40px; border-radius:12px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); display:flex; align-items:center; justify-content:center; font-size:20px;">🎥</div>
-              <div>
-                <div style="font-size:15px; font-weight:800; color:#ffffff; display:flex; align-items:center; gap:8px;">
-                  Видеокомната урока
-                  <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:11px; font-weight:700;">● Эфир готов</span>
-                </div>
-                <div style="font-size:12px; color:#94a3b8;">Камера, микрофон и демонстрация экрана (как в Zoom / Телемост)</div>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-              <button type="button" id="repCopyLessonInviteBtn" style="padding:9px 14px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12.5px; font-weight:800; cursor:pointer; box-shadow:0 6px 18px rgba(99,102,241,0.32);">
-                🔗 Пригласить ученика (ссылка на урок + доску)
-              </button>
-              <button type="button" id="repSwitchToLiveBoardBtn" style="padding:9px 14px; border-radius:11px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">
-                ✏️ Перейти на общую доску
-              </button>
-            </div>
-          </div>
-
-          <div style="padding:10px 16px; border-radius:14px; background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.25); font-size:12px; color:#c7d2fe; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <span>💡 Чтобы показать экран ученику: нажмите значок <strong>монитора со стрелкой («Поделиться экраном»)</strong> на нижней панели окна звонка ниже.</span>
-            <span style="color:#94a3b8;">Комната: <strong>${roomName}</strong></span>
-          </div>
-
-          <div style="flex:1; width:100%; border-radius:22px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#0b0f1c; box-shadow:0 18px 44px rgba(0,0,0,0.45);">
-            <iframe
-              src="${jitsiSrc}"
-              allow="camera *; microphone *; display-capture *; fullscreen *; autoplay *; clipboard-write *"
-              allowfullscreen
-              style="width:100%; height:100%; border:0;"
-            ></iframe>
-          </div>
-        `;
-
-        document.getElementById('repCopyLessonInviteBtn').onclick = async () => {
-          try {
-            await navigator.clipboard.writeText(inviteLink);
-            if (typeof showToast === 'function') {
-              showToast('Ссылка на видеоурок и общую доску скопирована! Отправьте её ученику.');
-            }
-          } catch (_) {
-            prompt('Скопируйте ссылку для ученика:', inviteLink);
-          }
-        };
-
-        document.getElementById('repSwitchToLiveBoardBtn').onclick = () => {
-          cleanupVideoCallBeforeOtherTab();
-          const boardBtn = document.querySelector('[data-tutor-tab="board"], [data-tutor-tab="whiteboard"]');
-          if (boardBtn) boardBtn.click();
-          else if (typeof switchTutorTab === 'function') switchTutorTab('board');
-        };
-      }
-
-      // Совместная интерактивная доска (Supabase Realtime Broadcast)
-      let boardChannel = null;
-      let attachedCanvas = null;
-
-      function initRealtimeBoardSync() {
-        if (typeof sb === 'undefined' || !sb?.channel) return;
-
-        const boardTab = document.getElementById('tutorTab-board') || document.getElementById('tutorTab-whiteboard');
-        if (!boardTab) return;
-
-        const canvas = boardTab.querySelector('canvas');
-        if (!canvas || canvas === attachedCanvas) return;
-        attachedCanvas = canvas;
-
-        const room = getLessonRoomId();
-        const myName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Собеседник';
-        const myClientId = 'u_' + Math.random().toString(36).slice(2, 9);
-
-        if (!document.getElementById('repLiveBoardSyncBadge')) {
-          const syncBar = document.createElement('div');
-          syncBar.id = 'repLiveBoardSyncBadge';
-          syncBar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:10px 16px; border-radius:14px; background:linear-gradient(90deg, rgba(16,185,129,0.14), rgba(99,102,241,0.12)); border:1px solid rgba(16,185,129,0.32); font-family:Inter,system-ui,sans-serif;';
-          syncBar.innerHTML = `
-            <div style="display:flex; align-items:center; gap:9px;">
-              <span style="width:9px; height:9px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
-              <span style="font-size:13px; font-weight:700; color:#e2e8f0;">Совместная доска активна: вы и ученик видите записи друг друга мгновенно</span>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <button type="button" id="repBoardCopySyncLinkBtn" style="padding:6px 12px; border-radius:9px; background:rgba(99,102,241,0.22); border:1px solid rgba(99,102,241,0.4); color:#c7d2fe; font-size:12px; font-weight:700; cursor:pointer;">
-                🔗 Ссылка на эту доску для ученика
-              </button>
-              <button type="button" id="repBoardGoCallBtn" style="padding:6px 12px; border-radius:9px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.38); color:#6ee7b7; font-size:12px; font-weight:700; cursor:pointer;">
-                🎥 Открыть видеозвонок
-              </button>
-            </div>
-          `;
-          boardTab.insertBefore(syncBar, boardTab.firstChild);
-
-          document.getElementById('repBoardCopySyncLinkBtn').onclick = async () => {
-            const url = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(room)}&open_board=1`;
-            try {
-              await navigator.clipboard.writeText(url);
-              if (typeof showToast === 'function') showToast('Ссылка на совместную доску скопирована!');
-            } catch (_) {
-              prompt('Скопируйте ссылку на доску для ученика:', url);
-            }
-          };
-
-          document.getElementById('repBoardGoCallBtn').onclick = () => openVideoCallTab(room);
-        }
-
-        const parentPos = canvas.parentElement;
-        if (parentPos && getComputedStyle(parentPos).position === 'static') {
-          parentPos.style.position = 'relative';
-        }
-        let remoteCursor = document.getElementById('repRemoteBoardCursor');
-        if (!remoteCursor && parentPos) {
-          remoteCursor = document.createElement('div');
-          remoteCursor.id = 'repRemoteBoardCursor';
-          remoteCursor.style.cssText = 'position:absolute; pointer-events:none; z-index:50; display:none; transform:translate(-2px,-2px); transition:left 0.06s linear, top 0.06s linear;';
-          remoteCursor.innerHTML = `
-            <div style="width:12px; height:12px; border-radius:50%; background:#10b981; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.5);"></div>
-            <div id="repRemoteCursorLabel" style="margin-top:3px; padding:2px 7px; border-radius:6px; background:#10b981; color:#052e16; font-size:10.5px; font-weight:800; white-space:nowrap;">Ученик</div>
-          `;
-          parentPos.appendChild(remoteCursor);
-        }
-
-        if (boardChannel) {
-          try { sb.removeChannel(boardChannel); } catch (_) {}
-        }
-
-        boardChannel = sb.channel(`live_board_${room}`, {
-          config: { broadcast: { self: false } }
-        });
-
-        const ctx = canvas.getContext('2d');
-        let isDrawingLocal = false;
-        let lastNormX = 0;
-        let lastNormY = 0;
-        let lastCursorSent = 0;
-
-        boardChannel
-          .on('broadcast', { event: 'stroke' }, ({ payload }) => {
-            if (!payload || payload.sender === myClientId || !ctx) return;
-            const x1 = payload.x1 * canvas.width;
-            const y1 = payload.y1 * canvas.height;
-            const x2 = payload.x2 * canvas.width;
-            const y2 = payload.y2 * canvas.height;
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.strokeStyle = payload.color || '#818cf8';
-            ctx.lineWidth = payload.width || 3;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            if (payload.isEraser) {
-              ctx.globalCompositeOperation = 'destination-out';
-              ctx.lineWidth = (payload.width || 16) * 1.4;
-            }
-            ctx.stroke();
-            ctx.restore();
-          })
-          .on('broadcast', { event: 'cursor' }, ({ payload }) => {
-            if (!payload || payload.sender === myClientId || !remoteCursor) return;
-            const rect = canvas.getBoundingClientRect();
-            remoteCursor.style.display = 'block';
-            remoteCursor.style.left = (payload.x * rect.width) + 'px';
-            remoteCursor.style.top = (payload.y * rect.height) + 'px';
-            const lbl = document.getElementById('repRemoteCursorLabel');
-            if (lbl && payload.name) lbl.textContent = payload.name;
-          })
-          .on('broadcast', { event: 'clear' }, ({ payload }) => {
-            if (!payload || payload.sender === myClientId || !ctx) return;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-          })
-          .subscribe();
-
-        function getNormalizedCoords(e) {
-          const rect = canvas.getBoundingClientRect();
-          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-          return {
-            nx: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
-            ny: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
-          };
-        }
-
-        const onStart = (e) => {
-          isDrawingLocal = true;
-          const { nx, ny } = getNormalizedCoords(e);
-          lastNormX = nx;
-          lastNormY = ny;
-        };
-
-        const onMove = (e) => {
-          const { nx, ny } = getNormalizedCoords(e);
-          const now = Date.now();
-
-          if (now - lastCursorSent > 50) {
-            lastCursorSent = now;
-            boardChannel.send({
-              type: 'broadcast',
-              event: 'cursor',
-              payload: { sender: myClientId, name: myName, x: nx, y: ny }
-            });
-          }
-
-          if (!isDrawingLocal) return;
-
-          const currentStrokeColor = ctx?.strokeStyle && typeof ctx.strokeStyle === 'string'
-            ? ctx.strokeStyle
-            : '#818cf8';
-          const currentLineWidth = ctx?.lineWidth || 3;
-          const isEraser = ctx?.globalCompositeOperation === 'destination-out';
-
-          boardChannel.send({
-            type: 'broadcast',
-            event: 'stroke',
-            payload: {
-              sender: myClientId,
-              x1: lastNormX,
-              y1: lastNormY,
-              x2: nx,
-              y2: ny,
-              color: currentStrokeColor,
-              width: currentLineWidth,
-              isEraser
-            }
-          });
-
-          lastNormX = nx;
-          lastNormY = ny;
-        };
-
-        const onEnd = () => { isDrawingLocal = false; };
-
-        canvas.addEventListener('mousedown', onStart);
-        canvas.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onEnd);
-
-        canvas.addEventListener('touchstart', onStart, { passive: true });
-        canvas.addEventListener('touchmove', onMove, { passive: true });
-        window.addEventListener('touchend', onEnd);
-
-        boardTab.querySelectorAll('button').forEach((btn) => {
-          if (/очист|clear|сброс/i.test(btn.textContent || btn.title || '')) {
-            btn.addEventListener('click', () => {
-              boardChannel.send({
-                type: 'broadcast',
-                event: 'clear',
-                payload: { sender: myClientId }
-              });
-            });
-          }
-        });
-      }
-
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('lesson_room')) {
-        activeLessonRoom = urlParams.get('lesson_room');
-        setTimeout(() => {
-          if (urlParams.get('open_board') === '1') {
-            const boardBtn = document.querySelector('[data-tutor-tab="board"], [data-tutor-tab="whiteboard"]');
-            if (boardBtn) boardBtn.click();
-          } else {
-            openVideoCallTab(activeLessonRoom);
-          }
-        }, 900);
-      }
-
-      // Мгновенная инициализация и подключение доски
-      ensureVideoCallNavTab();
-      document.addEventListener('DOMContentLoaded', ensureVideoCallNavTab);
-      setTimeout(ensureVideoCallNavTab, 250);
-      setInterval(() => {
-        ensureVideoCallNavTab();
-        initRealtimeBoardSync();
-      }, 1500);
-    })();
 // ==================== КАБИНЕТ РОДИТЕЛЯ (ПУБЛИЧНЫЙ ОТЧЁТ ПО ССЫЛКЕ — ИСПРАВЛЕННЫЙ ПОИСК ВКЛАДКИ) ====================
     (function initParentReportModuleFixed() {
       function encodeReportPayload(obj) {
@@ -11447,88 +10981,27 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       injectParentReportBanner();
       setInterval(injectParentReportBanner, 800);
     })();
-// ==================== ЖЕЛЕЗОБЕТОННАЯ ФИКСАЦИЯ ВКЛАДКИ «ВИДЕОЗВОНОК» (GLOBAL OBSERVER) ====================
-    (function lockVideoCallTabForever() {
-      function keepVideoTabAlive() {
-        // Находим любую штатную кнопку навигации в сайдбаре
-        const sampleBtn = document.querySelector(
-          '#tutorSidebar [data-tutor-tab]:not(#repNavCallTabBtn), aside [data-tutor-tab]:not(#repNavCallTabBtn), [onclick*="switchTutorTab"]'
-        );
-        if (!sampleBtn || !sampleBtn.parentElement) return;
+// ==================== ЕДИНЫЙ ЧИСТЫЙ МОДУЛЬ: ВКЛАДКА «ВИДЕОЗВОНОК» + LIVE-ДОСКА ====================
+    (function initCleanVideoCallAndLiveBoard() {
+      let activeLessonRoom = '';
 
-        const navContainer = sampleBtn.parentElement;
-        let btn = document.getElementById('repNavCallTabBtn');
+      function getLessonRoomId() {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = params.get('lesson_room') || params.get('call_room');
+        if (fromUrl) return fromUrl.replace(/[^a-zA-Z0-9_-]/g, '');
 
-        if (!btn) {
-          btn = document.createElement('button');
-          btn.type = 'button';
-          btn.id = 'repNavCallTabBtn';
-          btn.dataset.tutorTab = 'videocall';
-          btn.className = (sampleBtn.className || '').replace(/bg-indigo-\S+|active|is-active/g, '').trim();
-          btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer;';
-          btn.innerHTML = `
-            <span style="display:flex; align-items:center; gap:10px;">
-              <span style="font-size:16px;">🎥</span>
-              <span>Видеозвонок</span>
-            </span>
-            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800;">HD</span>
-          `;
-          btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            // Вызываем открытие вкладки видеозвонка
-            const vTab = document.getElementById('tutorTab-videocall');
-            if (vTab && vTab.parentElement) {
-              Array.from(vTab.parentElement.children).forEach((child) => {
-                if (child !== vTab && child.id !== 'repEmailVerifyBanner' && !child.classList.contains('hidden')) {
-                  child.dataset.hiddenByVideoCall = '1';
-                  child.classList.add('hidden');
-                }
-              });
-              vTab.classList.remove('hidden');
-              btn.style.background = 'rgba(16, 185, 129, 0.16)';
-              btn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
-            }
-          });
+        if (!activeLessonRoom) {
+          const uid = (typeof state !== 'undefined' && state.user?.id)
+            ? state.user.id.slice(0, 8)
+            : 'rep';
+          activeLessonRoom = `RepetitoriumLive_${uid}_${Math.floor(1000 + Math.random() * 9000)}`;
         }
-
-        // Ставим строго ПЕРЕД «Чатами»
-        const chatsBtn = Array.from(navContainer.children).find(
-          (el) => el !== btn && /чат/i.test(el.textContent || '')
-        );
-        if (chatsBtn) {
-          if (chatsBtn.previousElementSibling !== btn) {
-            navContainer.insertBefore(btn, chatsBtn);
-          }
-        } else if (btn.parentElement !== navContainer) {
-          navContainer.appendChild(btn);
-        }
+        return activeLessonRoom;
       }
 
-      // Глобальный наблюдатель за всем документом: срабатывает в ту же микросекунду при любой перерисовке DOM
-      const rootObserver = new MutationObserver(() => {
-        if (!document.getElementById('repNavCallTabBtn')) {
-          keepVideoTabAlive();
-        }
-      });
-
-      if (document.body) {
-        rootObserver.observe(document.body, { childList: true, subtree: true });
-      } else {
-        document.addEventListener('DOMContentLoaded', () => {
-          rootObserver.observe(document.body, { childList: true, subtree: true });
-          keepVideoTabAlive();
-        });
-      }
-
-      keepVideoTabAlive();
-      setTimeout(keepVideoTabAlive, 200);
-    })();
-// ==================== ПРЯМАЯ ВСТАВКА ВКЛАДКИ «ВИДЕОЗВОНОК» ПО ТЕКСТУ МЕНЮ ====================
-    (function forceMountVideoCallTabByText() {
-      function findChatsOrScheduleNavItem() {
-        // Ищем все кликабельные элементы в левой части экрана (x < 320px)
-        const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], li, div')).filter((el) => {
+      // Находим пункт «Чаты» (или «Расписание») в левом боковом меню
+      function findAnchorNavItem() {
+        const items = Array.from(document.querySelectorAll('button, a, [role="button"], li, div')).filter((el) => {
           if (el.id === 'repNavCallTabBtn') return false;
           if (el.children.length > 4) return false;
           const rect = el.getBoundingClientRect();
@@ -11536,17 +11009,15 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           const txt = (el.textContent || '').trim();
           return /^(Чаты|Расписание|Домашние задания|Интерактивная доска)/i.test(txt);
         });
-
-        // Сначала ищем «Чаты», если их ещё нет — «Расписание»
-        const chatsItem = candidates.find((el) => /^Чаты/i.test((el.textContent || '').trim()));
-        return chatsItem || candidates[0] || null;
+        return items.find((el) => /^Чаты/i.test((el.textContent || '').trim())) || items[0] || null;
       }
 
-      function mountVideoCallButton() {
-        const anchorItem = findChatsOrScheduleNavItem();
-        if (!anchorItem || !anchorItem.parentElement) return;
+      // Вставляем кнопку «🎥 Видеозвонок HD» перед «Чатами»
+      function ensureNavButton() {
+        const anchor = findAnchorNavItem();
+        if (!anchor || !anchor.parentElement) return;
 
-        const navContainer = anchorItem.parentElement;
+        const navContainer = anchor.parentElement;
         let btn = document.getElementById('repNavCallTabBtn');
 
         if (!btn) {
@@ -11554,50 +11025,39 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           btn.type = 'button';
           btn.id = 'repNavCallTabBtn';
           btn.dataset.tutorTab = 'videocall';
-          // Копируем классы штатной кнопки меню, убирая подсветку активного пункта
-          btn.className = (anchorItem.className || '')
+          btn.className = (anchor.className || '')
             .replace(/bg-indigo-\S+|bg-blue-\S+|active|is-active|selected/g, '')
             .trim();
-          btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; padding:10px 14px; border-radius:12px; color:#cbd5e1; font-size:14px; font-weight:600; transition:all 0.18s ease;';
+          btn.style.cssText = 'position:relative; z-index:30; display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; padding:10px 14px; border-radius:12px; color:#cbd5e1; font-size:14px; font-weight:600; transition:all 0.18s ease;';
           btn.innerHTML = `
-            <span style="display:flex; align-items:center; gap:10px;">
+            <span style="display:flex; align-items:center; gap:10px; pointer-events:none;">
               <span style="font-size:16px;">🎥</span>
               <span>Видеозвонок</span>
             </span>
-            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800;">HD</span>
+            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800; pointer-events:none;">HD</span>
           `;
 
-          btn.onmouseenter = () => {
-            if (!btn.dataset.activeVideo) btn.style.background = 'rgba(255,255,255,0.05)';
-          };
-          btn.onmouseleave = () => {
-            if (!btn.dataset.activeVideo) btn.style.background = '';
-          };
-
-          btn.addEventListener('click', (e) => {
+          btn.onclick = function (e) {
             e.preventDefault();
             e.stopPropagation();
-            openFullVideoCallScreen();
-          });
+            openVideoRoom();
+          };
         }
 
-        // Ставим строго ПЕРЕД «Чатами» (или перед найденным опорным пунктом)
-        const chatsAnchor = Array.from(navContainer.children).find(
+        const chatsItem = Array.from(navContainer.children).find(
           (el) => el !== btn && /^Чаты/i.test((el.textContent || '').trim())
-        ) || anchorItem;
+        ) || anchor;
 
-        if (chatsAnchor.previousElementSibling !== btn) {
-          navContainer.insertBefore(btn, chatsAnchor);
+        if (chatsItem.previousElementSibling !== btn) {
+          navContainer.insertBefore(btn, chatsItem);
         }
       }
 
-      // Открытие чистой вкладки «Видеозвонок» поверх рабочей области
-      function openFullVideoCallScreen() {
-        const room = (typeof state !== 'undefined' && state.user?.id)
-          ? `RepetitoriumLive_${state.user.id.slice(0, 8)}`
-          : `RepetitoriumLive_Room`;
+      // Открытие чистой комнаты видеозвонка
+      function openVideoRoom(customRoom) {
+        if (customRoom) activeLessonRoom = customRoom;
+        const room = getLessonRoomId();
 
-        // Находим основную рабочую область справа от сайдбара
         const anyTab = document.querySelector('[id^="tutorTab-"]');
         const workspace = anyTab?.parentElement || document.querySelector('main');
         if (!workspace) return;
@@ -11610,7 +11070,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           workspace.appendChild(vTab);
         }
 
-        // Скрываем все соседние блоки и верхние карточки статистики
+        // Скрываем верхние карточки статистики и остальные вкладки
         Array.from(workspace.children).forEach((child) => {
           if (child === vTab || child.id === 'repEmailVerifyBanner') return;
           if (!child.classList.contains('hidden')) {
@@ -11620,6 +11080,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         });
         vTab.classList.remove('hidden');
 
+        // Подсвечиваем кнопку в меню
         const btn = document.getElementById('repNavCallTabBtn');
         if (btn) {
           btn.dataset.activeVideo = '1';
@@ -11633,6 +11094,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
 
         const userName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Преподаватель';
         const inviteLink = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(room)}`;
+
         const jitsiSrc = `https://meet.jit.si/${encodeURIComponent(room)}`
           + `#userInfo.displayName="${encodeURIComponent(userName)}"`
           + `&config.prejoinPageEnabled=false`
@@ -11655,16 +11117,33 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
                 <div style="font-size:12px; color:#94a3b8;">Камера, микрофон и демонстрация экрана (как в Zoom / Телемост)</div>
               </div>
             </div>
-            <button type="button" id="repCopyLessonInviteBtn2" style="padding:9px 14px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12.5px; font-weight:800; cursor:pointer;">
-              🔗 Пригласить ученика (скопировать ссылку)
-            </button>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <button type="button" id="repCopyLessonInviteBtnClean" style="padding:9px 14px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12.5px; font-weight:800; cursor:pointer; box-shadow:0 6px 18px rgba(99,102,241,0.32);">
+                🔗 Пригласить ученика (ссылка на урок + доску)
+              </button>
+              <button type="button" id="repSwitchToLiveBoardBtnClean" style="padding:9px 14px; border-radius:11px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">
+                ✏️ Перейти на общую доску
+              </button>
+            </div>
           </div>
-          <div style="flex:1; width:100%; border-radius:22px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#0b0f1c;">
-            <iframe src="${jitsiSrc}" allow="camera *; microphone *; display-capture *; fullscreen *; autoplay *; clipboard-write *" allowfullscreen style="width:100%; height:100%; border:0;"></iframe>
+
+          <div style="padding:10px 16px; border-radius:14px; background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.25); font-size:12px; color:#c7d2fe; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <span>💡 Чтобы показать экран ученику: нажмите значок <strong>монитора со стрелкой («Поделиться экраном»)</strong> на нижней панели окна звонка ниже.</span>
+            <span style="color:#94a3b8;">Комната: <strong>${room}</strong></span>
+          </div>
+
+          <div style="flex:1; width:100%; border-radius:22px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#0b0f1c; box-shadow:0 18px 44px rgba(0,0,0,0.45);">
+            <iframe
+              src="${jitsiSrc}"
+              allow="camera *; microphone *; display-capture *; fullscreen *; autoplay *; clipboard-write *"
+              allowfullscreen
+              style="width:100%; height:100%; border:0;"
+            ></iframe>
           </div>
         `;
 
-        document.getElementById('repCopyLessonInviteBtn2').onclick = async () => {
+        document.getElementById('repCopyLessonInviteBtnClean').onclick = async () => {
           try {
             await navigator.clipboard.writeText(inviteLink);
             if (typeof showToast === 'function') showToast('Ссылка на видеоурок скопирована!');
@@ -11672,15 +11151,17 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
             prompt('Скопируйте ссылку для ученика:', inviteLink);
           }
         };
+
+        document.getElementById('repSwitchToLiveBoardBtnClean').onclick = () => {
+          closeVideoRoom();
+          const boardBtn = Array.from(document.querySelectorAll('button, a')).find((el) => /доск/i.test(el.textContent || ''));
+          if (boardBtn) boardBtn.click();
+          else if (typeof switchTutorTab === 'function') switchTutorTab('board');
+        };
       }
 
-      // При клике по любому другому пункту меню — возвращаем скрытые блоки и снимаем подсветку с Видеозвонка
-      document.addEventListener('click', (e) => {
-        const clicked = e.target.closest('button, a, [role="button"]');
-        if (!clicked || clicked.id === 'repNavCallTabBtn') return;
-        const rect = clicked.getBoundingClientRect();
-        if (rect.left > 280) return;
-
+      // Закрытие видеозвонка и возврат скрытых карточек при переходе на другую вкладку
+      function closeVideoRoom() {
         const vTab = document.getElementById('tutorTab-videocall');
         if (vTab && vTab.parentElement) {
           Array.from(vTab.parentElement.children).forEach((child) => {
@@ -11698,17 +11179,145 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           btn.style.border = 'none';
           btn.style.color = '#cbd5e1';
         }
-      }, true);
-
-      // Отслеживаем любые изменения DOM и удерживаем кнопку на месте
-      const obs = new MutationObserver(() => mountVideoCallButton());
-      if (document.body) {
-        obs.observe(document.body, { childList: true, subtree: true });
       }
-      mountVideoCallButton();
-      setInterval(mountVideoCallButton, 500);
-    })();
 
+      // Закрываем видеозвонок ТОЛЬКО когда кликнули по другой вкладке (проверяем по тексту кнопки)
+      document.addEventListener('click', (e) => {
+        const btn = document.getElementById('repNavCallTabBtn');
+        if (btn && btn.contains(e.target)) return; // если нажали на саму кнопку Видеозвонка — не закрываем!
+
+        const clickedNav = e.target.closest('button, a, [role="button"]');
+        if (!clickedNav) return;
+
+        const rect = clickedNav.getBoundingClientRect();
+        if (rect.left <= 280 && rect.top >= 70) {
+          closeVideoRoom();
+        }
+      });
+
+      // Синхронизация интерактивной доски (Supabase Realtime)
+      let boardChannel = null;
+      let attachedCanvas = null;
+
+      function initRealtimeBoardSync() {
+        if (typeof sb === 'undefined' || !sb?.channel) return;
+        const boardTab = document.getElementById('tutorTab-board') || document.getElementById('tutorTab-whiteboard');
+        if (!boardTab) return;
+
+        const canvas = boardTab.querySelector('canvas');
+        if (!canvas || canvas === attachedCanvas) return;
+        attachedCanvas = canvas;
+
+        const room = getLessonRoomId();
+        const myName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Собеседник';
+        const myClientId = 'u_' + Math.random().toString(36).slice(2, 9);
+
+        if (!document.getElementById('repLiveBoardSyncBadge')) {
+          const syncBar = document.createElement('div');
+          syncBar.id = 'repLiveBoardSyncBadge';
+          syncBar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:10px 16px; border-radius:14px; background:linear-gradient(90deg, rgba(16,185,129,0.14), rgba(99,102,241,0.12)); border:1px solid rgba(16,185,129,0.32); font-family:Inter,system-ui,sans-serif;';
+          syncBar.innerHTML = `
+            <div style="display:flex; align-items:center; gap:9px;">
+              <span style="width:9px; height:9px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
+              <span style="font-size:13px; font-weight:700; color:#e2e8f0;">Совместная доска активна: вы и ученик видите записи друг друга мгновенно</span>
+            </div>
+            <button type="button" id="repBoardCopySyncLinkClean" style="padding:6px 12px; border-radius:9px; background:rgba(99,102,241,0.22); border:1px solid rgba(99,102,241,0.4); color:#c7d2fe; font-size:12px; font-weight:700; cursor:pointer;">
+              🔗 Ссылка на эту доску для ученика
+            </button>
+          `;
+          boardTab.insertBefore(syncBar, boardTab.firstChild);
+
+          document.getElementById('repBoardCopySyncLinkClean').onclick = async () => {
+            const url = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(room)}&open_board=1`;
+            try {
+              await navigator.clipboard.writeText(url);
+              if (typeof showToast === 'function') showToast('Ссылка на совместную доску скопирована!');
+            } catch (_) {
+              prompt('Скопируйте ссылку на доску:', url);
+            }
+          };
+        }
+
+        if (boardChannel) {
+          try { sb.removeChannel(boardChannel); } catch (_) {}
+        }
+
+        boardChannel = sb.channel(`live_board_${room}`, { config: { broadcast: { self: false } } });
+        const ctx = canvas.getContext('2d');
+        let isDrawingLocal = false, lastNormX = 0, lastNormY = 0;
+
+        boardChannel
+          .on('broadcast', { event: 'stroke' }, ({ payload }) => {
+            if (!payload || payload.sender === myClientId || !ctx) return;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(payload.x1 * canvas.width, payload.y1 * canvas.height);
+            ctx.lineTo(payload.x2 * canvas.width, payload.y2 * canvas.height);
+            ctx.strokeStyle = payload.color || '#818cf8';
+            ctx.lineWidth = payload.width || 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            if (payload.isEraser) {
+              ctx.globalCompositeOperation = 'destination-out';
+              ctx.lineWidth = (payload.width || 16) * 1.4;
+            }
+            ctx.stroke();
+            ctx.restore();
+          })
+          .subscribe();
+
+        const getCoords = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const cx = e.touches ? e.touches[0].clientX : e.clientX;
+          const cy = e.touches ? e.touches[0].clientY : e.clientY;
+          return {
+            nx: Math.max(0, Math.min(1, (cx - rect.left) / rect.width)),
+            ny: Math.max(0, Math.min(1, (cy - rect.top) / rect.height))
+          };
+        };
+
+        canvas.addEventListener('mousedown', (e) => { isDrawingLocal = true; const c = getCoords(e); lastNormX = c.nx; lastNormY = c.ny; });
+        canvas.addEventListener('mousemove', (e) => {
+          if (!isDrawingLocal) return;
+          const c = getCoords(e);
+          boardChannel.send({
+            type: 'broadcast',
+            event: 'stroke',
+            payload: {
+              sender: myClientId,
+              x1: lastNormX, y1: lastNormY, x2: c.nx, y2: c.ny,
+              color: typeof ctx?.strokeStyle === 'string' ? ctx.strokeStyle : '#818cf8',
+              width: ctx?.lineWidth || 3,
+              isEraser: ctx?.globalCompositeOperation === 'destination-out'
+            }
+          });
+          lastNormX = c.nx; lastNormY = c.ny;
+        });
+        window.addEventListener('mouseup', () => { isDrawingLocal = false; });
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('lesson_room')) {
+        activeLessonRoom = urlParams.get('lesson_room');
+        setTimeout(() => {
+          if (urlParams.get('open_board') === '1') {
+            const boardBtn = Array.from(document.querySelectorAll('button, a')).find((el) => /доск/i.test(el.textContent || ''));
+            if (boardBtn) boardBtn.click();
+          } else {
+            openVideoRoom(activeLessonRoom);
+          }
+        }, 900);
+      }
+
+      const obs = new MutationObserver(() => ensureNavButton());
+      if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+      ensureNavButton();
+      setInterval(() => {
+        ensureNavButton();
+        initRealtimeBoardSync();
+      }, 800);
+    })();
+  
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
