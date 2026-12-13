@@ -11012,7 +11012,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         return items.find((el) => /^Чаты/i.test((el.textContent || '').trim())) || items[0] || null;
       }
 
-      // Вставляем кнопку «🎥 Видеозвонок HD» перед «Чатами»
+      // Вставляем кнопку «🎥 Видеозвонок HD» строго ПЕРЕД «Чатами»
       function ensureNavButton() {
         const anchor = findAnchorNavItem();
         if (!anchor || !anchor.parentElement) return;
@@ -11026,9 +11026,9 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           btn.id = 'repNavCallTabBtn';
           btn.dataset.tutorTab = 'videocall';
           btn.className = (anchor.className || '')
-            .replace(/bg-indigo-\S+|bg-blue-\S+|active|is-active|selected/g, '')
+            .replace(/bg-indigo-\S+|bg-blue-\S+|active|is-active|selected|border-\S+|shadow-\S+/g, '')
             .trim();
-          btn.style.cssText = 'position:relative; z-index:30; display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; padding:10px 14px; border-radius:12px; color:#cbd5e1; font-size:14px; font-weight:600; transition:all 0.18s ease;';
+          btn.style.cssText = 'position:relative; z-index:30; display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; padding:11px 16px; border-radius:14px; color:#cbd5e1; font-size:14px; font-weight:600; border:1px solid transparent; background:transparent; transition:all 0.18s ease;';
           btn.innerHTML = `
             <span style="display:flex; align-items:center; gap:10px; pointer-events:none;">
               <span style="font-size:16px;">🎥</span>
@@ -11044,12 +11044,56 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           };
         }
 
+        // Ищем именно пункт «Чаты» в том же списке (учитывая иконочный span внутри)
         const chatsItem = Array.from(navContainer.children).find(
-          (el) => el !== btn && /^Чаты/i.test((el.textContent || '').trim())
-        ) || anchor;
+          (el) => el !== btn && /Чаты/i.test((el.textContent || '').trim())
+        );
 
-        if (chatsItem.previousElementSibling !== btn) {
-          navContainer.insertBefore(btn, chatsItem);
+        if (chatsItem) {
+          if (chatsItem.previousElementSibling !== btn) {
+            navContainer.insertBefore(btn, chatsItem);
+          }
+        } else if (anchor.previousElementSibling !== btn) {
+          navContainer.insertBefore(btn, anchor);
+        }
+      }
+
+      // Снимаем фиолетовую подсветку со всех остальных пунктов меню, когда активен Видеозвонок
+      function setOnlyVideoButtonActive(isActive) {
+        const btn = document.getElementById('repNavCallTabBtn');
+        if (!btn || !btn.parentElement) return;
+
+        Array.from(btn.parentElement.children).forEach((item) => {
+          if (item === btn) return;
+          if (isActive) {
+            if (!item.dataset.savedNavClass) {
+              item.dataset.savedNavClass = item.className;
+            }
+            item.className = item.className
+              .replace(/bg-indigo-\S+|bg-blue-\S+|border-indigo-\S+|shadow-\S+|text-white|active|is-active/g, '')
+              .trim();
+            item.style.background = 'transparent';
+            item.style.borderColor = 'transparent';
+          } else if (item.dataset.savedNavClass) {
+            item.className = item.dataset.savedNavClass;
+            delete item.dataset.savedNavClass;
+            item.style.background = '';
+            item.style.borderColor = '';
+          }
+        });
+
+        if (isActive) {
+          btn.dataset.activeVideo = '1';
+          btn.style.background = 'linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(79, 70, 229, 0.14))';
+          btn.style.border = '1px solid rgba(129, 140, 248, 0.45)';
+          btn.style.boxShadow = '0 0 20px rgba(99, 102, 241, 0.22)';
+          btn.style.color = '#ffffff';
+        } else {
+          delete btn.dataset.activeVideo;
+          btn.style.background = 'transparent';
+          btn.style.border = '1px solid transparent';
+          btn.style.boxShadow = 'none';
+          btn.style.color = '#cbd5e1';
         }
       }
 
@@ -11080,14 +11124,8 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         });
         vTab.classList.remove('hidden');
 
-        // Подсвечиваем кнопку в меню
-        const btn = document.getElementById('repNavCallTabBtn');
-        if (btn) {
-          btn.dataset.activeVideo = '1';
-          btn.style.background = 'rgba(16, 185, 129, 0.16)';
-          btn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
-          btn.style.color = '#ffffff';
-        }
+        // Подсвечиваем ТОЛЬКО «Видеозвонок» в фирменном стиле и снимаем подсветку с прошлой вкладки
+        setOnlyVideoButtonActive(true);
 
         if (vTab.dataset.renderedRoom === room) return;
         vTab.dataset.renderedRoom = room;
@@ -11160,7 +11198,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         };
       }
 
-      // Закрытие видеозвонка и возврат скрытых карточек при переходе на другую вкладку
+      // Закрытие видеозвонка и снятие подсветки при переходе на другую вкладку
       function closeVideoRoom() {
         const vTab = document.getElementById('tutorTab-videocall');
         if (vTab && vTab.parentElement) {
@@ -11172,15 +11210,9 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           });
           vTab.classList.add('hidden');
         }
-        const btn = document.getElementById('repNavCallTabBtn');
-        if (btn) {
-          delete btn.dataset.activeVideo;
-          btn.style.background = '';
-          btn.style.border = 'none';
-          btn.style.color = '#cbd5e1';
-        }
+        setOnlyVideoButtonActive(false);
       }
-
+      
       // Закрываем видеозвонок ТОЛЬКО когда кликнули по другой вкладке (проверяем по тексту кнопки)
       document.addEventListener('click', (e) => {
         const btn = document.getElementById('repNavCallTabBtn');
