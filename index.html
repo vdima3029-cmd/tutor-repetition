@@ -10524,6 +10524,61 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setTimeout(injectChatSidebarNav, 500);
       setInterval(injectChatSidebarNav, 1500);
     })();
+// ==================== СТРОГИЙ ПОРЯДОК ВКЛАДОК В БОКОВОМ МЕНЮ ====================
+    (function enforceSidebarTabsOrder() {
+      // Желаемый порядок вкладок сверху вниз
+      const TARGET_ORDER = [
+        { key: 'students',  match: /ученик/i },
+        { key: 'schedule',  match: /расписан/i },
+        { key: 'homework',  match: /домашн/i },
+        { key: 'chats',     match: /чат/i },
+        { key: 'board',     match: /доск/i },
+        { key: 'payments',  match: /выплат|финанс|доход/i },
+        { key: 'tests',     match: /тест|огэ|егэ/i },
+        { key: 'help',      match: /помощ|faq|справк/i },
+        { key: 'bot',       match: /бот|telegram/i },
+        { key: 'sub',       match: /подписк|тариф/i },
+        { key: 'settings',  match: /настройк/i }
+      ];
+
+      function sortSidebarNavItems() {
+        const sampleBtn = document.querySelector('[data-tutor-tab], [onclick*="switchTutorTab"]');
+        if (!sampleBtn || !sampleBtn.parentElement) return;
+
+        const navContainer = sampleBtn.parentElement;
+        const buttons = Array.from(navContainer.children).filter(
+          (el) => el.tagName === 'BUTTON' || el.tagName === 'A'
+        );
+        if (buttons.length < 3) return;
+
+        // Вычисляем индекс позиции для каждой вкладки
+        const getOrderIndex = (btn) => {
+          const text = (btn.textContent || '').trim();
+          const tabAttr = (btn.dataset.tutorTab || btn.getAttribute('onclick') || '').toLowerCase();
+
+          for (let i = 0; i < TARGET_ORDER.length; i++) {
+            if (TARGET_ORDER[i].match.test(text) || TARGET_ORDER[i].match.test(tabAttr)) {
+              return i;
+            }
+          }
+          // Остальные дополнительные пункты (например, Заметки) ставим сразу после Настроек
+          return TARGET_ORDER.length;
+        };
+
+        const sorted = [...buttons].sort((a, b) => getOrderIndex(a) - getOrderIndex(b));
+
+        // Переставляем элементы в DOM только если порядок изменился
+        const isAlreadySorted = sorted.every((el, idx) => buttons[idx] === el);
+        if (isAlreadySorted) return;
+
+        sorted.forEach((btn) => navContainer.appendChild(btn));
+      }
+
+      sortSidebarNavItems();
+      setTimeout(sortSidebarNavItems, 300);
+      setTimeout(sortSidebarNavItems, 900);
+      setInterval(sortSidebarNavItems, 1800);
+    })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
