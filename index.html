@@ -9287,6 +9287,143 @@ print(count_paths(2, 24))  # Результат: 14</pre>
 
 const ADMIN_EMAIL = 'vdima3029@gmail.com';
 
+// ==================== АДМИН-ПАНЕЛЬ ВЫДАЧИ ПОДПИСОК (vdima3029@gmail.com) ====================
+    (function initAdminGrantSubscriptionV2() {
+      const ADMIN_EMAIL = 'vdima3029@gmail.com';
+      let verifiedAdminEmail = '';
+
+      async function checkIsAdmin() {
+        if (verifiedAdminEmail === ADMIN_EMAIL) return true;
+
+        const stateEmail = (typeof state !== 'undefined' && state.user?.email)
+          ? state.user.email.trim().toLowerCase()
+          : '';
+        if (stateEmail === ADMIN_EMAIL) {
+          verifiedAdminEmail = ADMIN_EMAIL;
+          return true;
+        }
+
+        if (typeof sb !== 'undefined' && sb?.auth?.getUser) {
+          try {
+            const { data } = await sb.auth.getUser();
+            const authEmail = (data?.user?.email || '').trim().toLowerCase();
+            if (authEmail === ADMIN_EMAIL) {
+              verifiedAdminEmail = ADMIN_EMAIL;
+              return true;
+            }
+          } catch (_) {}
+        }
+        return false;
+      }
+
+      async function renderAdminGrantCard() {
+        const subTab = document.getElementById('tutorTab-subscription');
+        if (!subTab || subTab.classList.contains('hidden')) return;
+        if (document.getElementById('repAdminGrantBox')) return;
+
+        const isAdmin = await checkIsAdmin();
+        if (!isAdmin) return;
+        if (document.getElementById('repAdminGrantBox')) return;
+
+        const wrapper = subTab.firstElementChild || subTab;
+        const box = document.createElement('div');
+        box.id = 'repAdminGrantBox';
+        box.style.cssText = 'margin-top:4px; padding:22px; border-radius:22px; background:linear-gradient(145deg, rgba(16,185,129,0.14), #13192b); border:1px solid rgba(16,185,129,0.38); box-shadow:0 12px 32px rgba(0,0,0,0.28); display:flex; flex-direction:column; gap:14px; font-family:Inter,system-ui,sans-serif;';
+
+        box.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+            <div style="font-size:15px; font-weight:800; color:#6ee7b7;">🔑 Выдать подписку пользователю</div>
+            <span style="padding:3px 9px; border-radius:8px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.3); font-size:11px; font-weight:700; color:#a7f3d0;">Админ-доступ: ${ADMIN_EMAIL}</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">
+            <input type="text" id="repGrantTargetInp" placeholder="Email или ID пользователя" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:11px 13px; font-size:13px; color:#f8fafc; outline:none;">
+            <select id="repGrantPlanSel" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:11px 13px; font-size:13px; color:#f8fafc; outline:none;">
+              <option value="tg">«С Telegram» (PRO)</option>
+              <option value="max">«Максимум» (ULTRA)</option>
+              <option value="free">«Базовый» (Снять подписку)</option>
+            </select>
+            <select id="repGrantDaysSel" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:11px 13px; font-size:13px; color:#f8fafc; outline:none;">
+              <option value="30">На 30 дней</option>
+              <option value="90">На 90 дней</option>
+              <option value="365">На 1 год</option>
+              <option value="3650">Бессрочно (10 лет)</option>
+            </select>
+            <button type="button" id="repGrantSubmitBtn" style="padding:11px 18px; border-radius:12px; background:linear-gradient(135deg,#10b981,#059669); color:#ffffff; font-size:13px; font-weight:800; cursor:pointer; box-shadow:0 6px 18px rgba(16,185,129,0.32);">
+              Выдать доступ
+            </button>
+          </div>
+          <div id="repGrantStatusMsg" style="font-size:12px; color:#94a3b8;">
+            Введите почту зарегистрированного пользователя, выберите тариф и срок действия.
+          </div>
+        `;
+
+        wrapper.appendChild(box);
+
+        document.getElementById('repGrantSubmitBtn').onclick = async () => {
+          const rawTarget = document.getElementById('repGrantTargetInp').value.trim();
+          const planId = document.getElementById('repGrantPlanSel').value;
+          const days = parseInt(document.getElementById('repGrantDaysSel').value, 10);
+          const statusEl = document.getElementById('repGrantStatusMsg');
+
+          if (!rawTarget) {
+            statusEl.style.color = '#fca5a5';
+            statusEl.textContent = '⚠️ Введите email или ID пользователя.';
+            return;
+          }
+
+          if (typeof sb === 'undefined' || !sb) {
+            statusEl.style.color = '#fca5a5';
+            statusEl.textContent = '⚠️ Нет подключения к базе Supabase.';
+            return;
+          }
+
+          const btn = document.getElementById('repGrantSubmitBtn');
+          btn.disabled = true;
+          btn.textContent = 'Сохраняем...';
+
+          const untilIso = planId === 'free'
+            ? null
+            : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawTarget);
+          let query = sb
+            .from('profiles')
+            .update({ subscription_plan: planId, subscription_until: untilIso });
+
+          query = isUuid
+            ? query.eq('id', rawTarget)
+            : query.ilike('email', rawTarget.toLowerCase());
+
+          const { data, error } = await query.select();
+
+          btn.disabled = false;
+          btn.textContent = 'Выдать доступ';
+
+          if (error) {
+            statusEl.style.color = '#fca5a5';
+            statusEl.textContent = `❌ Ошибка базы данных: ${error.message}`;
+            return;
+          }
+
+          if (!data || data.length === 0) {
+            statusEl.style.color = '#fde047';
+            statusEl.textContent = `⚠️ Пользователь «${rawTarget}» не найден. Убедитесь, что он уже зарегистрирован на сайте и выполнен SQL-скрипт синхронизации email.`;
+            return;
+          }
+
+          document.getElementById('repGrantTargetInp').value = '';
+          statusEl.style.color = '#6ee7b7';
+          statusEl.textContent = `✅ Готово! Пользователю ${rawTarget} активирован тариф «${planId}»${untilIso ? ` на ${days} дн.` : ''}.`;
+          if (typeof showToast === 'function') showToast(`Подписка выдана: ${rawTarget}`);
+        };
+      }
+
+      // Проверяем каждые 800 мс, открыта ли вкладка «Подписка», чтобы блок появлялся гарантированно
+      setInterval(renderAdminGrantCard, 800);
+      setTimeout(renderAdminGrantCard, 1500);
+    })();
+
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
