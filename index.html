@@ -10981,373 +10981,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       injectParentReportBanner();
       setInterval(injectParentReportBanner, 800);
     })();
-// ==================== ЕДИНЫЙ ЧИСТЫЙ МОДУЛЬ: ВКЛАДКА «ВИДЕОЗВОНОК» + LIVE-ДОСКА ====================
-    (function initCleanVideoCallAndLiveBoard() {
-      let activeLessonRoom = '';
-
-      function getLessonRoomId() {
-        const params = new URLSearchParams(window.location.search);
-        const fromUrl = params.get('lesson_room') || params.get('call_room');
-        if (fromUrl) return fromUrl.replace(/[^a-zA-Z0-9_-]/g, '');
-
-        if (!activeLessonRoom) {
-          const uid = (typeof state !== 'undefined' && state.user?.id)
-            ? state.user.id.slice(0, 8)
-            : 'rep';
-          activeLessonRoom = `RepetitoriumLive_${uid}_${Math.floor(1000 + Math.random() * 9000)}`;
-        }
-        return activeLessonRoom;
-      }
-
-      // Находим пункт «Чаты» (или «Расписание») в левом боковом меню
-      function findAnchorNavItem() {
-        const items = Array.from(document.querySelectorAll('button, a, [role="button"], li, div')).filter((el) => {
-          if (el.id === 'repNavCallTabBtn') return false;
-          if (el.children.length > 4) return false;
-          const rect = el.getBoundingClientRect();
-          if (rect.width === 0 || rect.height === 0 || rect.left > 280 || rect.top < 70) return false;
-          const txt = (el.textContent || '').trim();
-          return /^(Чаты|Расписание|Домашние задания|Интерактивная доска)/i.test(txt);
-        });
-        return items.find((el) => /^Чаты/i.test((el.textContent || '').trim())) || items[0] || null;
-      }
-
-      // Вставляем кнопку «🎥 Видеозвонок HD» строго ПЕРЕД «Чатами»
-      function ensureNavButton() {
-        const anchor = findAnchorNavItem();
-        if (!anchor || !anchor.parentElement) return;
-
-        const navContainer = anchor.parentElement;
-        let btn = document.getElementById('repNavCallTabBtn');
-
-        if (!btn) {
-          btn = document.createElement('button');
-          btn.type = 'button';
-          btn.id = 'repNavCallTabBtn';
-          btn.dataset.tutorTab = 'videocall';
-          btn.className = (anchor.className || '')
-            .replace(/bg-indigo-\S+|bg-blue-\S+|active|is-active|selected|border-\S+|shadow-\S+/g, '')
-            .trim();
-          btn.style.cssText = 'position:relative; z-index:30; display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; padding:11px 16px; border-radius:14px; color:#cbd5e1; font-size:14px; font-weight:600; border:1px solid transparent; background:transparent; transition:all 0.18s ease;';
-          btn.innerHTML = `
-            <span style="display:flex; align-items:center; gap:10px; pointer-events:none;">
-              <span style="font-size:16px;">🎥</span>
-              <span>Видеозвонок</span>
-            </span>
-            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800; pointer-events:none;">HD</span>
-          `;
-
-          btn.onclick = function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            openVideoRoom();
-          };
-        }
-
-        // Ищем именно пункт «Чаты» в том же списке (учитывая иконочный span внутри)
-        const chatsItem = Array.from(navContainer.children).find(
-          (el) => el !== btn && /Чаты/i.test((el.textContent || '').trim())
-        );
-
-        if (chatsItem) {
-          if (chatsItem.previousElementSibling !== btn) {
-            navContainer.insertBefore(btn, chatsItem);
-          }
-        } else if (anchor.previousElementSibling !== btn) {
-          navContainer.insertBefore(btn, anchor);
-        }
-      }
-
-      // Управляем подсветкой через CSS-класс на body, не ломая классы штатных кнопок меню
-      function setOnlyVideoButtonActive(isActive) {
-        if (!document.getElementById('repVideoNavHighlightStyle')) {
-          const st = document.createElement('style');
-          st.id = 'repVideoNavHighlightStyle';
-          st.textContent = `
-            body.rep-videocall-open #repNavCallTabBtn {
-              background: linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(79, 70, 229, 0.14)) !important;
-              border: 1px solid rgba(129, 140, 248, 0.45) !important;
-              box-shadow: 0 0 20px rgba(99, 102, 241, 0.22) !important;
-              color: #ffffff !important;
-            }
-            body.rep-videocall-open #repNavCallTabBtn ~ button,
-            body.rep-videocall-open button:has(~ #repNavCallTabBtn) {
-              background: transparent !important;
-              border-color: transparent !important;
-              box-shadow: none !important;
-              color: #94a3b8 !important;
-            }
-          `;
-          document.head.appendChild(st);
-        }
-
-        const btn = document.getElementById('repNavCallTabBtn');
-        if (isActive) {
-          document.body.classList.add('rep-videocall-open');
-          if (btn) btn.dataset.activeVideo = '1';
-        } else {
-          document.body.classList.remove('rep-videocall-open');
-          if (btn) {
-            delete btn.dataset.activeVideo;
-            btn.style.background = 'transparent';
-            btn.style.border = '1px solid transparent';
-            btn.style.boxShadow = 'none';
-            btn.style.color = '#cbd5e1';
-          }
-        }
-      }
-      // Открытие чистой комнаты видеозвонка
-      function openVideoRoom(customRoom) {
-        if (customRoom) activeLessonRoom = customRoom;
-        const room = getLessonRoomId();
-
-        const anyTab = document.querySelector('[id^="tutorTab-"]');
-        const workspace = anyTab?.parentElement || document.querySelector('main');
-        if (!workspace) return;
-
-        let vTab = document.getElementById('tutorTab-videocall');
-        if (!vTab) {
-          vTab = document.createElement('div');
-          vTab.id = 'tutorTab-videocall';
-          vTab.style.cssText = 'width:100%; height:calc(100vh - 64px); min-height:620px; font-family:Inter,system-ui,sans-serif; display:flex; flex-direction:column; gap:12px;';
-          workspace.appendChild(vTab);
-        }
-
-        // Скрываем верхние карточки статистики и остальные вкладки
-        Array.from(workspace.children).forEach((child) => {
-          if (child === vTab || child.id === 'repEmailVerifyBanner') return;
-          if (!child.classList.contains('hidden')) {
-            child.dataset.hiddenByVideoCall = '1';
-            child.classList.add('hidden');
-          }
-        });
-        vTab.classList.remove('hidden');
-
-        // Подсвечиваем ТОЛЬКО «Видеозвонок» в фирменном стиле и снимаем подсветку с прошлой вкладки
-        setOnlyVideoButtonActive(true);
-
-        if (vTab.dataset.renderedRoom === room) return;
-        vTab.dataset.renderedRoom = room;
-
-        const userName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Преподаватель';
-        const inviteLink = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(room)}`;
-
-        const jitsiSrc = `https://meet.jit.si/${encodeURIComponent(room)}`
-          + `#userInfo.displayName="${encodeURIComponent(userName)}"`
-          + `&config.prejoinPageEnabled=false`
-          + `&config.startWithAudioMuted=false`
-          + `&config.startWithVideoMuted=false`
-          + `&config.disableDeepLinking=true`
-          + `&interfaceConfig.SHOW_JITSI_WATERMARK=false`
-          + `&interfaceConfig.SHOW_WATERMARK_FOR_GUESTS=false`
-          + `&interfaceConfig.TOOLBAR_BUTTONS=["microphone","camera","desktop","fullscreen","hangup","chat","raisehand","tileview","settings"]`;
-
-        vTab.innerHTML = `
-          <div style="padding:14px 20px; border-radius:20px; background:#13192b; border:1px solid rgba(99,102,241,0.28); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-              <div style="width:40px; height:40px; border-radius:12px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); display:flex; align-items:center; justify-content:center; font-size:20px;">🎥</div>
-              <div>
-                <div style="font-size:15px; font-weight:800; color:#ffffff; display:flex; align-items:center; gap:8px;">
-                  Видеокомната урока
-                  <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:11px; font-weight:700;">● Эфир готов</span>
-                </div>
-                <div style="font-size:12px; color:#94a3b8;">Камера, микрофон и демонстрация экрана (как в Zoom / Телемост)</div>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-              <button type="button" id="repCopyLessonInviteBtnClean" style="padding:9px 14px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12.5px; font-weight:800; cursor:pointer; box-shadow:0 6px 18px rgba(99,102,241,0.32);">
-                🔗 Пригласить ученика (ссылка на урок + доску)
-              </button>
-              <button type="button" id="repSwitchToLiveBoardBtnClean" style="padding:9px 14px; border-radius:11px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">
-                ✏️ Перейти на общую доску
-              </button>
-            </div>
-          </div>
-
-          <div style="padding:10px 16px; border-radius:14px; background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.25); font-size:12px; color:#c7d2fe; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <span>💡 Чтобы показать экран ученику: нажмите значок <strong>монитора со стрелкой («Поделиться экраном»)</strong> на нижней панели окна звонка ниже.</span>
-            <span style="color:#94a3b8;">Комната: <strong>${room}</strong></span>
-          </div>
-
-          <div style="flex:1; width:100%; border-radius:22px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#0b0f1c; box-shadow:0 18px 44px rgba(0,0,0,0.45);">
-            <iframe
-              src="${jitsiSrc}"
-              allow="camera *; microphone *; display-capture *; fullscreen *; autoplay *; clipboard-write *"
-              allowfullscreen
-              style="width:100%; height:100%; border:0;"
-            ></iframe>
-          </div>
-        `;
-
-        document.getElementById('repCopyLessonInviteBtnClean').onclick = async () => {
-          try {
-            await navigator.clipboard.writeText(inviteLink);
-            if (typeof showToast === 'function') showToast('Ссылка на видеоурок скопирована!');
-          } catch (_) {
-            prompt('Скопируйте ссылку для ученика:', inviteLink);
-          }
-        };
-
-        document.getElementById('repSwitchToLiveBoardBtnClean').onclick = () => {
-          closeVideoRoom();
-          const boardBtn = Array.from(document.querySelectorAll('button, a')).find((el) => /доск/i.test(el.textContent || ''));
-          if (boardBtn) boardBtn.click();
-          else if (typeof switchTutorTab === 'function') switchTutorTab('board');
-        };
-      }
-
-      // Закрытие видеозвонка и снятие подсветки при переходе на другую вкладку
-      function closeVideoRoom() {
-        const vTab = document.getElementById('tutorTab-videocall');
-        if (vTab && vTab.parentElement) {
-          Array.from(vTab.parentElement.children).forEach((child) => {
-            if (child.dataset.hiddenByVideoCall === '1') {
-              delete child.dataset.hiddenByVideoCall;
-              child.classList.remove('hidden');
-            }
-          });
-          vTab.classList.add('hidden');
-        }
-        setOnlyVideoButtonActive(false);
-      }
-      
-      // Закрываем видеозвонок ТОЛЬКО когда кликнули по другой вкладке (проверяем по тексту кнопки)
-      document.addEventListener('click', (e) => {
-        const btn = document.getElementById('repNavCallTabBtn');
-        if (btn && btn.contains(e.target)) return; // если нажали на саму кнопку Видеозвонка — не закрываем!
-
-        const clickedNav = e.target.closest('button, a, [role="button"]');
-        if (!clickedNav) return;
-
-        const rect = clickedNav.getBoundingClientRect();
-        if (rect.left <= 280 && rect.top >= 70) {
-          closeVideoRoom();
-        }
-      });
-
-      // Синхронизация интерактивной доски (Supabase Realtime)
-      let boardChannel = null;
-      let attachedCanvas = null;
-
-      function initRealtimeBoardSync() {
-        if (typeof sb === 'undefined' || !sb?.channel) return;
-        const boardTab = document.getElementById('tutorTab-board') || document.getElementById('tutorTab-whiteboard');
-        if (!boardTab) return;
-
-        const canvas = boardTab.querySelector('canvas');
-        if (!canvas || canvas === attachedCanvas) return;
-        attachedCanvas = canvas;
-
-        const room = getLessonRoomId();
-        const myName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Собеседник';
-        const myClientId = 'u_' + Math.random().toString(36).slice(2, 9);
-
-        if (!document.getElementById('repLiveBoardSyncBadge')) {
-          const syncBar = document.createElement('div');
-          syncBar.id = 'repLiveBoardSyncBadge';
-          syncBar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:10px 16px; border-radius:14px; background:linear-gradient(90deg, rgba(16,185,129,0.14), rgba(99,102,241,0.12)); border:1px solid rgba(16,185,129,0.32); font-family:Inter,system-ui,sans-serif;';
-          syncBar.innerHTML = `
-            <div style="display:flex; align-items:center; gap:9px;">
-              <span style="width:9px; height:9px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
-              <span style="font-size:13px; font-weight:700; color:#e2e8f0;">Совместная доска активна: вы и ученик видите записи друг друга мгновенно</span>
-            </div>
-            <button type="button" id="repBoardCopySyncLinkClean" style="padding:6px 12px; border-radius:9px; background:rgba(99,102,241,0.22); border:1px solid rgba(99,102,241,0.4); color:#c7d2fe; font-size:12px; font-weight:700; cursor:pointer;">
-              🔗 Ссылка на эту доску для ученика
-            </button>
-          `;
-          boardTab.insertBefore(syncBar, boardTab.firstChild);
-
-          document.getElementById('repBoardCopySyncLinkClean').onclick = async () => {
-            const url = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(room)}&open_board=1`;
-            try {
-              await navigator.clipboard.writeText(url);
-              if (typeof showToast === 'function') showToast('Ссылка на совместную доску скопирована!');
-            } catch (_) {
-              prompt('Скопируйте ссылку на доску:', url);
-            }
-          };
-        }
-
-        if (boardChannel) {
-          try { sb.removeChannel(boardChannel); } catch (_) {}
-        }
-
-        boardChannel = sb.channel(`live_board_${room}`, { config: { broadcast: { self: false } } });
-        const ctx = canvas.getContext('2d');
-        let isDrawingLocal = false, lastNormX = 0, lastNormY = 0;
-
-        boardChannel
-          .on('broadcast', { event: 'stroke' }, ({ payload }) => {
-            if (!payload || payload.sender === myClientId || !ctx) return;
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(payload.x1 * canvas.width, payload.y1 * canvas.height);
-            ctx.lineTo(payload.x2 * canvas.width, payload.y2 * canvas.height);
-            ctx.strokeStyle = payload.color || '#818cf8';
-            ctx.lineWidth = payload.width || 3;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            if (payload.isEraser) {
-              ctx.globalCompositeOperation = 'destination-out';
-              ctx.lineWidth = (payload.width || 16) * 1.4;
-            }
-            ctx.stroke();
-            ctx.restore();
-          })
-          .subscribe();
-
-        const getCoords = (e) => {
-          const rect = canvas.getBoundingClientRect();
-          const cx = e.touches ? e.touches[0].clientX : e.clientX;
-          const cy = e.touches ? e.touches[0].clientY : e.clientY;
-          return {
-            nx: Math.max(0, Math.min(1, (cx - rect.left) / rect.width)),
-            ny: Math.max(0, Math.min(1, (cy - rect.top) / rect.height))
-          };
-        };
-
-        canvas.addEventListener('mousedown', (e) => { isDrawingLocal = true; const c = getCoords(e); lastNormX = c.nx; lastNormY = c.ny; });
-        canvas.addEventListener('mousemove', (e) => {
-          if (!isDrawingLocal) return;
-          const c = getCoords(e);
-          boardChannel.send({
-            type: 'broadcast',
-            event: 'stroke',
-            payload: {
-              sender: myClientId,
-              x1: lastNormX, y1: lastNormY, x2: c.nx, y2: c.ny,
-              color: typeof ctx?.strokeStyle === 'string' ? ctx.strokeStyle : '#818cf8',
-              width: ctx?.lineWidth || 3,
-              isEraser: ctx?.globalCompositeOperation === 'destination-out'
-            }
-          });
-          lastNormX = c.nx; lastNormY = c.ny;
-        });
-        window.addEventListener('mouseup', () => { isDrawingLocal = false; });
-      }
-
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('lesson_room')) {
-        activeLessonRoom = urlParams.get('lesson_room');
-        setTimeout(() => {
-          if (urlParams.get('open_board') === '1') {
-            const boardBtn = Array.from(document.querySelectorAll('button, a')).find((el) => /доск/i.test(el.textContent || ''));
-            if (boardBtn) boardBtn.click();
-          } else {
-            openVideoRoom(activeLessonRoom);
-          }
-        }, 900);
-      }
-
-      const obs = new MutationObserver(() => ensureNavButton());
-      if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-      ensureNavButton();
-      setInterval(() => {
-        ensureNavButton();
-        initRealtimeBoardSync();
-      }, 800);
-    })();
+  
 // ==================== REPETITORIUM PRO PACK: 5 В 1 (MOTION UI, КОШЕЛЁК, CMD+K, HEATMAP, ТАЙМЕР ДОСКИ) ====================
     (function initRepetitoriumProPack() {
       const WALLET_KEY = 'rep_student_wallets_v1';
@@ -11921,16 +11555,17 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       mountProWidgets();
       setInterval(mountProWidgets, 1100);
     })();
-// ==================== ПОЛНОЦЕННАЯ ВКЛАДКА «ЧАТЫ LIVE» + ЧИСТОЕ ПЕРЕКЛЮЧЕНИЕ С «ВИДЕОЗВОНКОМ» ====================
-    (function initFullChatsTabAndSwitch() {
+// ==================== ЕДИНЫЙ СТАБИЛЬНЫЙ КОНТРОЛЛЕР: «ВИДЕОЗВОНОК» + «ЧАТЫ LIVE» + «LIVE-ДОСКА» ====================
+    (function initUnifiedVideoChatsAndBoard() {
       const CHATS_STORAGE_KEY = 'rep_tutor_chats_messages_v1';
       const CHAT_WALLPAPER_KEY = 'rep_tutor_chat_wallpaper_v1';
+      let activeLessonRoom = '';
 
       const WALLPAPERS = [
         { id: 'dark', name: 'Ночной индиго', bg: 'radial-gradient(circle at 20% 20%, rgba(99,102,241,0.14), transparent 55%), #0e1322' },
-        { id: 'emerald', name: 'Изумрудный градиент', bg: 'radial-gradient(circle at 80% 10%, rgba(16,185,129,0.14), transparent 55%), #0c171d' },
-        { id: 'cosmos', name: 'Глубокий космос', bg: 'radial-gradient(circle at 50% 50%, rgba(139,92,246,0.16), transparent 60%), #0b0d18' },
-        { id: 'grid', name: 'Тетрадная сетка', bg: 'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px), #0e1322', size: '24px 24px' }
+        { id: 'emerald', name: 'Изумрудный', bg: 'radial-gradient(circle at 80% 10%, rgba(16,185,129,0.14), transparent 55%), #0c171d' },
+        { id: 'cosmos', name: 'Космос', bg: 'radial-gradient(circle at 50% 50%, rgba(139,92,246,0.16), transparent 60%), #0b0d18' },
+        { id: 'grid', name: 'Тетрадь', bg: 'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px), #0e1322', size: '24px 24px' }
       ];
 
       const QUICK_TEMPLATES = [
@@ -11939,38 +11574,26 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         'Здравствуйте! Напоминаю об окончании текущего абонемента. Буду рад продлить занятия на следующий месяц 🙌'
       ];
 
-      // 1. Строгий CSS для одиночной подсветки активной вкладки и скрытия неактивных
-      if (!document.getElementById('repStrictNavHighlightStyle')) {
+      // 1. Строгий CSS: видимость контейнеров и одиночная подсветка активной кнопки в сайдбаре
+      if (!document.getElementById('repUnifiedNavStyle')) {
         const st = document.createElement('style');
-        st.id = 'repStrictNavHighlightStyle';
+        st.id = 'repUnifiedNavStyle';
         st.textContent = `
-          body:not(.rep-videocall-open) #tutorTab-videocall {
+          body:not(.rep-mode-videocall) #tutorTab-videocall {
             display: none !important;
           }
-          body:not(.rep-chats-open) #tutorTab-chats {
+          body:not(.rep-mode-chats) #tutorTab-chats {
             display: none !important;
           }
-          body.rep-videocall-open #repNavCallTabBtn {
+          body.rep-mode-videocall #repNavCallTabBtn,
+          body.rep-mode-chats #repNavChatBtn {
             background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
             border: 1px solid rgba(129, 140, 248, 0.55) !important;
             box-shadow: 0 0 22px rgba(99, 102, 241, 0.28) !important;
             color: #ffffff !important;
           }
-          body.rep-videocall-open #repNavChatBtn,
-          body.rep-videocall-open button:not(#repNavCallTabBtn) {
-            background: transparent !important;
-            border-color: transparent !important;
-            box-shadow: none !important;
-            color: #94a3b8 !important;
-          }
-          body.rep-chats-open #repNavChatBtn {
-            background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
-            border: 1px solid rgba(129, 140, 248, 0.55) !important;
-            box-shadow: 0 0 22px rgba(99, 102, 241, 0.28) !important;
-            color: #ffffff !important;
-          }
-          body.rep-chats-open #repNavCallTabBtn,
-          body.rep-chats-open button:not(#repNavChatBtn) {
+          body.rep-mode-videocall aside button:not(#repNavCallTabBtn),
+          body.rep-mode-chats aside button:not(#repNavChatBtn) {
             background: transparent !important;
             border-color: transparent !important;
             box-shadow: none !important;
@@ -11980,61 +11603,213 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         document.head.appendChild(st);
       }
 
-      function getSavedMessages() {
-        try {
-          return JSON.parse(localStorage.getItem(CHATS_STORAGE_KEY) || '{}');
-        } catch (_) {
-          return {};
+      function getLessonRoomId() {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = params.get('lesson_room') || params.get('call_room');
+        if (fromUrl) return fromUrl.replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!activeLessonRoom) {
+          const uid = (typeof state !== 'undefined' && state.user?.id) ? state.user.id.slice(0, 8) : 'rep';
+          activeLessonRoom = `RepetitoriumLive_${uid}_${Math.floor(1000 + Math.random() * 9000)}`;
+        }
+        return activeLessonRoom;
+      }
+
+      function getWorkspace() {
+        const anyTab = document.querySelector('[id^="tutorTab-"]');
+        return anyTab?.parentElement || document.querySelector('main');
+      }
+
+      // 2. Поиск сайдбара и фиксация кнопок «Видеозвонок» и «Чаты» строго на своих местах
+      function ensureSidebarButtons() {
+        const sidebar = document.querySelector('aside') || document.body;
+        const navItems = Array.from(sidebar.querySelectorAll('button, a, [role="button"]')).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.left < 270 && r.top >= 70;
+        });
+
+        const chatsBtn = navItems.find((el) => el.id === 'repNavChatBtn' || /Чаты/i.test((el.textContent || '').trim()));
+        const scheduleBtn = navItems.find((el) => /Расписание|Домашние задания/i.test((el.textContent || '').trim()));
+        const anchor = chatsBtn || scheduleBtn;
+        if (!anchor || !anchor.parentElement) return;
+
+        const navContainer = anchor.parentElement;
+
+        if (chatsBtn && !chatsBtn.id) {
+          chatsBtn.id = 'repNavChatBtn';
+        }
+
+        let callBtn = document.getElementById('repNavCallTabBtn');
+        if (!callBtn) {
+          callBtn = document.createElement('button');
+          callBtn.type = 'button';
+          callBtn.id = 'repNavCallTabBtn';
+          callBtn.dataset.tutorTab = 'videocall';
+          callBtn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; padding:11px 16px; border-radius:14px; color:#cbd5e1; font-size:14px; font-weight:600; border:1px solid transparent; background:transparent; transition:all 0.18s ease;';
+          callBtn.innerHTML = `
+            <span style="display:flex; align-items:center; gap:10px; pointer-events:none;">
+              <span style="font-size:16px;">🎥</span>
+              <span>Видеозвонок</span>
+            </span>
+            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800; pointer-events:none;">HD</span>
+          `;
+        }
+
+        if (chatsBtn && chatsBtn.parentElement === navContainer) {
+          if (chatsBtn.previousElementSibling !== callBtn) {
+            navContainer.insertBefore(callBtn, chatsBtn);
+          }
+        } else if (anchor.previousElementSibling !== callBtn) {
+          navContainer.insertBefore(callBtn, anchor);
         }
       }
 
+      // 3. Скрытие / возврат соседних блоков в рабочей области
+      function hideWorkspaceSiblings(activeEl, flagName) {
+        const workspace = getWorkspace();
+        if (!workspace) return;
+        Array.from(workspace.children).forEach((child) => {
+          if (child === activeEl || child.id === 'repEmailVerifyBanner') return;
+          if (!child.classList.contains('hidden')) {
+            child.dataset[flagName] = '1';
+            child.classList.add('hidden');
+          }
+        });
+      }
+
+      function restoreWorkspaceSiblings(flagName) {
+        const workspace = getWorkspace();
+        if (!workspace) return;
+        Array.from(workspace.children).forEach((child) => {
+          if (child.dataset[flagName] === '1') {
+            delete child.dataset[flagName];
+            child.classList.remove('hidden');
+          }
+        });
+      }
+
+      // 4. Открытие и закрытие вкладки «Видеозвонок»
+      function openVideoCallView(customRoom) {
+        closeChatsView();
+        if (customRoom) activeLessonRoom = customRoom;
+        const room = getLessonRoomId();
+        const workspace = getWorkspace();
+        if (!workspace) return;
+
+        let vTab = document.getElementById('tutorTab-videocall');
+        if (!vTab) {
+          vTab = document.createElement('div');
+          vTab.id = 'tutorTab-videocall';
+          vTab.style.cssText = 'width:100%; height:calc(100vh - 64px); min-height:620px; font-family:Inter,system-ui,sans-serif; display:flex; flex-direction:column; gap:12px;';
+          workspace.appendChild(vTab);
+        }
+
+        hideWorkspaceSiblings(vTab, 'hiddenByVideoCall');
+        vTab.classList.remove('hidden');
+        vTab.style.display = 'flex';
+        document.body.classList.add('rep-mode-videocall');
+
+        if (vTab.dataset.renderedRoom === room) return;
+        vTab.dataset.renderedRoom = room;
+
+        const userName = (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Преподаватель';
+        const inviteLink = `${window.location.origin}${window.location.pathname}?lesson_room=${encodeURIComponent(room)}`;
+        const jitsiSrc = `https://meet.jit.si/${encodeURIComponent(room)}`
+          + `#userInfo.displayName="${encodeURIComponent(userName)}"`
+          + `&config.prejoinPageEnabled=false`
+          + `&config.startWithAudioMuted=false`
+          + `&config.startWithVideoMuted=false`
+          + `&config.disableDeepLinking=true`
+          + `&interfaceConfig.SHOW_JITSI_WATERMARK=false`
+          + `&interfaceConfig.SHOW_WATERMARK_FOR_GUESTS=false`
+          + `&interfaceConfig.TOOLBAR_BUTTONS=["microphone","camera","desktop","fullscreen","hangup","chat","raisehand","tileview","settings"]`;
+
+        vTab.innerHTML = `
+          <div style="padding:14px 20px; border-radius:20px; background:#13192b; border:1px solid rgba(99,102,241,0.28); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:40px; height:40px; border-radius:12px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); display:flex; align-items:center; justify-content:center; font-size:20px;">🎥</div>
+              <div>
+                <div style="font-size:15px; font-weight:800; color:#ffffff; display:flex; align-items:center; gap:8px;">
+                  Видеокомната урока
+                  <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:11px; font-weight:700;">● Эфир готов</span>
+                </div>
+                <div style="font-size:12px; color:#94a3b8;">Камера, микрофон и демонстрация экрана (как в Zoom / Телемост)</div>
+              </div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <button type="button" id="repUnifiedCopyCallLink" style="padding:9px 14px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12.5px; font-weight:800; cursor:pointer;">
+                🔗 Пригласить ученика (ссылка на урок + доску)
+              </button>
+              <button type="button" id="repUnifiedGoBoardBtn" style="padding:9px 14px; border-radius:11px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">
+                ✏️ Перейти на общую доску
+              </button>
+            </div>
+          </div>
+          <div style="flex:1; width:100%; border-radius:22px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#0b0f1c;">
+            <iframe src="${jitsiSrc}" allow="camera *; microphone *; display-capture *; fullscreen *; autoplay *; clipboard-write *" allowfullscreen style="width:100%; height:100%; border:0;"></iframe>
+          </div>
+        `;
+
+        document.getElementById('repUnifiedCopyCallLink').onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(inviteLink);
+            if (typeof showToast === 'function') showToast('Ссылка на видеоурок скопирована!');
+          } catch (_) {
+            prompt('Скопируйте ссылку для ученика:', inviteLink);
+          }
+        };
+
+        document.getElementById('repUnifiedGoBoardBtn').onclick = () => {
+          closeVideoCallView();
+          const boardBtn = Array.from(document.querySelectorAll('aside button, aside a')).find((el) => /доск/i.test(el.textContent || ''));
+          if (boardBtn) boardBtn.click();
+          else if (typeof switchTutorTab === 'function') switchTutorTab('board');
+        };
+      }
+
+      function closeVideoCallView() {
+        document.body.classList.remove('rep-mode-videocall');
+        const vTab = document.getElementById('tutorTab-videocall');
+        if (vTab) {
+          vTab.classList.add('hidden');
+          vTab.style.display = 'none';
+        }
+        restoreWorkspaceSiblings('hiddenByVideoCall');
+      }
+
+      // 5. Открытие и закрытие вкладки «Чаты LIVE»
+      function getSavedMessages() {
+        try { return JSON.parse(localStorage.getItem(CHATS_STORAGE_KEY) || '{}'); } catch (_) { return {}; }
+      }
       function saveMessages(map) {
         localStorage.setItem(CHATS_STORAGE_KEY, JSON.stringify(map));
       }
 
       function getDialogsList() {
         const dialogs = [
-          { id: 'group_oge', name: 'Группа: Подготовка к ОГЭ', role: 'Общий чат группы', avatar: '👥', online: true },
-          { id: 'group_ege', name: 'Группа: Профильный ЕГЭ', role: 'Общий чат группы', avatar: '🚀', online: true }
+          { id: 'group_oge', name: 'Группа: Подготовка к ОГЭ', role: 'Общий чат группы', avatar: '👥' },
+          { id: 'group_ege', name: 'Группа: Профильный ЕГЭ', role: 'Общий чат группы', avatar: '🚀' }
         ];
-
         if (typeof state !== 'undefined' && Array.isArray(state.students)) {
           state.students.forEach((st, i) => {
             const name = st.name || st.full_name || st.email || `Ученик ${i + 1}`;
-            dialogs.push({
-              id: 'st_' + (st.id || i),
-              name,
-              role: st.subject || 'Индивидуальный ученик',
-              avatar: name.slice(0, 1).toUpperCase(),
-              online: true
-            });
+            dialogs.push({ id: 'st_' + (st.id || i), name, role: st.subject || 'Ученик', avatar: name.slice(0, 1).toUpperCase() });
           });
         }
-
-        // Подтягиваем также учеников из «Кошелька», если они добавлены там
         try {
           const wallets = JSON.parse(localStorage.getItem('rep_student_wallets_v1') || '[]');
           wallets.forEach((w, idx) => {
             if (!dialogs.some((d) => d.name.toLowerCase() === w.name.toLowerCase())) {
-              dialogs.push({
-                id: 'wl_' + idx,
-                name: w.name,
-                role: w.subject || 'Ученик',
-                avatar: w.name.slice(0, 1).toUpperCase(),
-                online: true
-              });
+              dialogs.push({ id: 'wl_' + idx, name: w.name, role: w.subject || 'Ученик', avatar: w.name.slice(0, 1).toUpperCase() });
             }
           });
         } catch (_) {}
-
         if (dialogs.length === 2) {
-          dialogs.push({ id: 'demo_student', name: 'Артём (7 класс)', role: 'Математика', avatar: 'А', online: true });
+          dialogs.push({ id: 'demo_student', name: 'Артём (7 класс)', role: 'Математика', avatar: 'А' });
         }
         return dialogs;
       }
 
-      // 2. Отрисовка полноценного интерфейса мессенджера внутри #tutorTab-chats
-      function renderChatsInterface(container, selectedDialogId) {
+      function renderChatsContent(container, selectedDialogId) {
         const dialogs = getDialogsList();
         const activeId = selectedDialogId || container.dataset.activeDialog || dialogs[0].id;
         container.dataset.activeDialog = activeId;
@@ -12049,32 +11824,29 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           saveMessages(allMsgs);
         }
 
-        const currentWallId = localStorage.getItem(CHAT_WALLPAPER_KEY) || 'dark';
-        const wall = WALLPAPERS.find((w) => w.id === currentWallId) || WALLPAPERS[0];
+        const wall = WALLPAPERS.find((w) => w.id === (localStorage.getItem(CHAT_WALLPAPER_KEY) || 'dark')) || WALLPAPERS[0];
 
         container.innerHTML = `
-          <div style="display:grid; grid-template-columns:280px 1fr; height:calc(100vh - 90px); min-height:540px; border-radius:22px; background:#121829; border:1px solid rgba(99,102,241,0.28); overflow:hidden; font-family:Inter,system-ui,sans-serif; box-shadow:0 20px 50px rgba(0,0,0,0.45);">
-            
-            <!-- Левая колонка: список учеников и групп -->
+          <div style="display:grid; grid-template-columns:270px 1fr; height:calc(100vh - 86px); min-height:540px; border-radius:22px; background:#121829; border:1px solid rgba(99,102,241,0.28); overflow:hidden; font-family:Inter,system-ui,sans-serif; box-shadow:0 20px 50px rgba(0,0,0,0.45);">
             <div style="border-right:1px solid rgba(255,255,255,0.07); background:#101524; display:flex; flex-direction:column;">
               <div style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.07);">
                 <div style="font-size:15px; font-weight:800; color:#ffffff; display:flex; align-items:center; justify-content:space-between;">
                   <span>💬 Чаты с учениками</span>
                   <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.18); color:#6ee7b7; font-size:10.5px;">LIVE</span>
                 </div>
-                <input type="text" id="repChatFilterInput" placeholder="Поиск ученика или группы..." style="margin-top:10px; width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:8px 11px; font-size:12.5px; color:#fff; outline:none;">
+                <input type="text" id="repChatSearchInp" placeholder="Поиск ученика..." style="margin-top:10px; width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:8px 11px; font-size:12.5px; color:#fff; outline:none;">
               </div>
 
-              <div id="repChatDialogsList" style="flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px;">
+              <div style="flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px;">
                 ${dialogs.map((d) => {
                   const isSel = d.id === activeDialog.id;
                   const lastMsg = (allMsgs[d.id] || []).slice(-1)[0];
                   return `
-                    <button type="button" class="rep-chat-dialog-item" data-did="${d.id}" style="width:100%; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:13px; background:${isSel ? 'rgba(99,102,241,0.2)' : 'transparent'}; border:1px solid ${isSel ? 'rgba(129,140,248,0.4)' : 'transparent'}; text-align:left; cursor:pointer; transition:all 0.15s ease;">
-                      <div style="width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <button type="button" class="rep-chat-dialog-item" data-did="${d.id}" style="width:100%; display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:13px; background:${isSel ? 'rgba(99,102,241,0.22)' : 'transparent'}; border:1px solid ${isSel ? 'rgba(129,140,248,0.45)' : 'transparent'}; text-align:left; cursor:pointer;">
+                      <div style="width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; pointer-events:none;">
                         ${d.avatar}
                       </div>
-                      <div style="min-width:0; flex:1;">
+                      <div style="min-width:0; flex:1; pointer-events:none;">
                         <div style="font-size:13px; font-weight:700; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${d.name.replace(/</g, '&lt;')}</div>
                         <div style="font-size:11.5px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
                           ${lastMsg ? lastMsg.text.replace(/</g, '&lt;') : d.role}
@@ -12086,37 +11858,28 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
               </div>
             </div>
 
-            <!-- Правая колонка: активная переписка -->
             <div style="display:flex; flex-direction:column; background:${wall.bg}; ${wall.size ? `background-size:${wall.size};` : ''}">
-              
-              <!-- Шапка диалога + выбор обоев -->
-              <div style="padding:13px 18px; background:rgba(16,21,36,0.88); backdrop-filter:blur(8px); border-bottom:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+              <div style="padding:13px 18px; background:rgba(16,21,36,0.9); border-bottom:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <div style="width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">
-                    ${activeDialog.avatar}
-                  </div>
+                  <div style="width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;">${activeDialog.avatar}</div>
                   <div>
                     <div style="font-size:14px; font-weight:800; color:#ffffff;">${activeDialog.name.replace(/</g, '&lt;')}</div>
                     <div style="font-size:11.5px; color:#6ee7b7;">● ${activeDialog.role}</div>
                   </div>
                 </div>
-
                 <div style="display:flex; align-items:center; gap:6px;">
                   <span style="font-size:11px; color:#94a3b8;">Фон:</span>
                   ${WALLPAPERS.map((w) => `
-                    <button type="button" class="rep-wall-btn" data-wid="${w.id}" title="${w.name}" style="padding:4px 8px; border-radius:7px; background:${w.id === wall.id ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.06)'}; border:1px solid ${w.id === wall.id ? 'rgba(129,140,248,0.5)' : 'transparent'}; color:#e2e8f0; font-size:11px; cursor:pointer;">
-                      ${w.name.split(' ')[0]}
-                    </button>
+                    <button type="button" class="rep-wall-btn" data-wid="${w.id}" style="padding:4px 8px; border-radius:7px; background:${w.id === wall.id ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.06)'}; border:1px solid ${w.id === wall.id ? 'rgba(129,140,248,0.5)' : 'transparent'}; color:#e2e8f0; font-size:11px; cursor:pointer;">${w.name.split(' ')[0]}</button>
                   `).join('')}
                 </div>
               </div>
 
-              <!-- Лента сообщений -->
               <div id="repChatMessagesFeed" style="flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:10px;">
                 ${(allMsgs[activeDialog.id] || []).map((m) => {
                   const isMe = m.sender === 'me';
                   return `
-                    <div style="align-self:${isMe ? 'flex-end' : 'flex-start'}; max-width:74%; padding:10px 14px; border-radius:${isMe ? '16px 16px 4px 16px' : '16px 16px 16px 4px'}; background:${isMe ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : '#182036'}; border:1px solid ${isMe ? 'rgba(129,140,248,0.4)' : 'rgba(255,255,255,0.08)'}; color:#ffffff; font-size:13.5px; line-height:1.45; box-shadow:0 6px 18px rgba(0,0,0,0.22);">
+                    <div style="align-self:${isMe ? 'flex-end' : 'flex-start'}; max-width:74%; padding:10px 14px; border-radius:${isMe ? '16px 16px 4px 16px' : '16px 16px 16px 4px'}; background:${isMe ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : '#182036'}; border:1px solid ${isMe ? 'rgba(129,140,248,0.4)' : 'rgba(255,255,255,0.08)'}; color:#ffffff; font-size:13.5px; line-height:1.45;">
                       <div>${m.text.replace(/</g, '&lt;')}</div>
                       <div style="font-size:10px; color:${isMe ? 'rgba(255,255,255,0.75)' : '#94a3b8'}; text-align:right; margin-top:4px;">${m.time}</div>
                     </div>
@@ -12124,57 +11887,51 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
                 }).join('')}
               </div>
 
-              <!-- Быстрые шаблоны для репетитора -->
-              <div style="padding:8px 14px; background:rgba(16,21,36,0.85); border-top:1px solid rgba(255,255,255,0.06); display:flex; gap:6px; overflow-x:auto;">
+              <div style="padding:8px 14px; background:rgba(16,21,36,0.88); border-top:1px solid rgba(255,255,255,0.06); display:flex; gap:6px; overflow-x:auto;">
                 ${QUICK_TEMPLATES.map((tpl, i) => `
-                  <button type="button" class="rep-tpl-chip" data-tpl="${i}" style="padding:5px 10px; border-radius:999px; background:rgba(99,102,241,0.16); border:1px solid rgba(99,102,241,0.3); color:#c7d2fe; font-size:11px; white-space:nowrap; cursor:pointer;">
-                    ⚡ ${tpl.slice(0, 34)}...
-                  </button>
+                  <button type="button" class="rep-tpl-chip" data-tpl="${i}" style="padding:5px 10px; border-radius:999px; background:rgba(99,102,241,0.16); border:1px solid rgba(99,102,241,0.3); color:#c7d2fe; font-size:11px; white-space:nowrap; cursor:pointer;">⚡ ${tpl.slice(0, 32)}...</button>
                 `).join('')}
               </div>
 
-              <!-- Поле ввода -->
               <form id="repChatSendForm" style="padding:12px 16px; background:#101524; border-top:1px solid rgba(255,255,255,0.08); display:flex; gap:10px;">
                 <input type="text" id="repChatMsgInput" placeholder="Напишите сообщение ученику..." autocomplete="off" style="flex:1; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:10px 14px; font-size:13.5px; color:#ffffff; outline:none;">
-                <button type="submit" style="padding:10px 18px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:13px; font-weight:800; cursor:pointer;">
-                  Отправить ➤
-                </button>
+                <button type="submit" style="padding:10px 18px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:13px; font-weight:800; cursor:pointer;">Отправить ➤</button>
               </form>
             </div>
           </div>
         `;
 
-        // Прокрутка вниз к последнему сообщению
         const feed = document.getElementById('repChatMessagesFeed');
         if (feed) feed.scrollTop = feed.scrollHeight;
 
-        // Переключение диалогов
         container.querySelectorAll('.rep-chat-dialog-item').forEach((btn) => {
-          btn.onclick = () => renderChatsInterface(container, btn.dataset.did);
+          btn.onclick = (ev) => {
+            ev.stopPropagation();
+            renderChatsContent(container, btn.dataset.did);
+          };
         });
 
-        // Поиск по диалогам
-        const filterInp = document.getElementById('repChatFilterInput');
-        if (filterInp) {
-          filterInp.oninput = () => {
-            const q = filterInp.value.trim().toLowerCase();
+        const searchInp = document.getElementById('repChatSearchInp');
+        if (searchInp) {
+          searchInp.oninput = () => {
+            const q = searchInp.value.trim().toLowerCase();
             container.querySelectorAll('.rep-chat-dialog-item').forEach((item) => {
               item.style.display = item.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
             });
           };
         }
 
-        // Смена обоев фона
         container.querySelectorAll('.rep-wall-btn').forEach((btn) => {
-          btn.onclick = () => {
+          btn.onclick = (ev) => {
+            ev.stopPropagation();
             localStorage.setItem(CHAT_WALLPAPER_KEY, btn.dataset.wid);
-            renderChatsInterface(container, activeDialog.id);
+            renderChatsContent(container, activeDialog.id);
           };
         });
 
-        // Вставка шаблона в поле ввода
         container.querySelectorAll('.rep-tpl-chip').forEach((chip) => {
-          chip.onclick = () => {
+          chip.onclick = (ev) => {
+            ev.stopPropagation();
             const inp = document.getElementById('repChatMsgInput');
             if (inp) {
               inp.value = QUICK_TEMPLATES[Number(chip.dataset.tpl)] || '';
@@ -12183,37 +11940,28 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           };
         });
 
-        // Отправка сообщения
         const form = document.getElementById('repChatSendForm');
         if (form) {
-          form.onsubmit = (e) => {
-            e.preventDefault();
+          form.onsubmit = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
             const inp = document.getElementById('repChatMsgInput');
             const text = inp?.value.trim();
             if (!text) return;
-
             const now = new Date();
             const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
             const updated = getSavedMessages();
             if (!updated[activeDialog.id]) updated[activeDialog.id] = [];
             updated[activeDialog.id].push({ sender: 'me', text, time: timeStr });
             saveMessages(updated);
-            renderChatsInterface(container, activeDialog.id);
+            renderChatsContent(container, activeDialog.id);
           };
         }
       }
 
-      // 3. Открытие вкладки «Чаты LIVE»
-      function openFullChatsTab() {
-        document.body.classList.remove('rep-videocall-open');
-        const vTab = document.getElementById('tutorTab-videocall');
-        if (vTab) {
-          vTab.classList.add('hidden');
-          vTab.style.display = 'none';
-        }
-
-        const anyTab = document.querySelector('[id^="tutorTab-"]');
-        const workspace = anyTab?.parentElement || document.querySelector('main');
+      function openChatsView() {
+        closeVideoCallView();
+        const workspace = getWorkspace();
         if (!workspace) return;
 
         let chatsTab = document.getElementById('tutorTab-chats');
@@ -12223,79 +11971,58 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           workspace.appendChild(chatsTab);
         }
 
-        // Скрываем все соседние блоки (включая верхние карточки статистики), оставляя только чистый чат
-        Array.from(workspace.children).forEach((child) => {
-          if (child === chatsTab || child.id === 'repEmailVerifyBanner') return;
-          if (!child.classList.contains('hidden')) {
-            child.dataset.hiddenByChats = '1';
-            child.classList.add('hidden');
-          }
-        });
-
+        hideWorkspaceSiblings(chatsTab, 'hiddenByChats');
         chatsTab.classList.remove('hidden');
         chatsTab.style.display = 'block';
-        document.body.classList.add('rep-chats-open');
-        renderChatsInterface(chatsTab);
+        document.body.classList.add('rep-mode-chats');
+        renderChatsContent(chatsTab);
       }
 
-      function closeFullChatsTab() {
-        document.body.classList.remove('rep-chats-open');
+      function closeChatsView() {
+        document.body.classList.remove('rep-mode-chats');
         const chatsTab = document.getElementById('tutorTab-chats');
         if (chatsTab) {
           chatsTab.classList.add('hidden');
           chatsTab.style.display = 'none';
-          if (chatsTab.parentElement) {
-            Array.from(chatsTab.parentElement.children).forEach((child) => {
-              if (child.dataset.hiddenByChats === '1') {
-                delete child.dataset.hiddenByChats;
-                child.classList.remove('hidden');
-              }
-            });
-          }
         }
+        restoreWorkspaceSiblings('hiddenByChats');
       }
 
-      // 4. Единый координатор переключения между «Видеозвонком», «Чатами» и остальными вкладками
+      // 6. Глобальный перехватчик кликов СТРОГО внутри левого сайдбара (aside)
       document.addEventListener('click', (e) => {
-        const clicked = e.target.closest('button, a, [role="button"]');
-        if (!clicked) return;
+        // Игнорируем клики внутри самой рабочей области (включая выбор диалогов в чате!)
+        const inSidebar = e.target.closest('aside');
+        if (!inSidebar) return;
 
-        const rect = clicked.getBoundingClientRect();
-        if (rect.left > 280 || rect.top < 70) return;
+        const clickedNav = e.target.closest('button, a, [role="button"]');
+        if (!clickedNav) return;
 
-        const isVideoBtn = clicked.id === 'repNavCallTabBtn';
-        const isChatsBtn = clicked.id === 'repNavChatBtn' || /Чаты/i.test((clicked.textContent || '').trim());
+        const isVideoBtn = clickedNav.id === 'repNavCallTabBtn';
+        const isChatsBtn = clickedNav.id === 'repNavChatBtn' || /Чаты/i.test((clickedNav.textContent || '').trim());
 
         if (isVideoBtn) {
-          closeFullChatsTab();
-          document.body.classList.add('rep-videocall-open');
+          e.preventDefault();
+          e.stopPropagation();
+          openVideoCallView();
           return;
         }
 
         if (isChatsBtn) {
           e.preventDefault();
           e.stopPropagation();
-          openFullChatsTab();
+          openChatsView();
           return;
         }
 
-        // Нажата любая другая вкладка меню -> закрываем и Видеозвонок, и Чаты
-        closeFullChatsTab();
-        document.body.classList.remove('rep-videocall-open');
-        const vTab = document.getElementById('tutorTab-videocall');
-        if (vTab) {
-          vTab.classList.add('hidden');
-          vTab.style.display = 'none';
-          if (vTab.parentElement) {
-            Array.from(vTab.parentElement.children).forEach((child) => {
-              if (child.dataset.hiddenByVideoCall === '1') {
-                delete child.dataset.hiddenByVideoCall;
-                child.classList.remove('hidden');
-              }
-            });
-          }
-        }
+        // Клик по любому другому штатному пункту в aside
+        closeVideoCallView();
+        closeChatsView();
       }, true);
+
+      const obs = new MutationObserver(() => ensureSidebarButtons());
+      if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+      ensureSidebarButtons();
+      setInterval(ensureSidebarButtons, 1000);
     })();
   
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
