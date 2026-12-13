@@ -11058,45 +11058,44 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         }
       }
 
-      // Снимаем фиолетовую подсветку со всех остальных пунктов меню, когда активен Видеозвонок
+      // Управляем подсветкой через CSS-класс на body, не ломая классы штатных кнопок меню
       function setOnlyVideoButtonActive(isActive) {
-        const btn = document.getElementById('repNavCallTabBtn');
-        if (!btn || !btn.parentElement) return;
-
-        Array.from(btn.parentElement.children).forEach((item) => {
-          if (item === btn) return;
-          if (isActive) {
-            if (!item.dataset.savedNavClass) {
-              item.dataset.savedNavClass = item.className;
+        if (!document.getElementById('repVideoNavHighlightStyle')) {
+          const st = document.createElement('style');
+          st.id = 'repVideoNavHighlightStyle';
+          st.textContent = `
+            body.rep-videocall-open #repNavCallTabBtn {
+              background: linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(79, 70, 229, 0.14)) !important;
+              border: 1px solid rgba(129, 140, 248, 0.45) !important;
+              box-shadow: 0 0 20px rgba(99, 102, 241, 0.22) !important;
+              color: #ffffff !important;
             }
-            item.className = item.className
-              .replace(/bg-indigo-\S+|bg-blue-\S+|border-indigo-\S+|shadow-\S+|text-white|active|is-active/g, '')
-              .trim();
-            item.style.background = 'transparent';
-            item.style.borderColor = 'transparent';
-          } else if (item.dataset.savedNavClass) {
-            item.className = item.dataset.savedNavClass;
-            delete item.dataset.savedNavClass;
-            item.style.background = '';
-            item.style.borderColor = '';
-          }
-        });
+            body.rep-videocall-open #repNavCallTabBtn ~ button,
+            body.rep-videocall-open button:has(~ #repNavCallTabBtn) {
+              background: transparent !important;
+              border-color: transparent !important;
+              box-shadow: none !important;
+              color: #94a3b8 !important;
+            }
+          `;
+          document.head.appendChild(st);
+        }
 
+        const btn = document.getElementById('repNavCallTabBtn');
         if (isActive) {
-          btn.dataset.activeVideo = '1';
-          btn.style.background = 'linear-gradient(90deg, rgba(99, 102, 241, 0.24), rgba(79, 70, 229, 0.14))';
-          btn.style.border = '1px solid rgba(129, 140, 248, 0.45)';
-          btn.style.boxShadow = '0 0 20px rgba(99, 102, 241, 0.22)';
-          btn.style.color = '#ffffff';
+          document.body.classList.add('rep-videocall-open');
+          if (btn) btn.dataset.activeVideo = '1';
         } else {
-          delete btn.dataset.activeVideo;
-          btn.style.background = 'transparent';
-          btn.style.border = '1px solid transparent';
-          btn.style.boxShadow = 'none';
-          btn.style.color = '#cbd5e1';
+          document.body.classList.remove('rep-videocall-open');
+          if (btn) {
+            delete btn.dataset.activeVideo;
+            btn.style.background = 'transparent';
+            btn.style.border = '1px solid transparent';
+            btn.style.boxShadow = 'none';
+            btn.style.color = '#cbd5e1';
+          }
         }
       }
-
       // Открытие чистой комнаты видеозвонка
       function openVideoRoom(customRoom) {
         if (customRoom) activeLessonRoom = customRoom;
