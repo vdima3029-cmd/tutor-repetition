@@ -11447,7 +11447,83 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       injectParentReportBanner();
       setInterval(injectParentReportBanner, 800);
     })();
+// ==================== ЖЕЛЕЗОБЕТОННАЯ ФИКСАЦИЯ ВКЛАДКИ «ВИДЕОЗВОНОК» (GLOBAL OBSERVER) ====================
+    (function lockVideoCallTabForever() {
+      function keepVideoTabAlive() {
+        // Находим любую штатную кнопку навигации в сайдбаре
+        const sampleBtn = document.querySelector(
+          '#tutorSidebar [data-tutor-tab]:not(#repNavCallTabBtn), aside [data-tutor-tab]:not(#repNavCallTabBtn), [onclick*="switchTutorTab"]'
+        );
+        if (!sampleBtn || !sampleBtn.parentElement) return;
 
+        const navContainer = sampleBtn.parentElement;
+        let btn = document.getElementById('repNavCallTabBtn');
+
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'repNavCallTabBtn';
+          btn.dataset.tutorTab = 'videocall';
+          btn.className = (sampleBtn.className || '').replace(/bg-indigo-\S+|active|is-active/g, '').trim();
+          btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer;';
+          btn.innerHTML = `
+            <span style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:16px;">🎥</span>
+              <span>Видеозвонок</span>
+            </span>
+            <span style="padding:2px 7px; border-radius:7px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-size:10px; font-weight:800;">HD</span>
+          `;
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            // Вызываем открытие вкладки видеозвонка
+            const vTab = document.getElementById('tutorTab-videocall');
+            if (vTab && vTab.parentElement) {
+              Array.from(vTab.parentElement.children).forEach((child) => {
+                if (child !== vTab && child.id !== 'repEmailVerifyBanner' && !child.classList.contains('hidden')) {
+                  child.dataset.hiddenByVideoCall = '1';
+                  child.classList.add('hidden');
+                }
+              });
+              vTab.classList.remove('hidden');
+              btn.style.background = 'rgba(16, 185, 129, 0.16)';
+              btn.style.border = '1px solid rgba(16, 185, 129, 0.36)';
+            }
+          });
+        }
+
+        // Ставим строго ПЕРЕД «Чатами»
+        const chatsBtn = Array.from(navContainer.children).find(
+          (el) => el !== btn && /чат/i.test(el.textContent || '')
+        );
+        if (chatsBtn) {
+          if (chatsBtn.previousElementSibling !== btn) {
+            navContainer.insertBefore(btn, chatsBtn);
+          }
+        } else if (btn.parentElement !== navContainer) {
+          navContainer.appendChild(btn);
+        }
+      }
+
+      // Глобальный наблюдатель за всем документом: срабатывает в ту же микросекунду при любой перерисовке DOM
+      const rootObserver = new MutationObserver(() => {
+        if (!document.getElementById('repNavCallTabBtn')) {
+          keepVideoTabAlive();
+        }
+      });
+
+      if (document.body) {
+        rootObserver.observe(document.body, { childList: true, subtree: true });
+      } else {
+        document.addEventListener('DOMContentLoaded', () => {
+          rootObserver.observe(document.body, { childList: true, subtree: true });
+          keepVideoTabAlive();
+        });
+      }
+
+      keepVideoTabAlive();
+      setTimeout(keepVideoTabAlive, 200);
+    })();
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
