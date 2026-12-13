@@ -9386,16 +9386,11 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
             ? null
             : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 
-          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawTarget);
-          let query = sb
-            .from('profiles')
-            .update({ subscription_plan: planId, subscription_until: untilIso });
-
-          query = isUuid
-            ? query.eq('id', rawTarget)
-            : query.ilike('email', rawTarget.toLowerCase());
-
-          const { data, error } = await query.select();
+          const { data, error } = await sb.rpc('admin_grant_subscription', {
+            target_input: rawTarget,
+            new_plan: planId,
+            days_count: days
+          });
 
           btn.disabled = false;
           btn.textContent = 'Выдать доступ';
@@ -9406,11 +9401,16 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
             return;
           }
 
-          if (!data || data.length === 0) {
+          if (!data || !data.ok) {
             statusEl.style.color = '#fde047';
-            statusEl.textContent = `⚠️ Пользователь «${rawTarget}» не найден. Убедитесь, что он уже зарегистрирован на сайте и выполнен SQL-скрипт синхронизации email.`;
+            statusEl.textContent = `⚠️ ${data?.error || 'Пользователь не найден'}`;
             return;
           }
+
+          document.getElementById('repGrantTargetInp').value = '';
+          statusEl.style.color = '#6ee7b7';
+          statusEl.textContent = `✅ Готово! Пользователю ${data.email} активирован тариф «${planId}»${planId !== 'free' ? ` на ${days} дн.` : ''}.`;
+          if (typeof showToast === 'function') showToast(`Подписка выдана: ${data.email}`);
 
           document.getElementById('repGrantTargetInp').value = '';
           statusEl.style.color = '#6ee7b7';
