@@ -9162,6 +9162,129 @@ print(count_paths(2, 24))  # Результат: 14</pre>
       }, 1350);
     })();
 
+// ==================== РЕБРЕНДИНГ В «REPETITORIUM» + ЮРИДИЧЕСКИЙ БЛОК ДЛЯ ROBOKASSA ====================
+    (function initRepetitoriumBrandAndLegal() {
+      const LEGAL_DATA = {
+        brandName: 'Repetitorium',
+        fullName: 'Волков Дмитрий', // Укажите полное ФИО (Фамилия Имя Отчество)
+        inn: '000000000000',        // Впишите ваш 12-значный ИНН самозанятого
+        email: 'support@repetitorium.ru', // Ваш рабочий email для связи
+        telegram: '@your_telegram'  // Ваш Telegram для поддержки пользователей
+      };
+
+      // 1. Автозамена «TutorSpace» / «Tutor Space» на «Repetitorium» по всему интерфейсу
+      function replaceBrandInDom(root = document.body) {
+        if (!root) return;
+        if (document.title) {
+          document.title = document.title.replace(/Tutor\s*Space/gi, LEGAL_DATA.brandName);
+        }
+
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.parentElement && ['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT'].includes(node.parentElement.tagName)) {
+            continue;
+          }
+          if (/Tutor\s*Space/i.test(node.nodeValue)) {
+            node.nodeValue = node.nodeValue.replace(/Tutor\s*Space/gi, LEGAL_DATA.brandName);
+          }
+        }
+      }
+
+      // 2. Модальное окно Оферты, Тарифов и Условий возврата (для модерации Robokassa)
+      function openLegalOfferModal() {
+        let modal = document.getElementById('repLegalOfferModal');
+        if (modal) modal.remove();
+
+        modal = document.createElement('div');
+        modal.id = 'repLegalOfferModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(6, 9, 17, 0.82); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:640px; max-height:85vh; overflow-y:auto; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.34); box-shadow:0 24px 64px rgba(0,0,0,0.75); padding:26px; color:#e2e8f0; line-height:1.55; font-size:13px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:18px; font-weight:800; color:#ffffff;">Публичная оферта и условия сервиса ${LEGAL_DATA.brandName}</div>
+              <button type="button" id="repCloseLegalBtn" style="width:32px; height:32px; border-radius:10px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <strong style="color:#a5b4fc;">1. Общие положения и предмет договора</strong><br>
+                Настоящий документ является официальным предложением (публичной офертой) плательщика налога на профессиональный доход (самозанятого) <strong>${LEGAL_DATA.fullName}</strong> (ИНН <strong>${LEGAL_DATA.inn}</strong>), далее — «Исполнитель», предоставить доступ к веб-сервису для организации работы репетиторов <strong>${LEGAL_DATA.brandName}</strong>.
+              </div>
+
+              <div>
+                <strong style="color:#a5b4fc;">2. Описание и стоимость услуг (тарифы)</strong><br>
+                • <strong>Тариф «Базовый» — 0 ₽ / мес:</strong> учёт до 3 учеников, расписание занятий и интерактивная доска.<br>
+                • <strong>Тариф «С Telegram» — 490 ₽ / мес:</strong> безлимит учеников, автоматические уведомления в Telegram, мини-тесты ОГЭ/ЕГЭ, трекер абонементов и аналитика.<br>
+                • <strong>Тариф «Максимум» — 990 ₽ / мес:</strong> полный функционал платформы, приоритетная поддержка и ранний доступ к новым модулям.
+              </div>
+
+              <div>
+                <strong style="color:#a5b4fc;">3. Порядок оплаты и предоставления доступа</strong><br>
+                Оплата производится безналичным способом через платёжный сервис Robokassa (банковские карты МИР, Visa, Mastercard, СБП). Доступ к выбранному тарифу активируется автоматически в личном кабинете пользователя сразу после подтверждения платежа сроком на 30 календарных дней. Фискальный чек формируется автоматически через приложение ФНС «Мой налог».
+              </div>
+
+              <div>
+                <strong style="color:#a5b4fc;">4. Условия отказа от услуги и возврата денежных средств</strong><br>
+                Пользователь вправе отказаться от платной подписки и запросить возврат денежных средств за неиспользованные полные дни оплаченного периода, направив обращение в службу поддержки на электронную почту <strong>${LEGAL_DATA.email}</strong> или в Telegram <strong>${LEGAL_DATA.telegram}</strong> с указанием email аккаунта и даты платежа. Возврат осуществляется в течение 3–5 рабочих дней на ту же банковскую карту/счёт, с которых производилась оплата.
+              </div>
+
+              <div style="padding:12px 14px; border-radius:14px; background:#182036; border:1px solid rgba(255,255,255,0.07); font-size:12px; color:#cbd5e1;">
+                <strong>Реквизиты и контакты Исполнителя:</strong><br>
+                Плательщик НПД (самозанятый): ${LEGAL_DATA.fullName}<br>
+                ИНН: ${LEGAL_DATA.inn}<br>
+                Email: ${LEGAL_DATA.email} • Telegram: ${LEGAL_DATA.telegram}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('repCloseLegalBtn').onclick = () => modal.remove();
+      }
+
+      // 3. Компактный футер с реквизитами, тарифами и офертой внизу страницы
+      function injectLegalFooter() {
+        if (document.getElementById('repLegalFooter')) return;
+
+        const footer = document.createElement('footer');
+        footer.id = 'repLegalFooter';
+        footer.style.cssText = 'width:100%; padding:18px 20px; margin-top:24px; border-top:1px solid rgba(255,255,255,0.07); background:rgba(10, 14, 26, 0.85); color:#94a3b8; font-size:11.5px; font-family:Inter,system-ui,sans-serif; text-align:center; z-index:40; position:relative;';
+
+        footer.innerHTML = `
+          <div style="max-width:1040px; margin:0 auto; display:flex; flex-direction:column; gap:6px; align-items:center;">
+            <div style="color:#cbd5e1; font-weight:600;">
+              ${LEGAL_DATA.brandName} — онлайн-платформа для репетиторов • Тарифы: Базовый (0 ₽), С Telegram (490 ₽/мес), Максимум (990 ₽/мес)
+            </div>
+            <div>
+              Самозанятый ${LEGAL_DATA.fullName} • ИНН ${LEGAL_DATA.inn} • Контакты: ${LEGAL_DATA.email} (${LEGAL_DATA.telegram})
+            </div>
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:14px; margin-top:2px;">
+              <button type="button" id="repOpenOfferFooterBtn" style="color:#818cf8; text-decoration:underline; background:transparent; cursor:pointer; font-size:11.5px; font-weight:600;">
+                Публичная оферта, описание услуг и условия возврата
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(footer);
+        document.getElementById('repOpenOfferFooterBtn')?.addEventListener('click', openLegalOfferModal);
+      }
+
+      replaceBrandInDom();
+      injectLegalFooter();
+
+      const observer = new MutationObserver(() => replaceBrandInDom());
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      setTimeout(() => {
+        replaceBrandInDom();
+        injectLegalFooter();
+      }, 1400);
+    })();
+
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
