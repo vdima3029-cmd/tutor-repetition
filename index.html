@@ -9752,7 +9752,87 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setTimeout(alignProfileCard, 300);
       setTimeout(alignProfileCard, 1200);
     })();
+// ==================== КЛИК ПО ЛОГОТИПУ «REPETITORIUM» -> НА ГЛАВНУЮ С ВИДЖЕТАМИ ====================
+    (function makeBrandLogoClickableHome() {
+      function bindLogoClick() {
+        const sidebar = document.getElementById('tutorSidebar') || document.querySelector('aside');
+        if (!sidebar) return;
 
+        // Находим блок шапки сайдбара, содержащий надпись Repetitorium / WORKSPACE
+        const workspaceEl = Array.from(sidebar.querySelectorAll('div, span, p')).find(
+          (el) => el.children.length === 0 && /WORKSPACE/i.test(el.textContent.trim())
+        );
+        if (!workspaceEl) return;
+
+        // Поднимаемся к общему контейнеру логотипа (иконка R + название Repetitorium)
+        let brandBox = workspaceEl.parentElement;
+        while (brandBox && brandBox.parentElement && brandBox.parentElement !== sidebar) {
+          if (brandBox.querySelector('div, span') && /Repetitorium/i.test(brandBox.textContent) && !/Дмитрий|Репетитор|На связи/i.test(brandBox.textContent)) {
+            break;
+          }
+          brandBox = brandBox.parentElement;
+        }
+        if (!brandBox || brandBox.dataset.homeBound === '1') return;
+
+        brandBox.dataset.homeBound = '1';
+        brandBox.style.cursor = 'pointer';
+        brandBox.title = 'На главную страницу с виджетами';
+        brandBox.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+
+        brandBox.addEventListener('mouseenter', () => {
+          brandBox.style.opacity = '0.88';
+        });
+        brandBox.addEventListener('mouseleave', () => {
+          brandBox.style.opacity = '1';
+        });
+
+        brandBox.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          // 1. Если есть кнопка/вкладка главной панели (home / dashboard / overview) — переключаемся на неё
+          const homeTabBtn = document.querySelector(
+            '[data-tutor-tab="home"], [data-tutor-tab="dashboard"], [data-tutor-tab="main"], [data-tutor-tab="overview"]'
+          );
+          if (homeTabBtn) {
+            homeTabBtn.click();
+            return;
+          }
+
+          if (typeof switchTutorTab === 'function') {
+            // Проверяем, какие id вкладок есть в DOM
+            const candidateTabs = ['home', 'dashboard', 'main', 'overview', 'widgets'];
+            const existingHomeTab = candidateTabs.find((t) => document.getElementById(`tutorTab-${t}`));
+            if (existingHomeTab) {
+              switchTutorTab(existingHomeTab);
+              return;
+            }
+          }
+
+          // 2. Если главная страница с виджетами находится на корневом экране / лендинге — возвращаем на неё
+          if (typeof showLanding === 'function') {
+            showLanding();
+          } else if (typeof openHomeDashboard === 'function') {
+            openHomeDashboard();
+          } else {
+            // Снимаем выделение с активной вкладки и показываем главный экран
+            const appView = document.getElementById('tutorAppView') || document.getElementById('appView');
+            const landingView = document.getElementById('landingView') || document.getElementById('homeView');
+            if (landingView && appView) {
+              appView.classList.add('hidden');
+              landingView.classList.remove('hidden');
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }
+        });
+      }
+
+      bindLogoClick();
+      setTimeout(bindLogoClick, 400);
+      setTimeout(bindLogoClick, 1200);
+    })();
+  
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
