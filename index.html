@@ -9704,6 +9704,54 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setTimeout(mountDocsInSidebar, 400);
       setInterval(mountDocsInSidebar, 1500);
     })();
+// ==================== ВЫРАВНИВАНИЕ КАРТОЧКИ ПРОФИЛЯ ПО ЦЕНТРУ + ЛОГОТИП «R» ====================
+    (function fixSidebarHeaderAlignment() {
+      function alignProfileCard() {
+        const sidebar = document.getElementById('tutorSidebar') || document.querySelector('aside');
+        if (!sidebar) return;
+
+        // 1. Меняем букву «T» в иконке логотипа рядом с Repetitorium на «R»
+        sidebar.querySelectorAll('div, span').forEach((el) => {
+          if (el.children.length === 0 && el.textContent.trim() === 'T') {
+            const parentText = el.parentElement?.textContent || '';
+            if (/Repetitorium|WORKSPACE/i.test(parentText)) {
+              el.textContent = 'R';
+            }
+          }
+        });
+
+        // 2. Находим контейнер с карточкой профиля («Репетитор») между горизонтальными линиями
+        const roleLabel = Array.from(sidebar.querySelectorAll('span, div, p')).find(
+          (el) => el.children.length === 0 && /^(Репетитор|Ученик)$/i.test(el.textContent.trim())
+        );
+        if (!roleLabel) return;
+
+        // Поднимаемся от надписи «Репетитор» до блока-секции между горизонтальными линиями (border-b)
+        let cardBox = roleLabel.parentElement;
+        while (cardBox && cardBox.parentElement && cardBox.parentElement !== sidebar) {
+          const parentStyles = window.getComputedStyle(cardBox.parentElement);
+          const hasBottomBorder = parseFloat(parentStyles.borderBottomWidth) > 0;
+          if (hasBottomBorder) {
+            const sectionBox = cardBox.parentElement;
+            // Выравниваем отступы сверху и снизу одинаково и центрируем карточку внутри секции
+            sectionBox.style.setProperty('padding-top', '14px', 'important');
+            sectionBox.style.setProperty('padding-bottom', '14px', 'important');
+            sectionBox.style.setProperty('display', 'flex', 'important');
+            sectionBox.style.setProperty('flex-direction', 'column', 'important');
+            sectionBox.style.setProperty('justify-content', 'center', 'important');
+
+            cardBox.style.setProperty('margin-top', '0px', 'important');
+            cardBox.style.setProperty('margin-bottom', '0px', 'important');
+            break;
+          }
+          cardBox = cardBox.parentElement;
+        }
+      }
+
+      alignProfileCard();
+      setTimeout(alignProfileCard, 300);
+      setTimeout(alignProfileCard, 1200);
+    })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
