@@ -11348,7 +11348,680 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         initRealtimeBoardSync();
       }, 800);
     })();
-  
+// ==================== REPETITORIUM PRO PACK: 5 В 1 (MOTION UI, КОШЕЛЁК, CMD+K, HEATMAP, ТАЙМЕР ДОСКИ) ====================
+    (function initRepetitoriumProPack() {
+      const WALLET_KEY = 'rep_student_wallets_v1';
+      const HEATMAP_KEY = 'rep_exam_heatmap_v1';
+
+      // ---------- 1. MOTION UI, SPOTLIGHT HOVER И КОНФЕТТИ ----------
+      function injectMotionStyles() {
+        if (document.getElementById('repProMotionStyles')) return;
+        const style = document.createElement('style');
+        style.id = 'repProMotionStyles';
+        style.textContent = `
+          @keyframes repFadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          @keyframes repPulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.35); }
+            50% { box-shadow: 0 0 18px 2px rgba(99, 102, 241, 0.25); }
+          }
+          [id^="tutorTab-"]:not(.hidden) {
+            animation: repFadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+          .rep-pro-card {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+          }
+          .rep-pro-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(129, 140, 248, 0.45) !important;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.36) !important;
+          }
+          .rep-pro-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(99, 102, 241, 0.14), transparent 65%);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+          }
+          .rep-pro-card:hover::before {
+            opacity: 1;
+          }
+        `;
+        document.head.appendChild(style);
+
+        // Эффект следования мягкого света за курсором по карточкам
+        document.addEventListener('mousemove', (e) => {
+          const card = e.target.closest('.rep-pro-card');
+          if (!card) return;
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+          card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+        });
+      }
+
+      // Мини-салют конфетти для позитивных событий
+      function launchMiniConfetti() {
+        const colors = ['#6366f1', '#10b981', '#38bdf8', '#f59e0b', '#ec4899'];
+        for (let i = 0; i < 32; i++) {
+          const dot = document.createElement('div');
+          const size = 6 + Math.random() * 6;
+          dot.style.cssText = `
+            position: fixed;
+            left: ${45 + (Math.random() * 10 - 5)}vw;
+            top: 42vh;
+            width: ${size}px;
+            height: ${size}px;
+            border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+            background: ${colors[i % colors.length]};
+            z-index: 999999;
+            pointer-events: none;
+            transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.95s ease;
+          `;
+          document.body.appendChild(dot);
+          const dx = (Math.random() - 0.5) * 440;
+          const dy = (Math.random() - 0.7) * 380;
+          const rot = Math.random() * 540;
+          requestAnimationFrame(() => {
+            dot.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg)`;
+            dot.style.opacity = '0';
+          });
+          setTimeout(() => dot.remove(), 1000);
+        }
+      }
+
+      // ---------- 2. КОШЕЛЁК УЧЕНИКА И УМНЫЙ БИЛЛИНГ ----------
+      function getWallets() {
+        try {
+          return JSON.parse(localStorage.getItem(WALLET_KEY) || '[]');
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveWallets(list) {
+        localStorage.setItem(WALLET_KEY, JSON.stringify(list));
+      }
+
+      function syncWalletsWithStateStudents() {
+        const list = getWallets();
+        if (typeof state !== 'undefined' && Array.isArray(state.students)) {
+          state.students.forEach((st) => {
+            const name = st.name || st.full_name || st.email;
+            if (!name) return;
+            if (!list.some((w) => w.name.toLowerCase() === name.toLowerCase())) {
+              list.push({
+                id: 'w_' + (st.id || Date.now() + Math.random()),
+                name,
+                subject: st.subject || 'Математика',
+                rate: Number(st.rate || st.price || 1500),
+                lessonsLeft: Number(st.lessons_left ?? 4)
+              });
+            }
+          });
+          saveWallets(list);
+        }
+        return list;
+      }
+
+      function renderStudentWalletWidget(container) {
+        if (!container) return;
+        let box = document.getElementById('repStudentWalletProWidget');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'repStudentWalletProWidget';
+          box.className = 'rep-pro-card';
+          box.style.cssText = 'margin-bottom:16px; padding:18px 20px; border-radius:20px; background:linear-gradient(145deg,#141b30,#101526); border:1px solid rgba(99,102,241,0.3); font-family:Inter,system-ui,sans-serif;';
+          container.insertBefore(box, container.firstChild);
+        }
+
+        const wallets = syncWalletsWithStateStudents();
+
+        box.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div style="width:36px; height:36px; border-radius:11px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.34); display:flex; align-items:center; justify-content:center; font-size:18px;">💳</div>
+              <div>
+                <div style="font-size:14.5px; font-weight:800; color:#ffffff;">Кошелёк учеников и контроль абонементов</div>
+                <div style="font-size:11.5px; color:#94a3b8;">Списание уроков в 1 клик, учёт предоплаты и быстрые напоминания об оплате</div>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="text" id="repNewWalletName" placeholder="Имя ученика..." style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:7px 11px; font-size:12.5px; color:#fff; outline:none; width:150px;">
+              <input type="number" id="repNewWalletRate" value="1500" step="100" title="Ставка за урок (₽)" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:7px 9px; font-size:12.5px; color:#fff; outline:none; width:82px;">
+              <button type="button" id="repAddWalletBtn" style="padding:7px 13px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12px; font-weight:800; cursor:pointer;">+ Добавить</button>
+            </div>
+          </div>
+
+          ${wallets.length === 0 ? `
+            <div style="padding:12px; border-radius:12px; background:rgba(255,255,255,0.03); color:#94a3b8; font-size:12.5px; text-align:center;">
+              Добавьте первого ученика выше, чтобы отслеживать остаток его занятий и баланс предоплаты.
+            </div>
+          ` : `
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;">
+              ${wallets.map((w, idx) => {
+                const isZero = w.lessonsLeft <= 0;
+                const isLow = w.lessonsLeft === 1;
+                const badgeBg = isZero ? 'rgba(239,68,68,0.18)' : (isLow ? 'rgba(245,158,11,0.18)' : 'rgba(16,185,129,0.16)');
+                const badgeCol = isZero ? '#fca5a5' : (isLow ? '#fcd34d' : '#6ee7b7');
+                const badgeTxt = isZero ? 'Пора пополнить' : (isLow ? 'Остался 1 урок' : 'Абонемент активен');
+                const balanceRub = w.lessonsLeft * w.rate;
+
+                return `
+                  <div class="rep-pro-card" style="padding:13px 15px; border-radius:15px; background:#182036; border:1px solid ${isZero ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.08)'}; display:flex; flex-direction:column; gap:9px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                      <div style="font-size:13.5px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${w.name.replace(/</g, '&lt;')}</div>
+                      <span style="padding:2px 8px; border-radius:999px; background:${badgeBg}; color:${badgeCol}; font-size:10.5px; font-weight:800; flex-shrink:0;">${badgeTxt}</span>
+                    </div>
+
+                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
+                      <div>
+                        <span style="font-size:20px; font-weight:900; color:#ffffff;">${w.lessonsLeft}</span>
+                        <span style="font-size:12px; color:#94a3b8;"> зан. (${balanceRub.toLocaleString('ru-RU')} ₽)</span>
+                      </div>
+                      <span style="font-size:11px; color:#64748b;">${w.rate} ₽/урок</span>
+                    </div>
+
+                    <div style="display:flex; align-items:center; gap:6px; margin-top:2px;">
+                      <button type="button" class="rep-w-spend" data-idx="${idx}" title="Списать 1 проведённый урок" style="flex:1; padding:6px 8px; border-radius:9px; background:rgba(99,102,241,0.2); border:1px solid rgba(99,102,241,0.35); color:#c7d2fe; font-size:11.5px; font-weight:700; cursor:pointer;">−1 урок</button>
+                      <button type="button" class="rep-w-topup" data-idx="${idx}" title="Пополнить абонемент на 4 урока" style="flex:1; padding:6px 8px; border-radius:9px; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.34); color:#6ee7b7; font-size:11.5px; font-weight:700; cursor:pointer;">+4 зан.</button>
+                      <button type="button" class="rep-w-remind" data-idx="${idx}" title="Скопировать напоминание об оплате" style="padding:6px 9px; border-radius:9px; background:rgba(255,255,255,0.06); color:#e2e8f0; font-size:11.5px; cursor:pointer;">📋</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `;
+
+        document.getElementById('repAddWalletBtn').onclick = () => {
+          const nameInp = document.getElementById('repNewWalletName');
+          const rateInp = document.getElementById('repNewWalletRate');
+          const name = nameInp.value.trim();
+          if (!name) return;
+          const list = getWallets();
+          list.push({
+            id: 'w_' + Date.now(),
+            name,
+            subject: 'Индивидуально',
+            rate: Math.max(100, Number(rateInp.value) || 1500),
+            lessonsLeft: 4
+          });
+          saveWallets(list);
+          renderStudentWalletWidget(container);
+          if (typeof showToast === 'function') showToast(`Абонемент для ${name} создан!`);
+        };
+
+        box.querySelectorAll('.rep-w-spend').forEach((btn) => {
+          btn.onclick = () => {
+            const list = getWallets();
+            const item = list[Number(btn.dataset.idx)];
+            if (!item) return;
+            item.lessonsLeft -= 1;
+            saveWallets(list);
+            renderStudentWalletWidget(container);
+            if (typeof showToast === 'function') showToast(`Списан 1 урок у ${item.name} (осталось: ${item.lessonsLeft})`);
+          };
+        });
+
+        box.querySelectorAll('.rep-w-topup').forEach((btn) => {
+          btn.onclick = () => {
+            const list = getWallets();
+            const item = list[Number(btn.dataset.idx)];
+            if (!item) return;
+            item.lessonsLeft += 4;
+            saveWallets(list);
+            launchMiniConfetti();
+            renderStudentWalletWidget(container);
+            if (typeof showToast === 'function') showToast(`🔥 Абонемент ${item.name} пополнен на 4 урока!`);
+          };
+        });
+
+        box.querySelectorAll('.rep-w-remind').forEach((btn) => {
+          btn.onclick = async () => {
+            const list = getWallets();
+            const item = list[Number(btn.dataset.idx)];
+            if (!item) return;
+            const sum = item.rate * 4;
+            const msg = `Здравствуйте! Напоминаю, что по абонементу (${item.name}) осталось ${Math.max(0, item.lessonsLeft)} зан. Для продления на 4 занятия сумма составит ${sum.toLocaleString('ru-RU')} ₽.`;
+            try {
+              await navigator.clipboard.writeText(msg);
+              if (typeof showToast === 'function') showToast('Текст напоминания об оплате скопирован!');
+            } catch (_) {
+              prompt('Скопируйте сообщение об оплате:', msg);
+            }
+          };
+        });
+      }
+
+      // ---------- 3. КОМАНДНАЯ ПАЛИТРА БЫСТРОГО ПОИСКА (CMD + K / CTRL + K) ----------
+      function openCommandPalette() {
+        const old = document.getElementById('repCommandPaletteModal');
+        if (old) {
+          old.remove();
+          return;
+        }
+
+        const commands = [
+          { icon: '🎥', title: 'Начать видеозвонок с учеником', hint: 'Открыть HD-комнату', action: () => document.getElementById('repNavCallTabBtn')?.click() },
+          { icon: '✏️', title: 'Открыть интерактивную доску', hint: 'Совместный холст', action: () => clickTabByRegex(/доск/i) },
+          { icon: '💬', title: 'Перейти в чаты и группы', hint: 'Сообщения', action: () => clickTabByRegex(/чат/i) },
+          { icon: '📅', title: 'Открыть расписание уроков', hint: 'Календарь', action: () => clickTabByRegex(/расписан/i) },
+          { icon: '💳', title: 'Проверить кошелёк и абонементы учеников', hint: 'Ученики и оплаты', action: () => clickTabByRegex(/ученик/i) },
+          { icon: '🎯', title: 'Тепловая карта пробелов ОГЭ / ЕГЭ', hint: 'Тесты и прогресс', action: () => clickTabByRegex(/тест|огэ/i) },
+          { icon: '💰', title: 'Посмотреть выплаты и доход', hint: 'Финансы', action: () => clickTabByRegex(/выплат/i) },
+          { icon: '🎉', title: 'Запустить праздничный салют', hint: 'Анимация', action: () => launchMiniConfetti() }
+        ];
+
+        const modal = document.createElement('div');
+        modal.id = 'repCommandPaletteModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:999999; background:rgba(6, 9, 17, 0.78); backdrop-filter:blur(8px); display:flex; align-items:flex-start; justify-content:center; padding-top:12vh; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:520px; border-radius:22px; background:#13192b; border:1px solid rgba(129,140,248,0.42); box-shadow:0 28px 70px rgba(0,0,0,0.8); overflow:hidden;">
+            <div style="padding:14px 18px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px;">
+              <span style="font-size:16px;">⚡</span>
+              <input type="text" id="repCmdSearchInp" placeholder="Быстрый переход или действие..." style="flex:1; background:transparent; border:0; color:#ffffff; font-size:14.5px; outline:none;">
+              <span style="padding:3px 8px; border-radius:6px; background:rgba(255,255,255,0.07); color:#94a3b8; font-size:11px; font-weight:700;">ESC</span>
+            </div>
+            <div id="repCmdList" style="max-height:340px; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+
+        const inp = document.getElementById('repCmdSearchInp');
+        const listEl = document.getElementById('repCmdList');
+
+        function renderCmdItems(filter = '') {
+          const q = filter.trim().toLowerCase();
+          const filtered = commands.filter((c) => c.title.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+          listEl.innerHTML = filtered.map((c, idx) => `
+            <button type="button" data-cmd-idx="${idx}" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:12px; background:${idx === 0 ? 'rgba(99,102,241,0.18)' : 'transparent'}; color:#f8fafc; text-align:left; cursor:pointer;">
+              <span style="display:flex; align-items:center; gap:10px; font-size:13.5px; font-weight:600;">
+                <span style="font-size:16px;">${c.icon}</span>
+                <span>${c.title}</span>
+              </span>
+              <span style="font-size:11px; color:#94a3b8;">${c.hint}</span>
+            </button>
+          `).join('');
+
+          listEl.querySelectorAll('button').forEach((b, i) => {
+            b.onclick = () => {
+              modal.remove();
+              filtered[i]?.action();
+            };
+          });
+        }
+
+        renderCmdItems();
+        inp.focus();
+        inp.oninput = () => renderCmdItems(inp.value);
+        inp.onkeydown = (e) => {
+          if (e.key === 'Escape') modal.remove();
+          if (e.key === 'Enter') {
+            const firstBtn = listEl.querySelector('button');
+            if (firstBtn) firstBtn.click();
+          }
+        };
+      }
+
+      function clickTabByRegex(regex) {
+        const navBtn = Array.from(document.querySelectorAll('button, a, [role="button"]')).find((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < 280 && r.width > 0 && regex.test((el.textContent || '').trim());
+        });
+        if (navBtn) navBtn.click();
+      }
+
+      function injectFloatingCmdKButton() {
+        if (document.getElementById('repFloatingCmdKBtn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'repFloatingCmdKBtn';
+        btn.title = 'Быстрый поиск и команды (Ctrl+K / Cmd+K)';
+        btn.style.cssText = 'position:fixed; right:20px; bottom:20px; z-index:9990; padding:9px 14px; border-radius:999px; background:#141b30; border:1px solid rgba(129,140,248,0.42); color:#e2e8f0; font-family:Inter,system-ui,sans-serif; font-size:12px; font-weight:800; box-shadow:0 10px 28px rgba(0,0,0,0.5); cursor:pointer; display:flex; align-items:center; gap:7px;';
+        btn.innerHTML = '<span>⚡ Быстрый поиск</span><span style="padding:2px 6px; border-radius:6px; background:rgba(99,102,241,0.24); color:#a5b4fc; font-size:10.5px;">⌘K</span>';
+        btn.onclick = openCommandPalette;
+        document.body.appendChild(btn);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          openCommandPalette();
+        }
+      });
+
+      // ---------- 4. ТЕПЛОВАЯ КАРТА ПРОБЕЛОВ ОГЭ / ЕГЭ (KNOWLEDGE HEATMAP) ----------
+      function getHeatmapData() {
+        try {
+          return JSON.parse(localStorage.getItem(HEATMAP_KEY) || '{}');
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveHeatmapData(data) {
+        localStorage.setItem(HEATMAP_KEY, JSON.stringify(data));
+      }
+
+      function renderKnowledgeHeatmapWidget(container) {
+        if (!container) return;
+        let box = document.getElementById('repExamHeatmapWidget');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'repExamHeatmapWidget';
+          box.className = 'rep-pro-card';
+          box.style.cssText = 'margin-bottom:16px; padding:18px 20px; border-radius:20px; background:linear-gradient(145deg,#141b30,#101526); border:1px solid rgba(99,102,241,0.3); font-family:Inter,system-ui,sans-serif;';
+          container.insertBefore(box, container.firstChild);
+        }
+
+        const data = getHeatmapData();
+        const studentKey = box.dataset.selectedStudent || 'default';
+        const statesMap = data[studentKey] || {};
+
+        const STATUS_META = [
+          { code: 0, label: 'Не пройдено', bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.1)', color: '#94a3b8' },
+          { code: 1, label: 'Освоено (80%+)', bg: 'rgba(16,185,129,0.2)', border: 'rgba(16,185,129,0.45)', color: '#6ee7b7' },
+          { code: 2, label: 'Повторить', bg: 'rgba(245,158,11,0.2)', border: 'rgba(245,158,11,0.45)', color: '#fcd34d' },
+          { code: 3, label: 'Пробел', bg: 'rgba(239,68,68,0.2)', border: 'rgba(239,68,68,0.45)', color: '#fca5a5' }
+        ];
+
+        const masteredCount = Object.values(statesMap).filter((v) => v === 1).length;
+
+        box.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div>
+              <div style="font-size:14.5px; font-weight:800; color:#ffffff;">🗺️ Карта пробелов по заданиям ОГЭ / ЕГЭ</div>
+              <div style="font-size:11.5px; color:#94a3b8;">Нажимайте на номер задания, чтобы отметить прогресс • Освоено: <strong style="color:#6ee7b7;">${masteredCount} из 19</strong></div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px;">
+              ${STATUS_META.slice(1).map((s) => `
+                <span style="display:flex; align-items:center; gap:5px; color:${s.color};">
+                  <span style="width:9px; height:9px; border-radius:3px; background:${s.bg}; border:1px solid ${s.border};"></span>
+                  ${s.label}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(46px, 1fr)); gap:7px;">
+            ${Array.from({ length: 19 }, (_, i) => i + 1).map((num) => {
+              const stCode = statesMap[num] || 0;
+              const meta = STATUS_META[stCode];
+              return `
+                <button type="button" class="rep-hm-cell" data-num="${num}" title="Задание №${num}: ${meta.label} (нажмите для смены)" style="height:40px; border-radius:11px; background:${meta.bg}; border:1px solid ${meta.border}; color:${meta.color}; font-size:13px; font-weight:800; cursor:pointer; transition:transform 0.15s ease;">
+                  №${num}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        box.querySelectorAll('.rep-hm-cell').forEach((cell) => {
+          cell.onclick = () => {
+            const num = cell.dataset.num;
+            const current = getHeatmapData();
+            if (!current[studentKey]) current[studentKey] = {};
+            const nextVal = ((current[studentKey][num] || 0) + 1) % 4;
+            current[studentKey][num] = nextVal;
+            saveHeatmapData(current);
+            if (nextVal === 1) launchMiniConfetti();
+            renderKnowledgeHeatmapWidget(container);
+          };
+        });
+      }
+
+      // ---------- 5. ТАЙМЕР-ПОМОДОРО И СОХРАНЕНИЕ КОНСПЕКТА НА ДОСКЕ ----------
+      let timerSeconds = 300;
+      let timerInterval = null;
+
+      function playSoftBell() {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          gain.gain.setValueAtTime(0.12, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.9);
+        } catch (_) {}
+      }
+
+      function renderBoardTimerAndSnapshot(boardTab) {
+        if (!boardTab || document.getElementById('repBoardToolsProBar')) return;
+
+        const bar = document.createElement('div');
+        bar.id = 'repBoardToolsProBar';
+        bar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:9px 15px; border-radius:14px; background:#141a2e; border:1px solid rgba(99,102,241,0.28); font-family:Inter,system-ui,sans-serif;';
+
+        bar.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:12.5px; font-weight:700; color:#cbd5e1;">⏱️ Таймер задачи:</span>
+            <span id="repBoardTimerDisplay" style="padding:3px 10px; border-radius:8px; background:#182036; border:1px solid rgba(129,140,248,0.35); color:#ffffff; font-size:13.5px; font-weight:900; font-variant-numeric:tabular-nums;">05:00</span>
+            <button type="button" class="rep-t-preset" data-sec="300" style="padding:4px 8px; border-radius:7px; background:rgba(255,255,255,0.06); color:#94a3b8; font-size:11px; font-weight:700; cursor:pointer;">5м</button>
+            <button type="button" class="rep-t-preset" data-sec="600" style="padding:4px 8px; border-radius:7px; background:rgba(255,255,255,0.06); color:#94a3b8; font-size:11px; font-weight:700; cursor:pointer;">10м</button>
+            <button type="button" id="repBoardTimerToggleBtn" style="padding:5px 11px; border-radius:8px; background:rgba(16,185,129,0.2); border:1px solid rgba(16,185,129,0.36); color:#6ee7b7; font-size:11.5px; font-weight:800; cursor:pointer;">▶ Старт</button>
+          </div>
+
+          <button type="button" id="repSaveBoardPngBtn" style="padding:6px 13px; border-radius:9px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:12px; font-weight:800; cursor:pointer;">
+            📸 Скачать конспект доски (PNG)
+          </button>
+        `;
+
+        boardTab.insertBefore(bar, boardTab.firstChild);
+
+        const updateTimerLabel = () => {
+          const el = document.getElementById('repBoardTimerDisplay');
+          if (!el) return;
+          const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+          const s = String(timerSeconds % 60).padStart(2, '0');
+          el.textContent = `${m}:${s}`;
+        };
+
+        bar.querySelectorAll('.rep-t-preset').forEach((b) => {
+          b.onclick = () => {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = Number(b.dataset.sec);
+            updateTimerLabel();
+            const toggleBtn = document.getElementById('repBoardTimerToggleBtn');
+            if (toggleBtn) toggleBtn.textContent = '▶ Старт';
+          };
+        });
+
+        document.getElementById('repBoardTimerToggleBtn').onclick = function () {
+          if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            this.textContent = '▶ Старт';
+            return;
+          }
+          this.textContent = '⏸ Пауза';
+          timerInterval = setInterval(() => {
+            if (timerSeconds > 0) {
+              timerSeconds--;
+              updateTimerLabel();
+            } else {
+              clearInterval(timerInterval);
+              timerInterval = null;
+              this.textContent = '▶ Старт';
+              playSoftBell();
+              if (typeof showToast === 'function') showToast('⏰ Время на решение задачи вышло!');
+            }
+          }, 1000);
+        };
+
+        document.getElementById('repSaveBoardPngBtn').onclick = () => {
+          const canvas = boardTab.querySelector('canvas');
+          if (!canvas) {
+            if (typeof showToast === 'function') showToast('Холст доски не найден');
+            return;
+          }
+          const exportCanvas = document.createElement('canvas');
+          exportCanvas.width = canvas.width;
+          exportCanvas.height = canvas.height;
+          const ectx = exportCanvas.getContext('2d');
+          ectx.fillStyle = '#0f1423';
+          ectx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+          ectx.drawImage(canvas, 0, 0);
+
+          const link = document.createElement('a');
+          link.download = `Repetitorium_Konspekt_${new Date().toISOString().slice(0, 10)}.png`;
+          link.href = exportCanvas.toDataURL('image/png');
+          link.click();
+          if (typeof showToast === 'function') showToast('📸 Конспект доски сохранён в PNG!');
+        };
+      }
+
+      // ---------- АВТО-МОНТИРОВАНИЕ ВИДЖЕТОВ НА СООТВЕТСТВУЮЩИЕ ВКЛАДКИ ----------
+      function mountProWidgets() {
+        injectMotionStyles();
+        injectFloatingCmdKButton();
+
+        // Подсвечиваем штатные карточки классами Motion UI
+        document.querySelectorAll('[id^="tutorTab-"] > div > div').forEach((card) => {
+          if (card.offsetHeight > 50 && card.offsetHeight < 420) {
+            card.classList.add('rep-pro-card');
+          }
+        });
+
+        // Вкладка «Ученики» -> Кошелёк учеников
+        const studentsTab = document.getElementById('tutorTab-students');
+        if (studentsTab && !studentsTab.classList.contains('hidden')) {
+          renderStudentWalletWidget(studentsTab);
+        }
+
+        // Вкладка «Тесты ОГЭ / ЕГЭ» -> Тепловая карта пробелов
+        const testsTab = document.getElementById('tutorTab-tests') || document.getElementById('tutorTab-oge');
+        if (testsTab && !testsTab.classList.contains('hidden')) {
+          renderKnowledgeHeatmapWidget(testsTab);
+        }
+
+        // Вкладка «Доска» -> Таймер + Конспект PNG
+        const boardTab = document.getElementById('tutorTab-board') || document.getElementById('tutorTab-whiteboard');
+        if (boardTab && !boardTab.classList.contains('hidden')) {
+          renderBoardTimerAndSnapshot(boardTab);
+        }
+      }
+
+      mountProWidgets();
+      setInterval(mountProWidgets, 1100);
+    })();
+// ==================== ФИКС ВКЛАДКИ «ЧАТЫ»: НАДЁЖНОЕ ОТКРЫТИЕ И ЯРКАЯ ФИРМЕННАЯ ПОДСВЕТКА ====================
+    (function fixChatsTabClickAndHighlight() {
+      // 1. Фирменный CSS для активной кнопки «Чаты» (яркий индиго-градиент + неоновое свечение как у Выплат)
+      function ensureChatsActiveStyles() {
+        if (document.getElementById('repChatsBrightHighlightStyle')) return;
+        const style = document.createElement('style');
+        style.id = 'repChatsBrightHighlightStyle';
+        style.textContent = `
+          body.rep-chats-open #repNavChatBtn {
+            background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
+            border: 1px solid rgba(129, 140, 248, 0.55) !important;
+            box-shadow: 0 0 22px rgba(99, 102, 241, 0.30) !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+          }
+          body.rep-chats-open #repNavChatBtn ~ button,
+          body.rep-chats-open button:has(~ #repNavChatBtn) {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+            color: #94a3b8 !important;
+            font-weight: 500 !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      // 2. Принудительное открытие вкладки «Чаты»
+      function forceOpenChatsView() {
+        ensureChatsActiveStyles();
+
+        // Скрываем видеозвонок, если был открыт
+        document.body.classList.remove('rep-videocall-open');
+        const vTab = document.getElementById('tutorTab-videocall');
+        if (vTab) vTab.classList.add('hidden');
+
+        // Находим или создаём контейнер #tutorTab-chats
+        let chatsTab = document.getElementById('tutorTab-chats');
+        const anyTab = document.querySelector('[id^="tutorTab-"]');
+        const workspace = anyTab?.parentElement || document.querySelector('main');
+
+        if (!chatsTab && workspace) {
+          chatsTab = document.createElement('div');
+          chatsTab.id = 'tutorTab-chats';
+          chatsTab.style.cssText = 'width:100%; height:calc(100vh - 76px); min-height:560px; font-family:Inter,system-ui,sans-serif;';
+          workspace.appendChild(chatsTab);
+        }
+
+        if (!chatsTab || !chatsTab.parentElement) return;
+
+        // Скрываем все соседние вкладки (но оставляем 4 верхние карточки или плашку email, если они вне вкладок)
+        Array.from(chatsTab.parentElement.children).forEach((el) => {
+          if (el === chatsTab || el.id === 'repEmailVerifyBanner') return;
+          if (el.id && el.id.startsWith('tutorTab-')) {
+            el.classList.add('hidden');
+          }
+        });
+
+        chatsTab.classList.remove('hidden');
+        document.body.classList.add('rep-chats-open');
+
+        // Если внутри #tutorTab-chats ещё пусто — вызываем отрисовку или показываем резервный интерфейс чата
+        if (!chatsTab.innerHTML.trim()) {
+          const chatBtn = document.getElementById('repNavChatBtn');
+          if (chatBtn && typeof chatBtn._origChatRender === 'function') {
+            chatBtn._origChatRender();
+          }
+        }
+      }
+
+      // 3. Перехватываем клики по левому меню в фазе захвата, чтобы ни один чужой скрипт не блокировал «Чаты»
+      document.addEventListener('click', (e) => {
+        const clicked = e.target.closest('button, a, [role="button"]');
+        if (!clicked) return;
+
+        const rect = clicked.getBoundingClientRect();
+        if (rect.left > 280) return;
+
+        const isChatsBtn = clicked.id === 'repNavChatBtn' || /Чаты/i.test((clicked.textContent || '').trim());
+
+        if (isChatsBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          forceOpenChatsView();
+        } else {
+          // При переходе на любую другую вкладку — снимаем подсветку с «Чатов» и прячем их контейнер
+          document.body.classList.remove('rep-chats-open');
+          const chatsTab = document.getElementById('tutorTab-chats');
+          if (chatsTab) chatsTab.classList.add('hidden');
+          const chatBtn = document.getElementById('repNavChatBtn');
+          if (chatBtn) {
+            chatBtn.style.background = 'transparent';
+            chatBtn.style.border = '1px solid transparent';
+            chatBtn.style.boxShadow = 'none';
+            chatBtn.style.color = '#cbd5e1';
+          }
+        }
+      }, true);
+
+      ensureChatsActiveStyles();
+    })();
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
