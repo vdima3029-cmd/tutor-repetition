@@ -10579,6 +10579,146 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setTimeout(sortSidebarNavItems, 900);
       setInterval(sortSidebarNavItems, 1800);
     })();
+// ==================== ПЛАШКА ПОДТВЕРЖДЕНИЯ EMAIL НА ВСЕХ ВКЛАДКАХ ====================
+    (function initGlobalEmailVerificationBanner() {
+      let lastSentAt = 0;
+
+      // Находим основной контейнер контента (общий для всех вкладок кабинета)
+      function findWorkspaceRoot() {
+        const mainEl = document.querySelector('main') || document.getElementById('tutorMainContent');
+        if (mainEl) return mainEl;
+
+        const anyTab = document.querySelector('[id^="tutorTab-"], [id^="studentTab-"]');
+        if (anyTab && anyTab.parentElement) return anyTab.parentElement;
+
+        return null;
+      }
+
+      async function checkAndRenderEmailBanner() {
+        if (typeof sb === 'undefined' || !sb?.auth?.getUser) return;
+
+        let user = null;
+        try {
+          const { data } = await sb.auth.getUser();
+          user = data?.user || null;
+        } catch (_) {
+          return;
+        }
+
+        const existingBanner = document.getElementById('repEmailVerifyBanner');
+
+        // Если пользователь не вошёл или email уже подтверждён — скрываем плашку
+        if (!user || !user.email || user.email_confirmed_at || user.confirmed_at) {
+          if (existingBanner) existingBanner.remove();
+          return;
+        }
+
+        const root = findWorkspaceRoot();
+        if (!root) return;
+
+        // Если плашка уже есть, но при переключении вкладок оказалась не первой сверху — ставим наверх
+        if (existingBanner) {
+          if (existingBanner.parentElement !== root || root.firstElementChild !== existingBanner) {
+            root.insertBefore(existingBanner, root.firstChild);
+          }
+          return;
+        }
+
+        const banner = document.createElement('div');
+        banner.id = 'repEmailVerifyBanner';
+        banner.style.cssText = 'position:relative; z-index:40; width:100%; box-sizing:border-box; margin:0 0 18px 0; padding:14px 20px; border-radius:16px; background:linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(234, 179, 8, 0.10)); border:1.5px solid rgba(250, 204, 21, 0.58); box-shadow:0 8px 24px rgba(245, 158, 11, 0.12); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; font-family:Inter,system-ui,sans-serif;';
+
+        banner.innerHTML = `
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span style="font-size:18px;">⚠️</span>
+            <span style="font-size:14px; font-weight:700; color:#fef08a;">Ваш email не подтвержден!</span>
+            <button type="button" id="repConfirmEmailActionBtn" style="padding:7px 14px; border-radius:10px; background:rgba(254, 240, 138, 0.14); border:1px solid rgba(250, 204, 21, 0.65); color:#fef9c3; font-size:13px; font-weight:700; cursor:pointer; transition:all 0.18s ease;">
+              Подтвердить email
+            </button>
+            <span id="repEmailVerifyHint" style="font-size:12px; color:#fde68a; opacity:0.88;">(${user.email})</span>
+          </div>
+
+          <button type="button" id="repCheckEmailVerifiedBtn" title="Проверить статус подтверждения" style="padding:6px 11px; border-radius:9px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#cbd5e1; font-size:11.5px; font-weight:600; cursor:pointer;">
+            Я уже подтвердил ↻
+          </button>
+        `;
+
+        root.insertBefore(banner, root.firstChild);
+
+        const confirmBtn = document.getElementById('repConfirmEmailActionBtn');
+        const checkBtn = document.getElementById('repCheckEmailVerifiedBtn');
+        const hintEl = document.getElementById('repEmailVerifyHint');
+
+        confirmBtn.onmouseenter = () => {
+          confirmBtn.style.background = 'rgba(250, 204, 21, 0.26)';
+        };
+        confirmBtn.onmouseleave = () => {
+          confirmBtn.style.background = 'rgba(254, 240, 138, 0.14)';
+        };
+
+        // Отправка письма подтверждения через Supabase Auth
+        confirmBtn.onclick = async () => {
+          const now = Date.now();
+          if (now - lastSentAt < 60000) {
+            const sec = Math.ceil((60000 - (now - lastSentAt)) / 1000);
+            hintEl.style.color = '#fde047';
+            hintEl.textContent = `Письмо уже отправлено. Повтор через ${sec} сек.`;
+            return;
+          }
+
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Отправляем письмо...';
+
+          const { error } = await sb.auth.resend({
+            type: 'signup',
+            email: user.email,
+            options: {
+              emailRedirectTo: window.location.origin
+            }
+          });
+
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'Подтвердить email';
+
+          if (error) {
+            hintEl.style.color = '#fca5a5';
+            hintEl.textContent = `Ошибка отправки: ${error.message}`;
+            return;
+          }
+
+          lastSentAt = Date.now();
+          hintEl.style.color = '#6ee7b7';
+          hintEl.textContent = `✅ Письмо отправлено на ${user.email}! Проверьте «Входящие» и «Спам».`;
+          if (typeof showToast === 'function') showToast(`Письмо подтверждения отправлено на ${user.email}`);
+        };
+
+        // Проверка статуса после перехода по ссылке из письма
+        checkBtn.onclick = async () => {
+          checkBtn.textContent = 'Проверяем...';
+          const { data } = await sb.auth.refreshSession();
+          const refreshedUser = data?.user;
+          if (refreshedUser?.email_confirmed_at || refreshedUser?.confirmed_at) {
+            banner.remove();
+            if (typeof showToast === 'function') showToast('✅ Email успешно подтверждён!');
+          } else {
+            checkBtn.textContent = 'Я уже подтвердил ↻';
+            hintEl.style.color = '#fde047';
+            hintEl.textContent = 'Пока не подтверждено — перейдите по ссылке из письма.';
+          }
+        };
+      }
+
+      // Проверяем при загрузке, при смене статуса сессии и при переключении вкладок
+      checkAndRenderEmailBanner();
+      setTimeout(checkAndRenderEmailBanner, 800);
+      setInterval(checkAndRenderEmailBanner, 2500);
+
+      if (typeof sb !== 'undefined' && sb?.auth?.onAuthStateChange) {
+        sb.auth.onAuthStateChange(() => {
+          setTimeout(checkAndRenderEmailBanner, 200);
+        });
+      }
+    })();
 
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
