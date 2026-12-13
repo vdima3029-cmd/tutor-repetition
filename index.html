@@ -9832,6 +9832,244 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setTimeout(bindLogoClick, 400);
       setTimeout(bindLogoClick, 1200);
     })();
+// ==================== ВИДЖЕТ «ЦЕЛЬ МЕСЯЦА» И ЖИВЫЕ АНИМАЦИИ НА ГЛАВНОЙ СТРАНИЦЕ ====================
+    (function initMainDashboardGoalWidget() {
+      const GOAL_KEY_PREFIX = 'rep_main_goal_v2_';
+
+      function getStorageKey() {
+        const uid = (typeof state !== 'undefined' && state.user?.id) ? state.user.id : 'guest';
+        return GOAL_KEY_PREFIX + uid;
+      }
+
+      function getSavedGoal() {
+        try {
+          const raw = localStorage.getItem(getStorageKey());
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.target >= 1000) return parsed;
+          }
+        } catch (_) {}
+        return { title: 'Финансовая цель месяца', target: 60000 };
+      }
+
+      function saveGoal(title, target) {
+        localStorage.setItem(getStorageKey(), JSON.stringify({
+          title: title.trim() || 'Финансовая цель месяца',
+          target: Math.max(1000, Number(target) || 60000)
+        }));
+      }
+
+      // Стили плавной анимации и переливающегося прогресс-бара
+      function injectStyles() {
+        if (document.getElementById('repMainGoalStyles')) return;
+        const style = document.createElement('style');
+        style.id = 'repMainGoalStyles';
+        style.textContent = `
+          @keyframes repGoalAppear {
+            from { opacity: 0; transform: translateY(10px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+          }
+          @keyframes repBarGlare {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(220%); }
+          }
+          #repMainGoalWidget {
+            animation: repGoalAppear 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+          }
+          #repMainGoalWidget:hover {
+            transform: translateY(-2px);
+            border-color: rgba(99, 102, 241, 0.5) !important;
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36) !important;
+          }
+          .rep-goal-bar-shine {
+            position: relative;
+            overflow: hidden;
+          }
+          .rep-goal-bar-shine::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.38), transparent);
+            animation: repBarGlare 2.5s infinite ease-in-out;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      // Подсчёт заработка за текущий месяц из state
+      function calcMonthEarnings() {
+        const now = new Date();
+        const m = now.getMonth();
+        const y = now.getFullYear();
+
+        if (typeof state === 'undefined') return 0;
+        const list = Array.isArray(state.lessons)
+          ? state.lessons
+          : (Array.isArray(state.schedule) ? state.schedule : []);
+
+        let total = 0;
+        list.forEach((item) => {
+          const dt = new Date(item.date || item.start_time || item.datetime || item.created_at || '');
+          if (!isNaN(dt) && dt.getMonth() === m && dt.getFullYear() === y) {
+            if (item.paid || item.is_paid || item.status === 'completed' || item.status === 'done') {
+              total += Number(item.price || item.amount || item.rate || 1500);
+            }
+          }
+        });
+        return total;
+      }
+
+      // Фирменное модальное окно редактирования цели
+      function openGoalEditorModal(currentGoal, onSave) {
+        const old = document.getElementById('repGoalEditModal');
+        if (old) old.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'repGoalEditModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(6, 9, 17, 0.8); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:420px; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.38); box-shadow:0 24px 60px rgba(0,0,0,0.75); padding:24px; color:#f8fafc;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+              <div style="font-size:17px; font-weight:800;">🎯 Настроить цель месяца</div>
+              <button type="button" id="repGoalModalClose" style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:5px;">Название цели</label>
+                <input type="text" id="repGoalTitleInp" value="${currentGoal.title.replace(/"/g, '&quot;')}" placeholder="Например: Доход за декабрь" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:10px 12px; font-size:13.5px; color:#fff; outline:none;">
+              </div>
+
+              <div>
+                <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:5px;">Целевая сумма (₽)</label>
+                <input type="number" id="repGoalAmountInp" value="${currentGoal.target}" min="1000" step="1000" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:10px 12px; font-size:15px; font-weight:700; color:#fff; outline:none;">
+              </div>
+
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${[40000, 60000, 100000, 150000].map((preset) => `
+                  <button type="button" class="rep-goal-preset" data-val="${preset}" style="padding:5px 10px; border-radius:9px; background:rgba(99,102,241,0.14); border:1px solid rgba(99,102,241,0.28); color:#a5b4fc; font-size:11.5px; font-weight:700; cursor:pointer;">
+                    ${preset.toLocaleString('ru-RU')} ₽
+                  </button>
+                `).join('')}
+              </div>
+
+              <button type="button" id="repGoalSaveBtn" style="margin-top:6px; width:100%; padding:11px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13.5px; font-weight:800; cursor:pointer; box-shadow:0 8px 20px rgba(99,102,241,0.35);">
+                Сохранить цель
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('repGoalModalClose').onclick = () => modal.remove();
+
+        modal.querySelectorAll('.rep-goal-preset').forEach((btn) => {
+          btn.onclick = () => {
+            document.getElementById('repGoalAmountInp').value = btn.dataset.val;
+          };
+        });
+
+        document.getElementById('repGoalSaveBtn').onclick = () => {
+          const newTitle = document.getElementById('repGoalTitleInp').value;
+          const newTarget = parseInt(document.getElementById('repGoalAmountInp').value, 10);
+          if (!newTarget || newTarget < 1000) return;
+          saveGoal(newTitle, newTarget);
+          modal.remove();
+          onSave();
+        };
+      }
+
+      // Поиск контейнера Главного экрана с виджетами
+      function findHomeWidgetContainer() {
+        // 1. Проверяем вкладки главной панели внутри кабинета
+        const homeTabIds = ['tutorTab-home', 'tutorTab-dashboard', 'tutorTab-main', 'tutorTab-overview', 'tutorTab-widgets'];
+        for (const id of homeTabIds) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) return el;
+        }
+
+        // 2. Проверяем стартовый экран с виджетами (если он открывается при клике на логотип)
+        const rootCandidates = ['landingView', 'homeView', 'dashboardWidgetsContainer'];
+        for (const id of rootCandidates) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) return el;
+        }
+
+        return null;
+      }
+
+      function renderGoalOnMainWidget() {
+        injectStyles();
+
+        // Убираем старую панель, если осталась от прошлой версии
+        const oldBar = document.getElementById('repLiveTopBar');
+        if (oldBar) oldBar.remove();
+
+        const homeContainer = findHomeWidgetContainer();
+        if (!homeContainer) return;
+
+        // Если виджет уже отрисован внутри этого контейнера — не дублируем
+        if (homeContainer.querySelector('#repMainGoalWidget')) return;
+
+        const goal = getSavedGoal();
+        const earned = calcMonthEarnings();
+        const pct = Math.min(100, Math.round((earned / goal.target) * 100));
+        const remaining = Math.max(0, goal.target - earned);
+
+        const widget = document.createElement('div');
+        widget.id = 'repMainGoalWidget';
+        widget.style.cssText = 'margin:0 auto 20px auto; width:100%; max-width:1120px; padding:20px 24px; border-radius:22px; background:linear-gradient(145deg, rgba(99,102,241,0.14), #13192b 65%); border:1px solid rgba(99,102,241,0.32); box-shadow:0 12px 34px rgba(0,0,0,0.28); font-family:Inter,system-ui,sans-serif; box-sizing:border-box;';
+
+        widget.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div style="width:36px; height:36px; border-radius:11px; background:rgba(99,102,241,0.2); border:1px solid rgba(99,102,241,0.35); display:flex; align-items:center; justify-content:center; font-size:18px;">🎯</div>
+              <div>
+                <div style="font-size:15px; font-weight:800; color:#ffffff;">${goal.title}</div>
+                <div style="font-size:12px; color:#94a3b8;">Прогресс по оплаченным занятиям за текущий месяц</div>
+              </div>
+            </div>
+
+            <button type="button" id="repMainGoalEditBtn" style="padding:8px 14px; border-radius:11px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer; transition:background 0.18s;">
+              Поставить / изменить цель ✎
+            </button>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px;">
+            <div>
+              <span style="font-size:26px; font-weight:900; color:#ffffff; letter-spacing:-0.02em;">${earned.toLocaleString('ru-RU')} ₽</span>
+              <span style="font-size:14px; font-weight:600; color:#94a3b8;"> из ${goal.target.toLocaleString('ru-RU')} ₽</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:12.5px; color:#94a3b8;">${pct >= 100 ? '🔥 Цель достигнута!' : `Осталось: ${remaining.toLocaleString('ru-RU')} ₽`}</span>
+              <span style="padding:3px 10px; border-radius:999px; background:${pct >= 100 ? 'rgba(16,185,129,0.2)' : 'rgba(99,102,241,0.22)'}; color:${pct >= 100 ? '#34d399' : '#a5b4fc'}; font-size:13px; font-weight:800;">${pct}%</span>
+            </div>
+          </div>
+
+          <div style="width:100%; height:11px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden;">
+            <div class="rep-goal-bar-shine" style="width:${pct}%; height:100%; border-radius:999px; background:${pct >= 100 ? 'linear-gradient(90deg,#10b981,#34d399)' : 'linear-gradient(90deg,#6366f1,#8b5cf6,#38bdf8)'}; transition:width 0.8s cubic-bezier(0.22,1,0.36,1);"></div>
+          </div>
+        `;
+
+        // Вставляем карточку цели первой в самом верху Главного экрана над остальными виджетами
+        const innerWrap = homeContainer.firstElementChild || homeContainer;
+        innerWrap.insertBefore(widget, innerWrap.firstChild);
+
+        document.getElementById('repMainGoalEditBtn').onclick = () => {
+          openGoalEditorModal(goal, () => {
+            widget.remove();
+            renderGoalOnMainWidget();
+            if (typeof showToast === 'function') showToast('Цель месяца обновлена!');
+          });
+        };
+      }
+
+      setTimeout(renderGoalOnMainWidget, 500);
+      setInterval(renderGoalOnMainWidget, 1500);
+    })();
   
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
