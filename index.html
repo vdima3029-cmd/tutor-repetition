@@ -10070,7 +10070,461 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       setTimeout(renderGoalOnMainWidget, 500);
       setInterval(renderGoalOnMainWidget, 1500);
     })();
-  
+// ==================== ОТДЕЛЬНАЯ ВКЛАДКА «ЧАТЫ» (УЧЕНИКИ, ГРУППЫ, ИЗБРАННОЕ + ОБОИ) ====================
+    (function initRepetitoriumChatsTab() {
+      const STORAGE_ROOMS_KEY = 'rep_chat_rooms_v1';
+      const STORAGE_MSGS_KEY = 'rep_chat_messages_v1';
+      const STORAGE_BG_KEY = 'rep_chat_wallpaper_v1';
+
+      const WALLPAPERS = {
+        stars: {
+          name: '✨ Космос',
+          css: 'background-color:#0e1322; background-image: radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px), radial-gradient(rgba(129,140,248,0.25) 1.5px, transparent 1.5px); background-size: 90px 90px, 140px 140px; background-position: 0 0, 45px 45px;'
+        },
+        grid: {
+          name: '📐 Сетка тетради',
+          css: 'background-color:#0f1526; background-image: linear-gradient(rgba(99,102,241,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.08) 1px, transparent 1px); background-size: 26px 26px;'
+        },
+        aurora: {
+          name: '🌌 Неон',
+          css: 'background: radial-gradient(circle at 20% 20%, rgba(99,102,241,0.18), transparent 45%), radial-gradient(circle at 80% 75%, rgba(16,185,129,0.12), transparent 45%), #0d1220;'
+        },
+        clean: {
+          name: '🌑 Минимал',
+          css: 'background:#0f1423;'
+        }
+      };
+
+      let activeRoomId = null;
+      let searchQuery = '';
+
+      function loadRooms() {
+        let rooms = [];
+        try {
+          rooms = JSON.parse(localStorage.getItem(STORAGE_ROOMS_KEY) || '[]');
+        } catch (_) {}
+
+        // Гарантируем закреплённое «Избранное» первым пунктом
+        if (!rooms.some((r) => r.id === 'saved')) {
+          rooms.unshift({
+            id: 'saved',
+            title: 'Избранное',
+            subtitle: 'Заметки, формулы и ссылки',
+            pinned: true,
+            isGroup: false,
+            color: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+            icon: '🔖'
+          });
+        }
+
+        // Подтягиваем учеников из state.students, если они ещё не добавлены в список диалогов
+        if (typeof state !== 'undefined' && Array.isArray(state.students)) {
+          state.students.forEach((st) => {
+            const rid = `student_${st.id || st.email || st.name}`;
+            if (!rooms.some((r) => r.id === rid)) {
+              rooms.push({
+                id: rid,
+                title: st.name || st.full_name || st.email || 'Ученик',
+                subtitle: st.subject ? `Ученик • ${st.subject}` : 'Личный чат с учеником',
+                pinned: false,
+                isGroup: false,
+                color: 'linear-gradient(135deg,#3b82f6,#6366f1)',
+                icon: (st.name || 'У')[0].toUpperCase()
+              });
+            }
+          });
+        }
+
+        localStorage.setItem(STORAGE_ROOMS_KEY, JSON.stringify(rooms));
+        return rooms;
+      }
+
+      function saveRooms(rooms) {
+        localStorage.setItem(STORAGE_ROOMS_KEY, JSON.stringify(rooms));
+      }
+
+      function loadAllMessages() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_MSGS_KEY) || '{}');
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveAllMessages(map) {
+        localStorage.setItem(STORAGE_MSGS_KEY, JSON.stringify(map));
+      }
+
+      function formatTime(iso) {
+        const d = iso ? new Date(iso) : new Date();
+        return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      // 1. Встраиваем пункт «Чаты» в левое боковое меню
+      function injectChatSidebarNav() {
+        if (document.getElementById('repNavChatBtn')) return;
+        const sampleBtn = document.querySelector('[data-tutor-tab], [onclick*="switchTutorTab"]');
+        if (!sampleBtn || !sampleBtn.parentElement) return;
+
+        const navContainer = sampleBtn.parentElement;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'repNavChatBtn';
+        btn.dataset.tutorTab = 'chats';
+        btn.className = sampleBtn.className.replace(/bg-indigo-\S+|active|is-active/g, '').trim();
+        btn.style.cssText = 'display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer;';
+        btn.innerHTML = `
+          <span style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:16px;">💬</span>
+            <span>Чаты</span>
+          </span>
+          <span style="padding:2px 7px; border-radius:7px; background:rgba(99,102,241,0.2); color:#a5b4fc; font-size:10px; font-weight:800;">LIVE</span>
+        `;
+
+        btn.onclick = () => openChatsTab();
+        navContainer.appendChild(btn);
+      }
+
+      // 2. Создаём контейнер вкладки tutorTab-chats в рабочей области
+      function ensureChatsTabContainer() {
+        let tabEl = document.getElementById('tutorTab-chats');
+        if (tabEl) return tabEl;
+
+        const anyTab = document.querySelector('[id^="tutorTab-"]');
+        if (!anyTab || !anyTab.parentElement) return null;
+
+        tabEl = document.createElement('div');
+        tabEl.id = 'tutorTab-chats';
+        tabEl.className = 'hidden';
+        tabEl.style.cssText = 'width:100%; height:calc(100vh - 76px); min-height:560px; font-family:Inter,system-ui,sans-serif;';
+        anyTab.parentElement.appendChild(tabEl);
+        return tabEl;
+      }
+
+      // Переключение на вкладку «Чаты»
+      function openChatsTab() {
+        const tabEl = ensureChatsTabContainer();
+        if (!tabEl) return;
+
+        // Скрываем все остальные вкладки кабинета
+        document.querySelectorAll('[id^="tutorTab-"]').forEach((el) => {
+          el.classList.toggle('hidden', el.id !== 'tutorTab-chats');
+        });
+
+        // Обновляем активную кнопку в сайдбаре
+        document.querySelectorAll('[data-tutor-tab], [onclick*="switchTutorTab"]').forEach((b) => {
+          b.style.background = '';
+          b.style.borderColor = '';
+        });
+        const chatNavBtn = document.getElementById('repNavChatBtn');
+        if (chatNavBtn) {
+          chatNavBtn.style.background = 'rgba(99, 102, 241, 0.16)';
+          chatNavBtn.style.border = '1px solid rgba(99, 102, 241, 0.35)';
+        }
+
+        renderMessengerUI();
+      }
+
+      // Перехватываем штатный switchTutorTab, чтобы при переходе на другую вкладку «Чаты» корректно скрывались
+      if (typeof switchTutorTab === 'function' && !window._repChatSwitchHooked) {
+        window._repChatSwitchHooked = true;
+        const _origSwitch = switchTutorTab;
+        switchTutorTab = function (tabName) {
+          const chatsTab = document.getElementById('tutorTab-chats');
+          if (chatsTab) chatsTab.classList.add('hidden');
+          const chatNavBtn = document.getElementById('repNavChatBtn');
+          if (chatNavBtn) {
+            chatNavBtn.style.background = '';
+            chatNavBtn.style.border = '';
+          }
+          _origSwitch(tabName);
+        };
+      }
+
+      // 3. Модальное окно создания новой беседы или группы (кнопка «+»)
+      function openNewChatModal() {
+        const old = document.getElementById('repNewChatModal');
+        if (old) old.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'repNewChatModal';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(6,9,17,0.82); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        modal.innerHTML = `
+          <div style="width:100%; max-width:410px; border-radius:24px; background:#13192b; border:1px solid rgba(99,102,241,0.38); box-shadow:0 24px 64px rgba(0,0,0,0.75); padding:24px; color:#f8fafc;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+              <div style="font-size:17px; font-weight:800;">Новый чат или группа</div>
+              <button type="button" id="repCloseNewChatBtn" style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.06); color:#94a3b8; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:5px;">Тип диалога</label>
+                <select id="repNewChatType" style="width:100%; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:10px 12px; font-size:13px; color:#fff; outline:none;">
+                  <option value="student">👤 Личный чат с учеником</option>
+                  <option value="group">👥 Учебная группа (ОГЭ / ЕГЭ)</option>
+                </select>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:5px;">Имя ученика или название группы</label>
+                <input type="text" id="repNewChatTitle" placeholder="Например: Группа ОГЭ Математика" style="width:100%; box-sizing:border-box; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:12px; padding:10px 12px; font-size:13.5px; color:#fff; outline:none;">
+              </div>
+
+              <button type="button" id="repCreateChatSubmit" style="margin-top:4px; width:100%; padding:11px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13.5px; font-weight:800; cursor:pointer;">
+                Создать беседу
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('repCloseNewChatBtn').onclick = () => modal.remove();
+
+        document.getElementById('repCreateChatSubmit').onclick = () => {
+          const title = document.getElementById('repNewChatTitle').value.trim();
+          const isGroup = document.getElementById('repNewChatType').value === 'group';
+          if (!title) return;
+
+          const rooms = loadRooms();
+          const newId = 'room_' + Date.now();
+          rooms.push({
+            id: newId,
+            title,
+            subtitle: isGroup ? 'Групповой чат • Участники' : 'Личный чат с учеником',
+            pinned: false,
+            isGroup,
+            color: isGroup ? 'linear-gradient(135deg,#10b981,#059669)' : 'linear-gradient(135deg,#6366f1,#ec4899)',
+            icon: isGroup ? '👥' : title[0].toUpperCase()
+          });
+          saveRooms(rooms);
+          activeRoomId = newId;
+          modal.remove();
+          renderMessengerUI();
+        };
+      }
+
+      // 4. Отправка сообщения в текущий диалог
+      async function sendMessageToActiveRoom(text) {
+        const clean = text.trim();
+        if (!clean || !activeRoomId) return;
+
+        const rooms = loadRooms();
+        const room = rooms.find((r) => r.id === activeRoomId);
+        const msgMap = loadAllMessages();
+        if (!msgMap[activeRoomId]) msgMap[activeRoomId] = [];
+
+        const newMsg = {
+          id: 'm_' + Date.now(),
+          sender: (typeof state !== 'undefined' && state.user?.name) ? state.user.name : 'Дмитрий',
+          text: clean,
+          createdAt: new Date().toISOString()
+        };
+
+        msgMap[activeRoomId].push(newMsg);
+        saveAllMessages(msgMap);
+        renderMessengerUI();
+
+        // Фоновая запись в Supabase, если таблица chat_messages создана
+        if (typeof sb !== 'undefined' && sb) {
+          try {
+            await sb.from('chat_messages').insert({
+              room_id: activeRoomId,
+              room_title: room?.title || 'Чат',
+              is_group: Boolean(room?.isGroup),
+              sender_id: state?.user?.id || null,
+              sender_name: newMsg.sender,
+              text: clean
+            });
+          } catch (_) {}
+        }
+      }
+
+      // 5. Отрисовка двухколоночного интерфейса чатов
+      function renderMessengerUI() {
+        const container = ensureChatsTabContainer();
+        if (!container) return;
+
+        const rooms = loadRooms();
+        const msgMap = loadAllMessages();
+        const currentBgKey = localStorage.getItem(STORAGE_BG_KEY) || 'stars';
+        const wallpaper = WALLPAPERS[currentBgKey] || WALLPAPERS.stars;
+
+        const filteredRooms = rooms.filter((r) =>
+          r.title.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+
+        const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
+        const activeMessages = activeRoom ? (msgMap[activeRoom.id] || []) : [];
+
+        container.innerHTML = `
+          <div style="width:100%; height:100%; display:grid; grid-template-columns:320px 1fr; border-radius:24px; background:#121728; border:1px solid rgba(99,102,241,0.24); box-shadow:0 20px 50px rgba(0,0,0,0.42); overflow:hidden;">
+
+            <!-- ЛЕВАЯ КОЛОНКА: ПОИСК, КНОПКА + И СПИСОК БЕСЕД -->
+            <div style="display:flex; flex-direction:column; border-right:1px solid rgba(255,255,255,0.07); background:#141a2e;">
+              <div style="padding:16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid rgba(255,255,255,0.06);">
+                <div style="flex:1; position:relative; display:flex; align-items:center;">
+                  <span style="position:absolute; left:13px; color:#64748b; font-size:13px;">🔍</span>
+                  <input type="text" id="repChatSearchInp" value="${searchQuery.replace(/"/g, '&quot;')}" placeholder="Поиск" style="width:100%; box-sizing:border-box; padding:9px 12px 9px 34px; border-radius:999px; background:#1a223b; border:1px solid rgba(255,255,255,0.08); color:#f8fafc; font-size:13px; outline:none;">
+                </div>
+                <button type="button" id="repChatPlusBtn" title="Создать чат или группу" style="width:38px; height:38px; flex-shrink:0; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#ffffff; font-size:20px; font-weight:700; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 6px 18px rgba(99,102,241,0.4);">
+                  +
+                </button>
+              </div>
+
+              <div style="flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px;">
+                ${filteredRooms.map((room) => {
+                  const rMsgs = msgMap[room.id] || [];
+                  const lastMsg = rMsgs[rMsgs.length - 1];
+                  const preview = lastMsg ? lastMsg.text : 'Нет сообщений';
+                  const timeStr = lastMsg ? formatTime(lastMsg.createdAt) : formatTime();
+                  const isSelected = room.id === activeRoomId;
+
+                  return `
+                    <button type="button" class="rep-chat-room-btn" data-room-id="${room.id}" style="width:100%; display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:16px; background:${isSelected ? 'rgba(99,102,241,0.2)' : 'transparent'}; border:1px solid ${isSelected ? 'rgba(99,102,241,0.38)' : 'transparent'}; text-align:left; cursor:pointer; transition:all 0.16s ease;">
+                      <div style="width:46px; height:46px; flex-shrink:0; border-radius:50%; background:${room.color}; display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:18px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,0.28);">
+                        ${room.icon}
+                      </div>
+                      <div style="flex:1; min-width:0;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                          <div style="font-size:14px; font-weight:700; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            ${room.title} ${room.pinned ? '<span style="font-size:11px; opacity:0.75;">📌</span>' : ''}
+                          </div>
+                          <span style="font-size:11px; color:#64748b; flex-shrink:0;">${timeStr}</span>
+                        </div>
+                        <div style="font-size:12.5px; color:${lastMsg ? '#cbd5e1' : '#64748b'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
+                          ${preview}
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- ПРАВАЯ КОЛОНКА: ОБЛАСТЬ ДИАЛОГА С ВЫБОРОМ ОБОЕВ -->
+            <div style="display:flex; flex-direction:column; height:100%; ${wallpaper.css}">
+              ${!activeRoom ? `
+                <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:#64748b; padding:24px; text-align:center;">
+                  <div style="width:62px; height:62px; border-radius:20px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:28px;">💬</div>
+                  <div style="font-size:15px; font-weight:600; color:#94a3b8;">Выберите беседу</div>
+                  <div style="font-size:12.5px; color:#64748b; max-width:300px;">Откройте «Избранное», личный чат с учеником или нажмите «+», чтобы создать учебную группу.</div>
+                </div>
+              ` : `
+                <!-- Шапка выбранной беседы + переключатель фона чата -->
+                <div style="padding:14px 20px; background:rgba(19, 25, 43, 0.88); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,0.07); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                  <div style="display:flex; align-items:center; gap:11px;">
+                    <div style="width:38px; height:38px; border-radius:50%; background:${activeRoom.color}; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800;">${activeRoom.icon}</div>
+                    <div>
+                      <div style="font-size:14.5px; font-weight:800; color:#ffffff;">${activeRoom.title}</div>
+                      <div style="font-size:11.5px; color:#6ee7b7;">${activeRoom.subtitle}</div>
+                    </div>
+                  </div>
+
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="font-size:11px; color:#94a3b8; margin-right:2px;">Фон:</span>
+                    ${Object.entries(WALLPAPERS).map(([key, wp]) => `
+                      <button type="button" class="rep-wp-btn" data-wp="${key}" style="padding:5px 9px; border-radius:9px; font-size:11px; font-weight:700; cursor:pointer; background:${currentBgKey === key ? 'rgba(99,102,241,0.28)' : 'rgba(255,255,255,0.05)'}; border:1px solid ${currentBgKey === key ? 'rgba(99,102,241,0.5)' : 'rgba(255,255,255,0.08)'}; color:${currentBgKey === key ? '#c7d2fe' : '#94a3b8'};">
+                        ${wp.name}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- Лента сообщений -->
+                <div id="repChatMessagesFeed" style="flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:10px;">
+                  ${activeMessages.length === 0 ? `
+                    <div style="margin:auto; padding:12px 18px; border-radius:14px; background:rgba(19,25,43,0.78); border:1px solid rgba(255,255,255,0.07); color:#94a3b8; font-size:12.5px;">
+                      Сообщений пока нет. Напишите первое сообщение или отправьте ссылку на доску!
+                    </div>
+                  ` : activeMessages.map((m) => `
+                    <div style="align-self:flex-end; max-width:74%; padding:10px 14px; border-radius:16px 16px 4px 16px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:13.5px; line-height:1.45; box-shadow:0 6px 18px rgba(79,70,229,0.28);">
+                      <div style="white-space:pre-wrap; word-break:break-word;">${m.text.replace(/</g, '&lt;')}</div>
+                      <div style="font-size:10px; color:rgba(255,255,255,0.72); text-align:right; margin-top:4px;">${formatTime(m.createdAt)} ✓✓</div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <!-- Быстрые шаблоны репетитора + форма отправки -->
+                <div style="padding:12px 18px; background:rgba(19, 25, 43, 0.92); border-top:1px solid rgba(255,255,255,0.07); display:flex; flex-direction:column; gap:8px;">
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="rep-chat-tpl" data-tpl="✏️ Ссылка на нашу интерактивную доску: ${window.location.origin}" style="padding:4px 10px; border-radius:8px; background:rgba(99,102,241,0.16); border:1px solid rgba(99,102,241,0.3); color:#a5b4fc; font-size:11px; font-weight:600; cursor:pointer;">📎 Ссылка на доску</button>
+                    <button type="button" class="rep-chat-tpl" data-tpl="📝 Домашнее задание к следующему уроку: " style="padding:4px 10px; border-radius:8px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.28); color:#6ee7b7; font-size:11px; font-weight:600; cursor:pointer;">📝 Домашнее задание</button>
+                    <button type="button" class="rep-chat-tpl" data-tpl="⏰ Напоминаю, что наше занятие начнётся через 15 минут!" style="padding:4px 10px; border-radius:8px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.28); color:#fcd34d; font-size:11px; font-weight:600; cursor:pointer;">⏰ Напоминание об уроке</button>
+                  </div>
+
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <input type="text" id="repChatMsgInput" placeholder="Напишите сообщение..." style="flex:1; background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:11px 15px; font-size:13.5px; color:#ffffff; outline:none;">
+                    <button type="button" id="repChatSendBtn" style="padding:11px 18px; border-radius:14px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:13.5px; font-weight:800; cursor:pointer;">
+                      Отправить ➤
+                    </button>
+                  </div>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+
+        // События левой панели
+        const searchInp = document.getElementById('repChatSearchInp');
+        if (searchInp) {
+          searchInp.oninput = (e) => {
+            searchQuery = e.target.value;
+            renderMessengerUI();
+            const restored = document.getElementById('repChatSearchInp');
+            if (restored) {
+              restored.focus();
+              restored.setSelectionRange(searchQuery.length, searchQuery.length);
+            }
+          };
+        }
+
+        document.getElementById('repChatPlusBtn')?.addEventListener('click', openNewChatModal);
+
+        container.querySelectorAll('.rep-chat-room-btn').forEach((btn) => {
+          btn.onclick = () => {
+            activeRoomId = btn.dataset.roomId;
+            renderMessengerUI();
+          };
+        });
+
+        // События правой панели (обои, шаблоны и отправка)
+        container.querySelectorAll('.rep-wp-btn').forEach((btn) => {
+          btn.onclick = () => {
+            localStorage.setItem(STORAGE_BG_KEY, btn.dataset.wp);
+            renderMessengerUI();
+          };
+        });
+
+        const msgInp = document.getElementById('repChatMsgInput');
+        container.querySelectorAll('.rep-chat-tpl').forEach((btn) => {
+          btn.onclick = () => {
+            if (!msgInp) return;
+            msgInp.value = btn.dataset.tpl;
+            msgInp.focus();
+          };
+        });
+
+        document.getElementById('repChatSendBtn')?.addEventListener('click', () => {
+          if (msgInp) sendMessageToActiveRoom(msgInp.value);
+        });
+
+        msgInp?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessageToActiveRoom(msgInp.value);
+          }
+        });
+
+        const feed = document.getElementById('repChatMessagesFeed');
+        if (feed) feed.scrollTop = feed.scrollHeight;
+      }
+
+      setTimeout(injectChatSidebarNav, 500);
+      setInterval(injectChatSidebarNav, 1500);
+    })();
+
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
