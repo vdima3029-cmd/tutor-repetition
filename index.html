@@ -11585,6 +11585,19 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           body:not(.rep-mode-chats) #tutorTab-chats {
             display: none !important;
           }
+          #repNavCallTabBtn,
+          #repNavChatBtn {
+            box-sizing: border-box !important;
+            width: 100% !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            padding: 11px 16px !important;
+            border-radius: 14px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            transition: all 0.18s ease !important;
+          }
           body.rep-mode-videocall #repNavCallTabBtn,
           body.rep-mode-chats #repNavChatBtn {
             background: linear-gradient(90deg, rgba(99, 102, 241, 0.28), rgba(79, 70, 229, 0.16)) !important;
@@ -11593,15 +11606,16 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
             color: #ffffff !important;
           }
           body.rep-mode-videocall aside button:not(#repNavCallTabBtn),
-          body.rep-mode-chats aside button:not(#repNavChatBtn) {
+          body.rep-mode-videocall aside a:not(#repNavCallTabBtn),
+          body.rep-mode-chats aside button:not(#repNavChatBtn),
+          body.rep-mode-chats aside a:not(#repNavChatBtn) {
             background: transparent !important;
+            background-image: none !important;
             border-color: transparent !important;
             box-shadow: none !important;
             color: #94a3b8 !important;
           }
         `;
-        document.head.appendChild(st);
-      }
 
       function getLessonRoomId() {
         const params = new URLSearchParams(window.location.search);
