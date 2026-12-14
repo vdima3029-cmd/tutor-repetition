@@ -12618,15 +12618,36 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
 
           const allTasks = getAllTasks();
 
+          // Впиши сюда свой email или логин, под которым ты входишь на сайт
+          const OWNER_EMAILS = ['vdima3029@gmail.com'];
+
           const isTutorUser = (() => {
             const params = new URLSearchParams(window.location.search);
             if (params.get('exam_var') || params.get('role') === 'student') return false;
             const studentDash = document.getElementById('studentDashboard');
-            if (studentDash && !studentDash.classList.contains('hidden')) return false;
-            if (document.querySelector('[id^="studentTab-"]:not(.hidden)')) return false;
+            if (studentDash && studentDash.offsetParent !== null) return false;
+            if (tabContainer && /^tutor/i.test(tabContainer.id || '')) return true;
             const tutorDash = document.getElementById('tutorDashboard');
-            if (tutorDash && tutorDash.classList.contains('hidden')) return false;
-            return true;
+            if (tutorDash && tutorDash.offsetParent !== null) return true;
+            return false;
+          })();
+
+          const isPlatformOwner = (() => {
+            if (!isTutorUser) return false;
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('owner_json') === '1') {
+              localStorage.setItem('rep_owner_json_access', '1');
+            }
+            if (localStorage.getItem('rep_owner_json_access') === '1') return true;
+
+            const owners = OWNER_EMAILS.map((e) => String(e).trim().toLowerCase()).filter(Boolean);
+            try {
+              const storageDump = (JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).toLowerCase();
+              if (owners.some((mail) => mail && !mail.includes('твоя_почта') && storageDump.includes(mail))) {
+                return true;
+              }
+            } catch (_) {}
+            return false;
           })();
 
           const topNavBar = `
@@ -12648,7 +12669,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
               ${isTutorUser ? `
                 <div style="display:flex; gap:6px; margin-left:auto;">
                   <button type="button" id="repBtnAddOneTask" style="padding:8px 12px; border-radius:11px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; font-weight:800; cursor:pointer;">+ Задача</button>
-                  <button type="button" id="repBtnBulkJson" style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.35); color:#c7d2fe; font-size:12px; font-weight:800; cursor:pointer;">📥 JSON</button>
+                  ${isPlatformOwner ? `<button type="button" id="repBtnBulkJson" style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.35); color:#c7d2fe; font-size:12px; font-weight:800; cursor:pointer;">📥 JSON</button>` : ''}
                 </div>
               ` : ''}
             </div>
