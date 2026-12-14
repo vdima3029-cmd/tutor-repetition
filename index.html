@@ -12579,6 +12579,24 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
         const tabContainer = document.getElementById('tutorTab-tests') || document.getElementById('tutorTab-oge');
         if (!tabContainer) return;
 
+        // Скрываем старые блоки («Создать мини-тест ОГЭ / ЕГЭ», «Банк мини-тестов» и т.д.)
+        if (!document.getElementById('repHideLegacyTestsStyle')) {
+          const hideSt = document.createElement('style');
+          hideSt.id = 'repHideLegacyTestsStyle';
+          hideSt.textContent = `
+            #tutorTab-tests > :not(#repSchoolkovoStyleBankRoot),
+            #tutorTab-oge > :not(#repSchoolkovoStyleBankRoot) {
+              display: none !important;
+            }
+          `;
+          document.head.appendChild(hideSt);
+        }
+        Array.from(tabContainer.children).forEach((child) => {
+          if (child.id !== 'repSchoolkovoStyleBankRoot') {
+            child.style.display = 'none';
+          }
+        });
+
         let root = document.getElementById('repSchoolkovoStyleBankRoot');
         if (!root) {
           root = document.createElement('div');
@@ -12586,8 +12604,6 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
           root.style.cssText = 'font-family:Inter,system-ui,sans-serif; color:#f8fafc; display:flex; flex-direction:column; gap:20px; padding-bottom:32px;';
           tabContainer.appendChild(root);
         }
-
-        const allTasks = getAllTasks();
 
         // Верхняя панель с 3 пилюлями по центру (как на 1-м скриншоте) + кнопки пополнения базы
         const topNavBar = `
