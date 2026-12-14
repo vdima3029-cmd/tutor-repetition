@@ -12040,7 +12040,1312 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       ensureSidebarButtons();
       setInterval(ensureSidebarButtons, 1000);
     })();
-  
+
+// ==================== КАТАЛОГ ЗАДАЧ И КОНСТРУКТОР ВАРИАНТОВ ЕГЭ / ОГЭ (ВСЕ ПРЕДМЕТЫ) ====================
+    (function initFullExamCatalogAndConstructor() {
+      const CUSTOM_TASKS_KEY = 'rep_exam_custom_tasks_v2';
+      const SAVED_VARIANTS_KEY = 'rep_exam_saved_variants_v2';
+      const ATTEMPTS_KEY = 'rep_exam_probnik_attempts_v2';
+      const HEATMAP_KEY = 'rep_exam_heatmap_v1';
+
+      // 1. Полный справочник предметов ЕГЭ и ОГЭ и их тем по номерам
+      const SUBJECTS = [
+        // --- ЕГЭ ---
+        {
+          id: 'ege_math_prof', group: 'ЕГЭ', title: 'ЕГЭ — Математика (Профиль)',
+          topics: [
+            { num: 1, title: 'Планиметрия', part: 1, pts: 1 },
+            { num: 2, title: 'Векторы', part: 1, pts: 1 },
+            { num: 3, title: 'Стереометрия', part: 1, pts: 1 },
+            { num: 4, title: 'Введение в теорию вероятностей', part: 1, pts: 1 },
+            { num: 5, title: 'Сложные задачи по теории вероятностей', part: 1, pts: 1 },
+            { num: 6, title: 'Простейшие уравнения', part: 1, pts: 1 },
+            { num: 7, title: 'Вычисления и преобразования', part: 1, pts: 1 },
+            { num: 8, title: 'Производная и первообразная', part: 1, pts: 1 },
+            { num: 9, title: 'Задачи с прикладным содержанием', part: 1, pts: 1 },
+            { num: 10, title: 'Текстовые задачи', part: 1, pts: 1 },
+            { num: 11, title: 'Графики функций', part: 1, pts: 1 },
+            { num: 12, title: 'Исследование функции через производную', part: 1, pts: 1 },
+            { num: 13, title: 'Уравнения (Часть 2)', part: 2, pts: 2 },
+            { num: 15, title: 'Неравенства (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'ege_math_base', group: 'ЕГЭ', title: 'ЕГЭ — Математика (База)',
+          topics: [
+            { num: 1, title: 'Практические вычисления', part: 1, pts: 1 },
+            { num: 2, title: 'Размеры и единицы измерения', part: 1, pts: 1 },
+            { num: 4, title: 'Работа с формулами', part: 1, pts: 1 },
+            { num: 5, title: 'Начала теории вероятностей', part: 1, pts: 1 }
+          ]
+        },
+        {
+          id: 'ege_rus', group: 'ЕГЭ', title: 'ЕГЭ — Русский язык',
+          topics: [
+            { num: 1, title: 'Информационная обработка текста', part: 1, pts: 1 },
+            { num: 4, title: 'Орфоэпические нормы (ударения)', part: 1, pts: 1 },
+            { num: 9, title: 'Правописание корней', part: 1, pts: 1 },
+            { num: 16, title: 'Пунктуация в ССП и при однородных членах', part: 1, pts: 1 },
+            { num: 27, title: 'Сочинение по тексту (Часть 2)', part: 2, pts: 21 }
+          ]
+        },
+        {
+          id: 'ege_eng', group: 'ЕГЭ', title: 'ЕГЭ — Английский язык',
+          topics: [
+            { num: 10, title: 'Чтение: понимание основного содержания', part: 1, pts: 1 },
+            { num: 19, title: 'Грамматика и словообразование', part: 1, pts: 1 },
+            { num: 37, title: 'Электронное письмо другу (Часть 2)', part: 2, pts: 6 }
+          ]
+        },
+        {
+          id: 'ege_inf', group: 'ЕГЭ', title: 'ЕГЭ — Информатика',
+          topics: [
+            { num: 1, title: 'Анализ информационных моделей (графы)', part: 1, pts: 1 },
+            { num: 2, title: 'Таблицы истинности логических выражений', part: 1, pts: 1 },
+            { num: 5, title: 'Анализ алгоритмов для исполнителей', part: 1, pts: 1 },
+            { num: 14, title: 'Системы счисления', part: 1, pts: 1 },
+            { num: 25, title: 'Обработка целочисленной информации (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'ege_phys', group: 'ЕГЭ', title: 'ЕГЭ — Физика',
+          topics: [
+            { num: 1, title: 'Кинематика', part: 1, pts: 1 },
+            { num: 2, title: 'Динамика и законы Ньютона', part: 1, pts: 1 },
+            { num: 7, title: 'Молекулярная физика и термодинамика', part: 1, pts: 1 },
+            { num: 22, title: 'Расчётная задача (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'ege_chem', group: 'ЕГЭ', title: 'ЕГЭ — Химия',
+          topics: [
+            { num: 1, title: 'Строение электронных оболочек атомов', part: 1, pts: 1 },
+            { num: 3, title: 'Степень окисления и валентность', part: 1, pts: 1 },
+            { num: 29, title: 'Окислительно-восстановительные реакции (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'ege_bio', group: 'ЕГЭ', title: 'ЕГЭ — Биология',
+          topics: [
+            { num: 1, title: 'Биология как наука. Методы познания', part: 1, pts: 1 },
+            { num: 4, title: 'Генетические задачи (моногибридное скрещивание)', part: 1, pts: 1 },
+            { num: 22, title: 'Анализ эксперимента (Часть 2)', part: 2, pts: 3 }
+          ]
+        },
+        {
+          id: 'ege_hist', group: 'ЕГЭ', title: 'ЕГЭ — История',
+          topics: [
+            { num: 1, title: 'Хронология событий отечественной истории', part: 1, pts: 1 },
+            { num: 5, title: 'Исторические личности', part: 1, pts: 1 },
+            { num: 18, title: 'Причинно-следственные связи (Часть 2)', part: 2, pts: 3 }
+          ]
+        },
+        {
+          id: 'ege_soc', group: 'ЕГЭ', title: 'ЕГЭ — Обществознание',
+          topics: [
+            { num: 1, title: 'Человек и общество', part: 1, pts: 1 },
+            { num: 5, title: 'Экономика и рыночные механизмы', part: 1, pts: 1 },
+            { num: 21, title: 'Анализ графика спроса и предложения (Часть 2)', part: 2, pts: 3 }
+          ]
+        },
+
+        // --- ОГЭ ---
+        {
+          id: 'oge_math', group: 'ОГЭ', title: 'ОГЭ — Математика',
+          topics: [
+            { num: 6, title: 'Числа и вычисления', part: 1, pts: 1 },
+            { num: 7, title: 'Числовые неравенства, координатная прямая', part: 1, pts: 1 },
+            { num: 8, title: 'Числа, вычисления и алгебраические выражения', part: 1, pts: 1 },
+            { num: 9, title: 'Уравнения, системы уравнений', part: 1, pts: 1 },
+            { num: 10, title: 'Статистика, вероятности', part: 1, pts: 1 },
+            { num: 11, title: 'Графики функций', part: 1, pts: 1 },
+            { num: 12, title: 'Расчёты по формулам', part: 1, pts: 1 },
+            { num: 14, title: 'Прогрессии', part: 1, pts: 1 },
+            { num: 15, title: 'Треугольники', part: 1, pts: 1 },
+            { num: 17, title: 'Площади фигур', part: 1, pts: 1 },
+            { num: 19, title: 'Анализ геометрических высказываний', part: 1, pts: 1 },
+            { num: 20, title: 'Алгебраические выражения и уравнения (Часть 2)', part: 2, pts: 2 },
+            { num: 21, title: 'Текстовые задачи (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'oge_rus', group: 'ОГЭ', title: 'ОГЭ — Русский язык',
+          topics: [
+            { num: 2, title: 'Синтаксический анализ', part: 1, pts: 1 },
+            { num: 6, title: 'Орфографический анализ', part: 1, pts: 1 },
+            { num: 13, title: 'Сочинение-рассуждение (Часть 2)', part: 2, pts: 7 }
+          ]
+        },
+        {
+          id: 'oge_inf', group: 'ОГЭ', title: 'ОГЭ — Информатика',
+          topics: [
+            { num: 1, title: 'Количественные параметры информационных объектов', part: 1, pts: 1 },
+            { num: 3, title: 'Значение логического выражения', part: 1, pts: 1 },
+            { num: 10, title: 'Сравнение чисел в различных системах счисления', part: 1, pts: 1 },
+            { num: 16, title: 'Программирование на Python / КуМир (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'oge_eng', group: 'ОГЭ', title: 'ОГЭ — Английский язык',
+          topics: [
+            { num: 20, title: 'Грамматика: преобразование слов', part: 1, pts: 1 },
+            { num: 35, title: 'Электронное письмо (Часть 2)', part: 2, pts: 10 }
+          ]
+        },
+        {
+          id: 'oge_phys', group: 'ОГЭ', title: 'ОГЭ — Физика',
+          topics: [
+            { num: 1, title: 'Физические величины и приборы', part: 1, pts: 1 },
+            { num: 5, title: 'Механические явления', part: 1, pts: 1 },
+            { num: 21, title: 'Качественная задача (Часть 2)', part: 2, pts: 2 }
+          ]
+        },
+        {
+          id: 'oge_chem', group: 'ОГЭ', title: 'ОГЭ — Химия',
+          topics: [
+            { num: 1, title: 'Атомы и молекулы. Химический элемент', part: 1, pts: 1 },
+            { num: 20, title: 'Электронный баланс в ОВР (Часть 2)', part: 2, pts: 3 }
+          ]
+        },
+        {
+          id: 'oge_bio', group: 'ОГЭ', title: 'ОГЭ — Биология',
+          topics: [
+            { num: 1, title: 'Свойства живых организмов', part: 1, pts: 1 },
+            { num: 24, title: 'Работа с биологическим текстом (Часть 2)', part: 2, pts: 3 }
+          ]
+        },
+        {
+          id: 'oge_hist', group: 'ОГЭ', title: 'ОГЭ — История',
+          topics: [
+            { num: 1, title: 'Даты и события истории России', part: 1, pts: 1 },
+            { num: 23, title: 'Анализ исторической ситуации (Часть 2)', part: 2, pts: 3 }
+          ]
+        },
+        {
+          id: 'oge_soc', group: 'ОГЭ', title: 'ОГЭ — Обществознание',
+          topics: [
+            { num: 1, title: 'Биосоциальная сущность человека', part: 1, pts: 1 },
+            { num: 21, title: 'Составление плана текста (Часть 2)', part: 2, pts: 2 }
+          ]
+        }
+      ];
+
+      // 2. Стартовый банк задач по ВСЕМ предметам
+      const INITIAL_TASKS = [
+        // ЕГЭ Математика Профиль
+        { id: 'emp_1_1', subjectId: 'ege_math_prof', num: 1, part: 1, type: 'input', pts: 1, question: 'В треугольнике ABC угол C равен 90°, sin A = 0,8, гипотенуза AB = 15. Найдите длину катета BC.', answer: '12', solution: 'sin A = BC / AB ⇒ BC = 15 · 0,8 = 12.' },
+        { id: 'emp_1_2', subjectId: 'ege_math_prof', num: 1, part: 1, type: 'input', pts: 1, question: 'В равнобедренном треугольнике ABC с основанием AC внешний угол при вершине C равен 123°. Найдите величину угла ABC (в градусах).', answer: '66', solution: 'Угол BCA = 180° − 123° = 57°. Угол BAC = 57°. Угол ABC = 180° − 57° · 2 = 66°.' },
+        { id: 'emp_2_1', subjectId: 'ege_math_prof', num: 2, part: 1, type: 'input', pts: 1, question: 'Даны векторы a(3; −4) и b(5; 2). Найдите скалярное произведение a · b.', answer: '7', solution: 'a · b = 3 · 5 + (−4) · 2 = 15 − 8 = 7.' },
+        { id: 'emp_3_1', subjectId: 'ege_math_prof', num: 3, part: 1, type: 'input', pts: 1, question: 'Объём куба равен 64. Найдите площадь его полной поверхности.', answer: '96', solution: 'Ребро куба a = ∛64 = 4. Площадь поверхности S = 6a² = 6 · 16 = 96.' },
+        { id: 'emp_4_1', subjectId: 'ege_math_prof', num: 4, part: 1, type: 'input', pts: 1, question: 'На тарелке лежат 15 пирожков: 4 с мясом, 8 с капустой и 3 с вишней. Наугад выбирают один пирожок. Найдите вероятность того, что он окажется с вишней.', answer: '0,2', solution: 'P = 3 / 15 = 1 / 5 = 0,2.' },
+        { id: 'emp_5_1', subjectId: 'ege_math_prof', num: 5, part: 1, type: 'input', pts: 1, question: 'Стрелок стреляет по мишени дважды. Вероятность попадания при каждом выстреле равна 0,7. Найдите вероятность того, что стрелок попадёт оба раза.', answer: '0,49', solution: 'P = 0,7 · 0,7 = 0,49.' },
+        { id: 'emp_6_1', subjectId: 'ege_math_prof', num: 6, part: 1, type: 'input', pts: 1, question: 'Решите уравнение: log₂(3x − 5) = 4.', answer: '7', solution: '3x − 5 = 2⁴ = 16 ⇒ 3x = 21 ⇒ x = 7.' },
+        { id: 'emp_7_1', subjectId: 'ege_math_prof', num: 7, part: 1, type: 'input', pts: 1, question: 'Найдите значение выражения: 5^(3,4) · 5^(−1,4).', answer: '25', solution: '5^(3,4 − 1,4) = 5² = 25.' },
+        { id: 'emp_8_1', subjectId: 'ege_math_prof', num: 8, part: 1, type: 'input', pts: 1, question: 'Прямая y = 5x − 9 является касательной к графику функции y = x² + bx + 7 в точке с положительной абсциссой x₀. Найдите x₀.', answer: '4', solution: '2x₀ + b = 5 ⇒ b = 5 − 2x₀. Подставим: x₀² + (5 − 2x₀)x₀ + 7 = 5x₀ − 9 ⇒ x₀² = 16 ⇒ x₀ = 4.' },
+        { id: 'emp_9_1', subjectId: 'ege_math_prof', num: 9, part: 1, type: 'input', pts: 1, question: 'Автомобиль, движущийся с постоянной скоростью 70 км/ч по прямому шоссе, обгоняет другой автомобиль, движущийся в ту же сторону со скоростью 40 км/ч. Каким будет расстояние (в км) между этими автомобилями через 15 минут после обгона?', answer: '7,5', solution: 'Скорость удаления = 70 − 40 = 30 км/ч. За 0,25 часа расстояние составит 30 · 0,25 = 7,5 км.' },
+        { id: 'emp_10_1', subjectId: 'ege_math_prof', num: 10, part: 1, type: 'input', pts: 1, question: 'Первая труба пропускает на 4 литра воды в минуту меньше, чем вторая. Сколько литров воды в минуту пропускает первая труба, если резервуар объёмом 140 литров она заполняет на 4 минуты дольше, чем вторая труба?', answer: '10', solution: '140/x − 140/(x + 4) = 4 ⇒ x(x + 4) = 140 ⇒ x = 10.' },
+        { id: 'emp_11_1', subjectId: 'ege_math_prof', num: 11, part: 1, type: 'input', pts: 1, question: 'Гипербола y = k / x проходит через точку A(−3; 4). Найдите k.', answer: '-12', solution: '4 = k / (−3) ⇒ k = −12.' },
+        { id: 'emp_12_1', subjectId: 'ege_math_prof', num: 12, part: 1, type: 'input', pts: 1, question: 'Найдите точку минимума функции y = x³ − 12x + 5.', answer: '2', solution: 'y′ = 3x² − 12 = 0 ⇒ x = ±2. При переходе через x = 2 производная меняет знак с «−» на «+» ⇒ x = 2.' },
+        { id: 'emp_13_1', subjectId: 'ege_math_prof', num: 13, part: 2, type: 'text', pts: 2, question: 'а) Решите уравнение: 2sin²x − 3sin x + 1 = 0.\nб) Найдите все корни этого уравнения, принадлежащие отрезку [π; 5π/2].', answer: 'а) π/2 + 2πk; π/6 + 2πn; 5π/6 + 2πm  б) 13π/6; 5π/2', solution: 'Замена t = sin x: t₁ = 1, t₂ = 1/2. На отрезке [π; 5π/2] лежат 13π/6 и 5π/2.' },
+        { id: 'emp_15_1', subjectId: 'ege_math_prof', num: 15, part: 2, type: 'text', pts: 2, question: 'Решите неравенство: 4ˣ − 6 · 2ˣ + 8 ≤ 0.', answer: '[1; 2]', solution: 'Замена t = 2ˣ > 0: (t − 2)(t − 4) ≤ 0 ⇒ 2 ≤ 2ˣ ≤ 4 ⇒ 1 ≤ x ≤ 2.' },
+
+        // ЕГЭ Математика База
+        { id: 'emb_1_1', subjectId: 'ege_math_base', num: 1, part: 1, type: 'input', pts: 1, question: 'Пачка сливочного масла стоит 160 рублей. Пенсионерам магазин делает скидку 5%. Сколько рублей заплатит пенсионер за пачку масла?', answer: '152', solution: '160 − 160 · 0,05 = 160 − 8 = 152.' },
+        { id: 'emb_4_1', subjectId: 'ege_math_base', num: 4, part: 1, type: 'input', pts: 1, question: 'Площадь треугольника вычисляется по формуле S = 0,5 · a · h. Найдите S, если a = 14 и h = 9.', answer: '63', solution: 'S = 0,5 · 14 · 9 = 63.' },
+
+        // ЕГЭ Русский язык
+        { id: 'erus_4_1', subjectId: 'ege_rus', num: 4, part: 1, type: 'choice', pts: 1, question: 'В каком слове верно выделена буква, обозначающая ударный гласный звук?', options: ['1) звОнит', '2) тОрты', '3) крАсивее', '4) бАнты'], answer: '2', solution: 'Правильно: звонИт, тОрты, красИвее, бАнты. Верный вариант — 2.' },
+        { id: 'erus_9_1', subjectId: 'ege_rus', num: 9, part: 1, type: 'choice', pts: 1, question: 'Укажите ряд, в котором во всех словах пропущена безударная проверяемая гласная корня:', options: ['1) к..сательная, заг..релый, р..сток', '2) уд..вительный, тр..пинка, побл..днеть', '3) б..рдовый, в..кзал, к..рзина'], answer: '2', solution: 'В ряду 2 все гласные проверяются ударением: дИво, трОпы, блЕдный.' },
+        { id: 'erus_27_1', subjectId: 'ege_rus', num: 27, part: 2, type: 'text', pts: 21, question: 'Напишите сочинение-рассуждение по проблеме роли чтения в жизни человека. Сформулируйте позицию автора и приведите 2 примера-иллюстрации.', answer: 'Оценивается по критериям К1–К12', solution: 'Критерии: формулировка проблемы (1 б.), комментарий (3 б.), позиция автора (1 б.), собственное мнение (1 б.), грамотность.' },
+
+        // ЕГЭ Информатика
+        { id: 'einf_2_1', subjectId: 'ege_inf', num: 2, part: 1, type: 'input', pts: 1, question: 'Логическая функция F задаётся выражением (x ∧ ¬y) ∨ (y ≡ z) ∨ ¬w. При каком наборе (x, y, z, w) из 4 нулей и единиц функция F равна 0, если x=0, y=1, z=0? Укажите значение w.', answer: '1', solution: 'Чтобы дизъюнкция была ложна, ¬w = 0 ⇒ w = 1.' },
+        { id: 'einf_14_1', subjectId: 'ege_inf', num: 14, part: 1, type: 'input', pts: 1, question: 'Сколько единиц содержится в двоичной записи значения выражения: 4²⁰ + 2³⁰ − 8?', answer: '29', solution: '4²⁰ = 2⁴⁰. 2⁴⁰ + 2³⁰ − 2³ = 1 единица на 40-й позиции и 27 единиц (с 29-й по 3-ю), итого 28 или 29. (2³⁰ − 2³ даёт 27 единиц + 1 = 28).' },
+
+        // ЕГЭ Английский, Физика, Химия, Биология, История, Обществознание
+        { id: 'eeng_19_1', subjectId: 'ege_eng', num: 19, part: 1, type: 'input', pts: 1, question: 'Преобразуйте слово BUILD так, чтобы оно грамматически соответствовало тексту: "This ancient castle _______ (BUILD) in the 12th century."', answer: 'wasbuilt', solution: 'Пассивный залог в Past Simple (ед. ч.): was built.' },
+        { id: 'ephys_1_1', subjectId: 'ege_phys', num: 1, part: 1, type: 'input', pts: 1, question: 'Тело движется прямолинейно с постоянным ускорением 2 м/с². Начальная скорость равна 3 м/с. Какой путь (в метрах) пройдёт тело за 4 секунды?', answer: '28', solution: 'S = v₀t + at²/2 = 3 · 4 + 2 · 16 / 2 = 12 + 16 = 28 м.' },
+        { id: 'echem_1_1', subjectId: 'ege_chem', num: 1, part: 1, type: 'input', pts: 1, question: 'Определите число неспаренных электронов в основном состоянии атома азота (N).', answer: '3', solution: 'Конфигурация азота 1s² 2s² 2p³ — на 2p-подуровне 3 неспаренных электрона.' },
+        { id: 'ebio_4_1', subjectId: 'ege_bio', num: 4, part: 1, type: 'input', pts: 1, question: 'Сколько типов гамет образует дигетерозиготный организм AaBb при независимом наследовании генов?', answer: '4', solution: 'По формуле 2ⁿ = 2² = 4 типа гамет (AB, Ab, aB, ab).' },
+        { id: 'ehist_1_1', subjectId: 'ege_hist', num: 1, part: 1, type: 'input', pts: 1, question: 'В каком году произошла Куликовская битва?', answer: '1380', solution: 'Куликовская битва состоялась 8 сентября 1380 года.' },
+        { id: 'esoc_1_1', subjectId: 'ege_soc', num: 1, part: 1, type: 'choice', pts: 1, question: 'Что из перечисленного относится к факторам производства в рыночной экономике?', options: ['1) Труд, земля, капитал, предпринимательские способности, информация', '2) Налоги, пошлины, акцизы', '3) Инфляция и безработица'], answer: '1', solution: 'В экономической теории выделяют 5 основных факторов производства (вариант 1).' },
+
+        // ОГЭ Математика
+        { id: 'omath_6_1', subjectId: 'oge_math', num: 6, part: 1, type: 'input', pts: 1, question: 'Найдите значение выражения: (3/4 + 7/12) · 1,5.', answer: '2', solution: '(9/12 + 7/12) · 3/2 = (16/12) · (3/2) = (4/3) · (3/2) = 2.' },
+        { id: 'omath_7_1', subjectId: 'oge_math', num: 7, part: 1, type: 'choice', pts: 1, question: 'На координатной прямой число a расположено между числами −2 и −1. Какое из утверждений верно?', options: ['1) a + 1 > 0', '2) −a < 0', '3) a + 2 > 0', '4) 1 − a < 0'], answer: '3', solution: 'При a = −1,4: a + 2 = 0,6 > 0 (вариант 3).' },
+        { id: 'omath_8_1', subjectId: 'oge_math', num: 8, part: 1, type: 'input', pts: 1, question: 'Найдите значение выражения √(16 · a⁴ · b²) при a = 3 и b = 5.', answer: '180', solution: '4 · a² · |b| = 4 · 9 · 5 = 180.' },
+        { id: 'omath_9_1', subjectId: 'oge_math', num: 9, part: 1, type: 'input', pts: 1, question: 'Решите уравнение: x² − 7x + 12 = 0. Если корней несколько, запишите меньший из них.', answer: '3', solution: 'Корни 3 и 4. Меньший корень равен 3.' },
+        { id: 'omath_10_1', subjectId: 'oge_math', num: 10, part: 1, type: 'input', pts: 1, question: 'В фирме такси свободно 20 машин: 9 чёрных, 4 жёлтых и 7 зелёных. Найдите вероятность того, что приедет жёлтое такси.', answer: '0,2', solution: 'P = 4 / 20 = 0,2.' },
+        { id: 'omath_11_1', subjectId: 'oge_math', num: 11, part: 1, type: 'choice', pts: 1, question: 'График функции y = kx + b проходит через точки (0; 4) и (2; 0). Какая формула задаёт эту функцию?', options: ['1) y = 2x + 4', '2) y = −2x + 4', '3) y = −0,5x + 4'], answer: '2', solution: 'b = 4, 2k + 4 = 0 ⇒ k = −2. Формула y = −2x + 4.' },
+        { id: 'omath_12_1', subjectId: 'oge_math', num: 12, part: 1, type: 'input', pts: 1, question: 'Центростремительное ускорение вычисляется по формуле a = ω²R. Найдите R, если ω = 4 с⁻¹ и a = 48 м/с².', answer: '3', solution: 'R = 48 / 16 = 3.' },
+        { id: 'omath_14_1', subjectId: 'oge_math', num: 14, part: 1, type: 'input', pts: 1, question: 'В амфитеатре в первом ряду 18 мест, а в каждом следующем на 3 места больше. Сколько мест в 6-м ряду?', answer: '33', solution: 'a₆ = 18 + 5 · 3 = 33.' },
+        { id: 'omath_15_1', subjectId: 'oge_math', num: 15, part: 1, type: 'input', pts: 1, question: 'В треугольнике ABC угол C = 90°, BC = 6, AB = 10. Найдите cos B.', answer: '0,6', solution: 'cos B = BC / AB = 6 / 10 = 0,6.' },
+        { id: 'omath_17_1', subjectId: 'oge_math', num: 17, part: 1, type: 'input', pts: 1, question: 'Основания трапеции равны 7 и 13, высота равна 5. Найдите площадь трапеции.', answer: '50', solution: 'S = ((7 + 13) / 2) · 5 = 50.' },
+        { id: 'omath_19_1', subjectId: 'oge_math', num: 19, part: 1, type: 'input', pts: 1, question: 'Какие утверждения верны (запишите цифры без пробелов)?\n1) Диагонали ромба перпендикулярны.\n2) Сумма углов треугольника равна 360°.\n3) Через точку вне прямой можно провести параллельную ей прямую.', answer: '13', solution: 'Верны утверждения 1 и 3. Ответ: 13.' },
+        { id: 'omath_20_1', subjectId: 'oge_math', num: 20, part: 2, type: 'text', pts: 2, question: 'Решите систему уравнений:\n{ x² + y = 10\n{ x + y = 4', answer: '(-2; 6), (3; 1)', solution: 'Вычтем второе из первого: x² − x − 6 = 0 ⇒ x₁ = 3, x₂ = −2. Пары: (3; 1) и (−2; 6).' },
+        { id: 'omath_21_1', subjectId: 'oge_math', num: 21, part: 2, type: 'text', pts: 2, question: 'Первый рабочий за час делает на 5 деталей больше, чем второй, и выполняет заказ на 200 деталей на 2 часа быстрее. Сколько деталей в час делает второй рабочий?', answer: '20', solution: '200/x − 200/(x + 5) = 2 ⇒ x = 20.' },
+
+        // ОГЭ Русский, Информатика, Английский, Физика, Химия, Биология, История, Обществознание
+        { id: 'orus_2_1', subjectId: 'oge_rus', num: 2, part: 1, type: 'input', pts: 1, question: 'Укажите количество грамматических основ в предложении: «Солнце уже спряталось за лес, и на землю опустились сумерки.»', answer: '2', solution: '1-я основа: солнце спряталось; 2-я основа: опустились сумерки. Ответ: 2.' },
+        { id: 'oinf_1_1', subjectId: 'oge_inf', num: 1, part: 1, type: 'input', pts: 1, question: 'В кодировке UTF-32 каждый символ кодируется 32 битами. Определите информационный объём слова «ИНФОРМАТИКА» в байтах.', answer: '44', solution: 'В слове 11 букв. 11 · 4 байта = 44 байта.' },
+        { id: 'oeng_20_1', subjectId: 'oge_eng', num: 20, part: 1, type: 'input', pts: 1, question: 'Преобразуйте слово CHILD: "There were many _______ (CHILD) in the park yesterday."', answer: 'children', solution: 'Множественное число исключение: children.' },
+        { id: 'ophys_5_1', subjectId: 'oge_phys', num: 5, part: 1, type: 'input', pts: 1, question: 'Автомобиль проехал 120 км за 2 часа. Чему равна его средняя скорость в км/ч?', answer: '60', solution: 'v = S / t = 120 / 2 = 60 км/ч.' },
+        { id: 'ochem_1_1', subjectId: 'oge_chem', num: 1, part: 1, type: 'input', pts: 1, question: 'Чему равна высшая валентность серы (S)?', answer: '6', solution: 'Сера находится в VI группе главной подгруппы, высшая валентность равна 6.' },
+        { id: 'obio_1_1', subjectId: 'oge_bio', num: 1, part: 1, type: 'input', pts: 1, question: 'Какой органоид клетки называют «энергетической станцией», где синтезируется АТФ?', answer: 'митохондрия', solution: 'Синтез АТФ происходит в митохондриях.' },
+        { id: 'ohist_1_1', subjectId: 'oge_hist', num: 1, part: 1, type: 'input', pts: 1, question: 'В каком году произошло Крещение Руси князем Владимиром?', answer: '988', solution: 'Крещение Руси состоялось в 988 году.' },
+        { id: 'osoc_1_1', subjectId: 'oge_soc', num: 1, part: 1, type: 'choice', pts: 1, question: 'Что относится к биологическим потребностям человека?', options: ['1) Потребность в пище, воде и сне', '2) Потребность в общении', '3) Потребность в самореализации'], answer: '1', solution: 'Пища, вода и сон — базовые биологические потребности (вариант 1).' }
+      ];
+
+      // Навигационное состояние внутри модуля
+      let mainMode = 'catalog'; // 'catalog' | 'variants' | 'constructor' | 'solving'
+      let selectedSubjectId = null; // null = сетка предметов ЕГЭ/ОГЭ, иначе id предмета
+      let topicSearchQuery = '';
+      let expandedTopicNum = null;
+      let inlineAnswers = {}; // taskId -> { val, checked, isCorrect, showSol }
+
+      // Конструктор вариантов
+      let constructorSubjectId = 'ege_math_prof';
+      let constructorCounts = {}; // num -> count
+
+      // Активный пробник / решаемый вариант
+      let currentSession = null; // { title, subjectId, tasks, answers, secLeft, timerId, result }
+
+      function esc(s) {
+        return String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function normAns(s) {
+        return String(s ?? '').trim().toLowerCase().replace(/\s+/g, '').replace(/,/g, '.');
+      }
+
+      function getAllTasks() {
+        let custom = [];
+        try { custom = JSON.parse(localStorage.getItem(CUSTOM_TASKS_KEY) || '[]'); } catch (_) {}
+        return [...custom, ...INITIAL_TASKS];
+      }
+
+      function getSavedVariants() {
+        try { return JSON.parse(localStorage.getItem(SAVED_VARIANTS_KEY) || '[]'); } catch (_) {}
+        return [];
+      }
+
+      function saveVariantToStorage(variantObj) {
+        const list = getSavedVariants();
+        list.unshift(variantObj);
+        localStorage.setItem(SAVED_VARIANTS_KEY, JSON.stringify(list));
+      }
+
+      function getAttempts() {
+        try { return JSON.parse(localStorage.getItem(ATTEMPTS_KEY) || '[]'); } catch (_) {}
+        return [];
+      }
+
+      function saveAttempts(list) {
+        localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(list));
+      }
+
+      function calculateScoreSummary(subjectId, primary, maxPrimary) {
+        const subj = SUBJECTS.find((s) => s.id === subjectId);
+        if (subj && subj.group === 'ОГЭ') {
+          const pct = maxPrimary > 0 ? primary / maxPrimary : 0;
+          if (pct >= 0.8) return { label: 'Оценка 5 (Отлично)', color: '#6ee7b7' };
+          if (pct >= 0.55) return { label: 'Оценка 4 (Хорошо)', color: '#93c5fd' };
+          if (pct >= 0.3) return { label: 'Оценка 3 (Удовл.)', color: '#fcd34d' };
+          return { label: 'Оценка 2 (Ниже порога)', color: '#fca5a5' };
+        }
+        const pct100 = maxPrimary > 0 ? Math.round((primary / maxPrimary) * 100) : 0;
+        return { label: `${pct100} из 100 тестовых баллов`, color: pct100 >= 75 ? '#6ee7b7' : (pct100 >= 45 ? '#93c5fd' : '#fcd34d') };
+      }
+
+      // Запуск решения пробника / варианта
+      function startSolvingVariant(title, subjectId, tasksList) {
+        if (!tasksList || tasksList.length === 0) {
+          if (typeof showToast === 'function') showToast('Выберите хотя бы 1 задание для варианта!');
+          return;
+        }
+        if (currentSession?.timerId) clearInterval(currentSession.timerId);
+
+        currentSession = {
+          id: 'att_' + Date.now(),
+          title,
+          subjectId,
+          tasks: tasksList,
+          answers: {},
+          secLeft: Math.max(15 * 60, tasksList.length * 8 * 60),
+          timerId: null,
+          result: null
+        };
+
+        currentSession.timerId = setInterval(() => {
+          if (!currentSession || currentSession.result) return;
+          if (currentSession.secLeft > 0) {
+            currentSession.secLeft--;
+            const el = document.getElementById('repSessionClockVal');
+            if (el) {
+              const h = Math.floor(currentSession.secLeft / 3600);
+              const m = String(Math.floor((currentSession.secLeft % 3600) / 60)).padStart(2, '0');
+              const s = String(currentSession.secLeft % 60).padStart(2, '0');
+              el.textContent = `${h}:${m}:${s}`;
+            }
+          }
+        }, 1000);
+
+        mainMode = 'solving';
+        renderModule();
+      }
+
+      // Завершение пробника и подсчёт баллов
+      function finishSolvingVariant() {
+        if (!currentSession) return;
+        if (currentSession.timerId) {
+          clearInterval(currentSession.timerId);
+          currentSession.timerId = null;
+        }
+
+        let part1Pts = 0, part1Max = 0, part2Max = 0;
+
+        const breakdown = currentSession.tasks.map((t) => {
+          const userVal = currentSession.answers[t.id] || '';
+          if (t.part === 1) {
+            part1Max += t.pts;
+            const ok = userVal.trim() !== '' && normAns(userVal) === normAns(t.answer);
+            if (ok) part1Pts += t.pts;
+            return {
+              num: t.num, part: 1, question: t.question, userVal,
+              correctAnswer: t.answer, solution: t.solution,
+              isCorrect: ok, awarded: ok ? t.pts : 0, maxPts: t.pts
+            };
+          } else {
+            part2Max += t.pts;
+            return {
+              num: t.num, part: 2, question: t.question, userVal,
+              correctAnswer: t.answer, solution: t.solution,
+              isCorrect: null, awarded: 0, maxPts: t.pts, checkedByTutor: false
+            };
+          }
+        });
+
+        // Синхронизируем с картой пробелов
+        try {
+          const hm = JSON.parse(localStorage.getItem(HEATMAP_KEY) || '{}');
+          if (!hm.default) hm.default = {};
+          breakdown.forEach((b) => {
+            if (b.part === 1 && b.num >= 1 && b.num <= 19) {
+              hm.default[b.num] = b.isCorrect ? 1 : 3;
+            }
+          });
+          localStorage.setItem(HEATMAP_KEY, JSON.stringify(hm));
+        } catch (_) {}
+
+        const attempt = {
+          id: currentSession.id,
+          date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+          title: currentSession.title,
+          subjectId: currentSession.subjectId,
+          part1Pts, part1Max,
+          part2Pts: 0, part2Max,
+          breakdown
+        };
+
+        currentSession.result = attempt;
+        const allAtt = getAttempts();
+        allAtt.unshift(attempt);
+        saveAttempts(allAtt);
+
+        if (typeof showToast === 'function') {
+          showToast(`Пробник завершён! Часть 1: ${part1Pts} из ${part1Max} б.`);
+        }
+        renderModule();
+      }
+
+      // Модальное окно добавления одной задачи или массового импорта JSON
+      function openAddOrImportModal(isBulkImport) {
+        const old = document.getElementById('repBankModalBox');
+        if (old) old.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'repBankModalBox';
+        modal.style.cssText = 'position:fixed; inset:0; z-index:999999; background:rgba(6,9,17,0.84); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:16px; font-family:Inter,system-ui,sans-serif;';
+
+        if (!isBulkImport) {
+          modal.innerHTML = `
+            <div style="width:100%; max-width:480px; border-radius:22px; background:#13192b; border:1px solid rgba(129,140,248,0.45); padding:22px; color:#f8fafc;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div style="font-size:16px; font-weight:800;">➕ Добавить задачу в каталог</div>
+                <button type="button" id="repCloseBankModal" style="width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.08); color:#94a3b8; cursor:pointer;">✕</button>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <select id="repAddSubjSel" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:9px 11px; font-size:13px; color:#fff;">
+                  ${SUBJECTS.map((s) => `<option value="${s.id}" ${s.id === (selectedSubjectId || 'ege_math_prof') ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}
+                </select>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <input type="number" id="repAddNumInp" value="1" min="1" max="38" placeholder="Номер задания (№)" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:9px 11px; font-size:13px; color:#fff;">
+                  <select id="repAddPartSel" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:9px 11px; font-size:13px; color:#fff;">
+                    <option value="1">Часть 1 (Автопроверка)</option>
+                    <option value="2">Часть 2 (Репетитор)</option>
+                  </select>
+                </div>
+                <textarea id="repAddQInp" rows="3" placeholder="Условие задачи..." style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:9px 11px; font-size:13px; color:#fff;"></textarea>
+                <input type="text" id="repAddAnsInp" placeholder="Правильный ответ (для 1-й части)" style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:9px 11px; font-size:13px; color:#fff;">
+                <textarea id="repAddSolInp" rows="2" placeholder="Пояснение / разбор решения..." style="background:#182036; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:9px 11px; font-size:12.5px; color:#fff;"></textarea>
+                <button type="button" id="repSubmitNewTaskBtn" style="padding:11px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:13.5px; font-weight:800; cursor:pointer;">Сохранить задачу</button>
+              </div>
+            </div>
+          `;
+        } else {
+          const exampleJson = JSON.stringify([
+            { subjectId: 'ege_math_prof', num: 1, part: 1, type: 'input', pts: 1, question: 'Катеты прямоугольного треугольника равны 6 и 8. Найдите гипотенузу.', answer: '10', solution: '√(6² + 8²) = 10' }
+          ], null, 2);
+
+          modal.innerHTML = `
+            <div style="width:100%; max-width:540px; border-radius:22px; background:#13192b; border:1px solid rgba(129,140,248,0.45); padding:22px; color:#f8fafc;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="font-size:16px; font-weight:800;">📥 Массовый импорт задач (JSON)</div>
+                <button type="button" id="repCloseBankModal" style="width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.08); color:#94a3b8; cursor:pointer;">✕</button>
+              </div>
+              <div style="font-size:12px; color:#94a3b8; margin-bottom:10px;">Вставьте JSON-массив задач — можно добавить сразу 50 или 100 заданий за один клик:</div>
+              <textarea id="repBulkJsonArea" rows="8" style="width:100%; box-sizing:border-box; background:#0e1322; border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:10px; font-family:monospace; font-size:12px; color:#a5b4fc;">${esc(exampleJson)}</textarea>
+              <button type="button" id="repSubmitBulkJsonBtn" style="margin-top:10px; width:100%; padding:11px; border-radius:12px; background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-size:13.5px; font-weight:800; cursor:pointer;">Импортировать задачи в банк</button>
+            </div>
+          `;
+        }
+
+        document.body.appendChild(modal);
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        document.getElementById('repCloseBankModal').onclick = () => modal.remove();
+
+        if (!isBulkImport) {
+          document.getElementById('repSubmitNewTaskBtn').onclick = () => {
+            const subjectId = document.getElementById('repAddSubjSel').value;
+            const num = Math.max(1, Number(document.getElementById('repAddNumInp').value) || 1);
+            const part = Number(document.getElementById('repAddPartSel').value);
+            const question = document.getElementById('repAddQInp').value.trim();
+            const answer = document.getElementById('repAddAnsInp').value.trim();
+            const solution = document.getElementById('repAddSolInp').value.trim() || 'Решение проверено преподавателем.';
+            if (!question) return;
+
+            let custom = [];
+            try { custom = JSON.parse(localStorage.getItem(CUSTOM_TASKS_KEY) || '[]'); } catch (_) {}
+            custom.unshift({
+              id: 'ct_' + Date.now(),
+              subjectId, num, part,
+              type: part === 1 ? 'input' : 'text',
+              pts: part === 1 ? 1 : 2,
+              question, answer, solution
+            });
+            localStorage.setItem(CUSTOM_TASKS_KEY, JSON.stringify(custom));
+            modal.remove();
+            if (typeof showToast === 'function') showToast('Задача добавлена в каталог!');
+            renderModule();
+          };
+        } else {
+          document.getElementById('repSubmitBulkJsonBtn').onclick = () => {
+            try {
+              const arr = JSON.parse(document.getElementById('repBulkJsonArea').value);
+              if (!Array.isArray(arr)) throw new Error('Нужен массив [...]');
+              let custom = [];
+              try { custom = JSON.parse(localStorage.getItem(CUSTOM_TASKS_KEY) || '[]'); } catch (_) {}
+              arr.forEach((item, idx) => {
+                if (!item.question || !item.subjectId) return;
+                custom.unshift({
+                  id: 'bulk_' + Date.now() + '_' + idx,
+                  subjectId: item.subjectId,
+                  num: Number(item.num) || 1,
+                  part: Number(item.part) || 1,
+                  type: item.type || (Number(item.part) === 2 ? 'text' : 'input'),
+                  pts: Number(item.pts) || (Number(item.part) === 2 ? 2 : 1),
+                  question: item.question,
+                  answer: item.answer || '',
+                  solution: item.solution || ''
+                });
+              });
+              localStorage.setItem(CUSTOM_TASKS_KEY, JSON.stringify(custom));
+              modal.remove();
+              if (typeof showToast === 'function') showToast(`Импортировано задач: ${arr.length}`);
+              renderModule();
+            } catch (err) {
+              alert('Ошибка формата JSON: ' + err.message);
+            }
+          };
+        }
+      }
+
+      // Главный рендер интерфейса (в стиле скриншотов пользователя)
+      function renderModule() {
+        const tabContainer = document.getElementById('tutorTab-tests') || document.getElementById('tutorTab-oge');
+        if (!tabContainer) return;
+
+        let root = document.getElementById('repSchoolkovoStyleBankRoot');
+        if (!root) {
+          root = document.createElement('div');
+          root.id = 'repSchoolkovoStyleBankRoot';
+          root.style.cssText = 'font-family:Inter,system-ui,sans-serif; color:#f8fafc; display:flex; flex-direction:column; gap:20px; padding-bottom:32px;';
+          tabContainer.appendChild(root);
+        }
+
+        const allTasks = getAllTasks();
+
+        // Верхняя панель с 3 пилюлями по центру (как на 1-м скриншоте) + кнопки пополнения базы
+        const topNavBar = `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <div style="width:180px;" class="hidden md:block"></div>
+
+            <div style="display:inline-flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:6px; border-radius:999px; background:#121829; border:1px solid rgba(255,255,255,0.08); margin:0 auto;">
+              <button type="button" data-mode="catalog" class="rep-top-pill" style="padding:9px 20px; border-radius:999px; font-size:13.5px; font-weight:800; cursor:pointer; transition:all 0.18s ease; background:${mainMode === 'catalog' ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : 'transparent'}; color:${mainMode === 'catalog' ? '#ffffff' : '#cbd5e1'};">
+                Каталог задач
+              </button>
+              <button type="button" data-mode="variants" class="rep-top-pill" style="padding:9px 20px; border-radius:999px; font-size:13.5px; font-weight:800; cursor:pointer; transition:all 0.18s ease; background:${mainMode === 'variants' ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : 'transparent'}; color:${mainMode === 'variants' ? '#ffffff' : '#cbd5e1'};">
+                Каталог вариантов
+              </button>
+              <button type="button" data-mode="constructor" class="rep-top-pill" style="padding:9px 20px; border-radius:999px; font-size:13.5px; font-weight:800; cursor:pointer; transition:all 0.18s ease; background:${mainMode === 'constructor' ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : 'transparent'}; color:${mainMode === 'constructor' ? '#ffffff' : '#cbd5e1'};">
+                Конструктор вариантов
+              </button>
+            </div>
+
+            <div style="display:flex; gap:6px; margin-left:auto;">
+              <button type="button" id="repBtnAddOneTask" style="padding:8px 12px; border-radius:11px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; font-weight:800; cursor:pointer;">+ Задача</button>
+              <button type="button" id="repBtnBulkJson" style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.35); color:#c7d2fe; font-size:12px; font-weight:800; cursor:pointer;">📥 JSON</button>
+            </div>
+          </div>
+        `;
+
+        // ================= РЕЖИМ 1: КАТАЛОГ ЗАДАЧ =================
+        if (mainMode === 'catalog') {
+          if (!selectedSubjectId) {
+            // Экран 1: Сетка предметов ЕГЭ и ОГЭ (как на 1-м и 3-м скриншотах)
+            const egeList = SUBJECTS.filter((s) => s.group === 'ЕГЭ');
+            const ogeList = SUBJECTS.filter((s) => s.group === 'ОГЭ');
+
+            const renderSubjectCard = (s) => {
+              const cnt = allTasks.filter((t) => t.subjectId === s.id).length;
+              const isOge = s.group === 'ОГЭ';
+              return `
+                <button type="button" class="rep-subj-card rep-pro-card" data-sid="${s.id}" style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-radius:18px; background:#141b30; border:1px solid rgba(255,255,255,0.08); text-align:left; cursor:pointer; transition:all 0.18s ease;">
+                  <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                    <span style="padding:4px 10px; border-radius:8px; background:${isOge ? '#0ea5e9' : '#3b82f6'}; color:#ffffff; font-size:11.5px; font-weight:900; flex-shrink:0;">
+                      ${s.group}
+                    </span>
+                    <span style="font-size:14.5px; font-weight:800; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                      ${esc(s.title)}
+                    </span>
+                  </div>
+                  <span style="font-size:11.5px; font-weight:700; color:#94a3b8; flex-shrink:0;">${cnt} зад.</span>
+                </button>
+              `;
+            };
+
+            root.innerHTML = topNavBar + `
+              <div style="display:flex; flex-direction:column; gap:26px;">
+                <div>
+                  <div style="text-align:center; font-size:22px; font-weight:900; color:#ffffff; margin-bottom:16px; letter-spacing:0.03em;">ЕГЭ</div>
+                  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px;">
+                    ${egeList.map(renderSubjectCard).join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <div style="text-align:center; font-size:22px; font-weight:900; color:#ffffff; margin-bottom:16px; letter-spacing:0.03em;">ОГЭ</div>
+                  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px;">
+                    ${ogeList.map(renderSubjectCard).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            // Экран 2: Внутри предмета — «Выберите тему:» + поиск + 2 колонки тем (как на 2-м скриншоте)
+            const subj = SUBJECTS.find((s) => s.id === selectedSubjectId) || SUBJECTS[0];
+            const subjTasks = allTasks.filter((t) => t.subjectId === subj.id);
+            const filteredTopics = subj.topics.filter((tp) => {
+              if (!topicSearchQuery) return true;
+              const q = topicSearchQuery.toLowerCase();
+              return `№${tp.num} ${tp.title}`.toLowerCase().includes(q);
+            });
+
+            root.innerHTML = topNavBar + `
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                  <button type="button" id="repBackToSubjectsBtn" style="padding:8px 14px; border-radius:11px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">
+                    ← Все предметы
+                  </button>
+                  <div style="font-size:20px; font-weight:900; color:#ffffff; text-align:center;">Выберите тему: <span style="color:#818cf8;">${esc(subj.title)}</span></div>
+                  <button type="button" id="repQuickStartSubjProbnik" style="padding:8px 14px; border-radius:11px; background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-size:12.5px; font-weight:800; cursor:pointer;">
+                    ▶ Пробник по предмету (${subjTasks.length})
+                  </button>
+                </div>
+
+                <!-- Поле «Найти тему...» как на 2-м скриншоте -->
+                <div style="max-width:440px; width:100%; position:relative;">
+                  <input type="text" id="repTopicSearchInput" value="${esc(topicSearchQuery)}" placeholder="🔍 Найти тему или номер (например: Векторы или №6)..." style="width:100%; box-sizing:border-box; padding:12px 16px; border-radius:14px; background:#141b30; border:1px solid rgba(255,255,255,0.12); color:#ffffff; font-size:13.5px; outline:none;">
+                </div>
+
+                <!-- Двухколоночная сетка тем №1, №2... -->
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:12px;">
+                  ${filteredTopics.map((tp) => {
+                    const isOpen = expandedTopicNum === tp.num;
+                    const countForNum = subjTasks.filter((t) => t.num === tp.num).length;
+                    return `
+                      <button type="button" class="rep-topic-pill-btn" data-tnum="${tp.num}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:15px 18px; border-radius:15px; background:${isOpen ? 'rgba(99,102,241,0.22)' : '#141b30'}; border:1px solid ${isOpen ? 'rgba(129,140,248,0.55)' : 'rgba(255,255,255,0.08)'}; text-align:left; cursor:pointer; transition:all 0.16s ease;">
+                        <span style="font-size:14px; font-weight:800; color:${isOpen ? '#60a5fa' : '#f8fafc'};">
+                          №${tp.num}. ${esc(tp.title)}
+                        </span>
+                        <span style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                          <span style="font-size:11.5px; color:#94a3b8;">${countForNum} зад.</span>
+                          <span style="color:${isOpen ? '#60a5fa' : '#94a3b8'}; font-size:12px;">${isOpen ? '▲' : '▼'}</span>
+                        </span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+
+                <!-- Раскрытый список задач выбранной темы -->
+                ${expandedTopicNum !== null ? (() => {
+                  const topicObj = subj.topics.find((x) => x.num === expandedTopicNum);
+                  const tasksOfNum = subjTasks.filter((t) => t.num === expandedTopicNum);
+                  return `
+                    <div style="margin-top:6px; padding:20px; border-radius:20px; background:#121829; border:1px solid rgba(99,102,241,0.35); display:flex; flex-direction:column; gap:14px;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <div style="font-size:16px; font-weight:900; color:#60a5fa;">
+                          Задания: №${expandedTopicNum}. ${esc(topicObj?.title || '')}
+                        </div>
+                        <span style="font-size:12px; color:#94a3b8;">${topicObj?.part === 1 ? 'Часть 1 • Автопроверка ответа' : 'Часть 2 • Развёрнутый ответ'}</span>
+                      </div>
+
+                      ${tasksOfNum.length === 0 ? `
+                        <div style="padding:14px; border-radius:12px; background:rgba(255,255,255,0.03); color:#94a3b8; font-size:13px;">
+                          Для этого номера пока нет задач в базе. Нажмите <strong>«+ Задача»</strong> в правом верхнем углу, чтобы добавить задание.
+                        </div>
+                      ` : tasksOfNum.map((t, idx) => {
+                        const st = inlineAnswers[t.id] || {};
+                        return `
+                          <div style="padding:16px 18px; border-radius:16px; background:#182036; border:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:10px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                              <span style="font-size:12px; font-weight:800; color:#a5b4fc;">Задача #${idx + 1} (№${t.num})</span>
+                              <button type="button" class="rep-add-to-constr-btn" data-subj="${subj.id}" data-num="${t.num}" style="padding:5px 11px; border-radius:8px; background:rgba(99,102,241,0.22); border:1px solid rgba(99,102,241,0.4); color:#c7d2fe; font-size:11.5px; font-weight:700; cursor:pointer;">
+                                + Добавить №${t.num} в конструктор варианта
+                              </button>
+                            </div>
+                            <div style="font-size:14px; line-height:1.55; color:#f1f5f9; white-space:pre-wrap;">${esc(t.question)}</div>
+
+                            ${t.part === 1 ? `
+                              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                                ${t.type === 'choice' && Array.isArray(t.options) ? `
+                                  <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                                    ${t.options.map((opt, oi) => {
+                                      const val = String(oi + 1);
+                                      return `<button type="button" class="rep-cat-choice" data-tid="${t.id}" data-val="${val}" style="padding:7px 12px; border-radius:10px; background:${st.val === val ? 'rgba(99,102,241,0.32)' : '#121829'}; border:1px solid ${st.val === val ? '#818cf8' : 'rgba(255,255,255,0.1)'}; color:#fff; font-size:12.5px; cursor:pointer;">${esc(opt)}</button>`;
+                                    }).join('')}
+                                  </div>
+                                ` : `
+                                  <input type="text" class="rep-cat-inp" data-tid="${t.id}" value="${esc(st.val || '')}" placeholder="Ваш ответ..." style="background:#121829; border:1px solid rgba(255,255,255,0.14); border-radius:10px; padding:7px 12px; font-size:13px; color:#fff; outline:none; width:170px;">
+                                  <button type="button" class="rep-cat-check" data-tid="${t.id}" style="padding:7px 14px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12.5px; font-weight:800; cursor:pointer;">Проверить</button>
+                                `}
+                                <button type="button" class="rep-cat-sol" data-tid="${t.id}" style="padding:7px 11px; border-radius:10px; background:rgba(255,255,255,0.06); color:#94a3b8; font-size:12px; cursor:pointer;">
+                                  ${st.showSol ? 'Скрыть решение' : '💡 Решение'}
+                                </button>
+                                ${st.checked ? `
+                                  <span style="padding:5px 10px; border-radius:8px; font-size:12px; font-weight:800; background:${st.isCorrect ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}; color:${st.isCorrect ? '#6ee7b7' : '#fca5a5'};">
+                                    ${st.isCorrect ? '✅ Верно!' : `❌ Ошибка (ответ: ${esc(t.answer)})`}
+                                  </span>
+                                ` : ''}
+                              </div>
+                            ` : `
+                              <div>
+                                <button type="button" class="rep-cat-sol" data-tid="${t.id}" style="padding:7px 12px; border-radius:10px; background:rgba(245,158,11,0.18); border:1px solid rgba(245,158,11,0.35); color:#fcd34d; font-size:12px; font-weight:700; cursor:pointer;">
+                                  ${st.showSol ? 'Скрыть критерии' : '📋 Показать эталон и критерии (2-я часть)'}
+                                </button>
+                              </div>
+                            `}
+
+                            ${st.showSol ? `
+                              <div style="padding:11px 14px; border-radius:11px; background:#101524; border:1px solid rgba(99,102,241,0.25); font-size:12.5px; color:#cbd5e1; white-space:pre-wrap;">
+                                <strong style="color:#a5b4fc;">Разбор (Ответ: ${esc(t.answer)}):</strong>\n${esc(t.solution)}
+                              </div>
+                            ` : ''}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  `;
+                })() : ''}
+              </div>
+            `;
+          }
+        }
+
+        // ================= РЕЖИМ 2: КОНСТРУКТОР ВАРИАНТОВ =================
+        if (mainMode === 'constructor') {
+          const subj = SUBJECTS.find((s) => s.id === constructorSubjectId) || SUBJECTS[0];
+          const subjTasks = allTasks.filter((t) => t.subjectId === subj.id);
+          const totalSelectedCount = subj.topics.reduce((acc, tp) => acc + (constructorCounts[tp.num] || 0), 0);
+
+          root.innerHTML = topNavBar + `
+            <div style="padding:22px; border-radius:22px; background:#13192b; border:1px solid rgba(99,102,241,0.32); display:flex; flex-direction:column; gap:18px;">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                  <div style="font-size:19px; font-weight:900; color:#ffffff;">🛠️ Конструктор вариантов и пробников</div>
+                  <div style="font-size:12.5px; color:#94a3b8; margin-top:2px;">Выберите предмет и укажите количество задач для каждого номера задания</div>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                  <select id="repConstructorSubjSelect" style="background:#182036; border:1px solid rgba(129,140,248,0.45); border-radius:12px; padding:10px 14px; font-size:13.5px; font-weight:800; color:#ffffff; outline:none;">
+                    ${SUBJECTS.map((s) => `<option value="${s.id}" ${s.id === subj.id ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}
+                  </select>
+                  <button type="button" id="repConstructorFillAllOne" style="padding:10px 14px; border-radius:12px; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.38); color:#6ee7b7; font-size:12.5px; font-weight:800; cursor:pointer;">
+                    ⚡ По 1 задаче каждого номера (Полный пробник)
+                  </button>
+                  <button type="button" id="repConstructorResetBtn" style="padding:10px 12px; border-radius:12px; background:rgba(255,255,255,0.06); color:#94a3b8; font-size:12.5px; cursor:pointer;">
+                    Сбросить
+                  </button>
+                </div>
+              </div>
+
+              <!-- Таблица номеров с кнопками − / + -->
+              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:10px;">
+                ${subj.topics.map((tp) => {
+                  const avail = subjTasks.filter((t) => t.num === tp.num).length;
+                  const curCnt = constructorCounts[tp.num] || 0;
+                  return `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-radius:14px; background:#182036; border:1px solid ${curCnt > 0 ? 'rgba(129,140,248,0.5)' : 'rgba(255,255,255,0.07)'};">
+                      <div style="min-width:0;">
+                        <div style="font-size:13.5px; font-weight:800; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                          №${tp.num}. ${esc(tp.title)}
+                        </div>
+                        <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
+                          ${tp.part === 1 ? 'Часть 1 (Авто)' : 'Часть 2 (Репетитор)'} • В базе: ${avail} шт.
+                        </div>
+                      </div>
+
+                      <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                        <button type="button" class="rep-c-minus" data-num="${tp.num}" style="width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,0.08); color:#fff; font-size:16px; font-weight:800; cursor:pointer;">−</button>
+                        <span style="min-width:22px; text-align:center; font-size:14px; font-weight:900; color:${curCnt > 0 ? '#6ee7b7' : '#94a3b8'};">${curCnt}</span>
+                        <button type="button" class="rep-c-plus" data-num="${tp.num}" data-max="${Math.max(1, avail)}" style="width:30px; height:30px; border-radius:9px; background:rgba(99,102,241,0.28); border:1px solid rgba(129,140,248,0.45); color:#fff; font-size:16px; font-weight:800; cursor:pointer;">+</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Итоговая панель запуска или сохранения варианта -->
+              <div style="padding:16px 20px; border-radius:18px; background:#101524; border:1px solid rgba(129,140,248,0.35); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                <div style="font-size:14px; font-weight:800; color:#ffffff;">
+                  Выбрано заданий в вариант: <span style="color:#6ee7b7; font-size:17px;">${totalSelectedCount}</span>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                  <button type="button" id="repSaveConstructedVariantBtn" style="padding:10px 16px; border-radius:12px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); color:#e2e8f0; font-size:13px; font-weight:800; cursor:pointer;">
+                    💾 Сохранить в «Каталог вариантов»
+                  </button>
+                  <button type="button" id="repStartConstructedProbnikBtn" style="padding:10px 20px; border-radius:12px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; font-size:13.5px; font-weight:900; cursor:pointer; box-shadow:0 8px 22px rgba(99,102,241,0.35);">
+                    ▶ Решить пробник сейчас
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // ================= РЕЖИМ 3: КАТАЛОГ ВАРИАНТОВ И РЕЗУЛЬТАТЫ ПРОБНИКОВ =================
+        if (mainMode === 'variants') {
+          const savedVars = getSavedVariants();
+          const attempts = getAttempts();
+
+          root.innerHTML = topNavBar + `
+            <div style="display:flex; flex-direction:column; gap:20px;">
+              <!-- Готовые пробники по основным предметам -->
+              <div style="padding:20px; border-radius:20px; background:#13192b; border:1px solid rgba(255,255,255,0.08);">
+                <div style="font-size:16px; font-weight:900; color:#ffffff; margin-bottom:12px;">🔥 Готовые тренировочные пробники</div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px;">
+                  ${['ege_math_prof', 'oge_math', 'ege_rus', 'ege_inf', 'oge_inf', 'ege_phys'].map((sid) => {
+                    const s = SUBJECTS.find((x) => x.id === sid);
+                    const tList = allTasks.filter((t) => t.subjectId === sid);
+                    return `
+                      <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(99,102,241,0.25); display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+                        <div>
+                          <div style="font-size:14px; font-weight:800; color:#fff;">${esc(s.title)}</div>
+                          <div style="font-size:12px; color:#94a3b8; margin-top:3px;">Заданий: ${tList.length} • Автопроверка 1-й части</div>
+                        </div>
+                        <button type="button" class="rep-launch-preset-var" data-sid="${sid}" style="width:100%; padding:9px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12.5px; font-weight:800; cursor:pointer;">
+                          ▶ Решить пробник
+                        </button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- Собранные в конструкторе варианты (для учеников и репетитора) -->
+              <div style="padding:20px; border-radius:20px; background:#13192b; border:1px solid rgba(255,255,255,0.08);">
+                <div style="font-size:16px; font-weight:900; color:#ffffff; margin-bottom:12px;">🎒 Собранные варианты и ДЗ для учеников (${savedVars.length})</div>
+                ${savedVars.length === 0 ? `
+                  <div style="font-size:13px; color:#94a3b8;">Пока нет сохранённых вариантов. Соберите свой вариант во вкладке «Конструктор вариантов».</div>
+                ` : `
+                  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px;">
+                    ${savedVars.map((v, idx) => `
+                      <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(16,185,129,0.3); display:flex; flex-direction:column; gap:8px;">
+                        <div style="font-size:14px; font-weight:800; color:#fff;">${esc(v.title)}</div>
+                        <div style="font-size:12px; color:#94a3b8;">Заданий: ${v.tasks.length} • Создан: ${esc(v.createdAt)}</div>
+                        <div style="display:flex; gap:8px; margin-top:4px;">
+                          <button type="button" class="rep-solve-saved-var" data-vidx="${idx}" style="flex:1; padding:8px; border-radius:10px; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#fff; font-size:12px; font-weight:800; cursor:pointer;">▶ Решить</button>
+                          <button type="button" class="rep-share-saved-var" data-vidx="${idx}" style="padding:8px 12px; border-radius:10px; background:rgba(16,185,129,0.18); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; font-weight:700; cursor:pointer;">🔗 Ученику</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+
+              <!-- История завершённых пробников -->
+              <div style="padding:20px; border-radius:20px; background:#13192b; border:1px solid rgba(255,255,255,0.08);">
+                <div style="font-size:16px; font-weight:900; color:#ffffff; margin-bottom:12px;">📊 Завершённые пробники и проверка 2-й части (${attempts.length})</div>
+                ${attempts.length === 0 ? `
+                  <div style="font-size:13px; color:#94a3b8;">Здесь появятся баллы после нажатия «Завершить пробник».</div>
+                ` : `
+                  <div style="display:flex; flex-direction:column; gap:10px;">
+                    ${attempts.map((att, aidx) => {
+                      const tot = att.part1Pts + att.part2Pts;
+                      const max = att.part1Max + att.part2Max;
+                      const grade = calculateScoreSummary(att.subjectId, tot, max);
+                      return `
+                        <div style="padding:14px 18px; border-radius:15px; background:#182036; border:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                          <div>
+                            <div style="font-size:14px; font-weight:800; color:#fff;">${esc(att.title)} <span style="font-size:11.5px; color:#94a3b8; font-weight:500;">(${esc(att.date)})</span></div>
+                            <div style="font-size:12.5px; color:#cbd5e1; margin-top:3px;">
+                              1-я часть: <strong style="color:#6ee7b7;">${att.part1Pts}/${att.part1Max}</strong> •
+                              2-я часть: <strong style="color:#fcd34d;">${att.part2Pts}/${att.part2Max}</strong> •
+                              Итого: <strong style="color:${grade.color};">${tot}/${max} б. (${grade.label})</strong>
+                            </div>
+                          </div>
+                          <button type="button" class="rep-open-att-detail" data-aidx="${aidx}" style="padding:8px 14px; border-radius:10px; background:rgba(99,102,241,0.22); border:1px solid rgba(99,102,241,0.4); color:#c7d2fe; font-size:12px; font-weight:800; cursor:pointer;">
+                            🔍 Разбор и оценка 2-й части
+                          </button>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          `;
+        }
+
+        // ================= РЕЖИМ 4: ПРОХОЖДЕНИЕ ПРОБНИКА И ЭКРАН БАЛЛОВ =================
+        if (mainMode === 'solving' && currentSession) {
+          if (!currentSession.result) {
+            const h = Math.floor(currentSession.secLeft / 3600);
+            const m = String(Math.floor((currentSession.secLeft % 3600) / 60)).padStart(2, '0');
+            const s = String(currentSession.secLeft % 60).padStart(2, '0');
+
+            root.innerHTML = topNavBar + `
+              <div style="position:sticky; top:10px; z-index:40; padding:14px 20px; border-radius:18px; background:#141b30; border:1px solid rgba(129,140,248,0.5); box-shadow:0 12px 32px rgba(0,0,0,0.55); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                  <div style="font-size:15.5px; font-weight:900; color:#fff;">${esc(currentSession.title)}</div>
+                  <div style="font-size:12px; color:#94a3b8;">Заданий: ${currentSession.tasks.length} • 1-я часть проверяется автоматически после завершения</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div style="padding:7px 13px; border-radius:10px; background:#182036; font-size:14px; font-weight:900; color:#a5b4fc; font-variant-numeric:tabular-nums;">
+                    ⏱️ <span id="repSessionClockVal">${h}:${m}:${s}</span>
+                  </div>
+                  <button type="button" id="repFinishCurrentProbnikBtn" style="padding:10px 18px; border-radius:12px; background:linear-gradient(135deg,#10b981,#059669); color:#ffffff; font-size:13px; font-weight:900; cursor:pointer; box-shadow:0 8px 20px rgba(16,185,129,0.35);">
+                    🏁 Завершить пробник
+                  </button>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:12px;">
+                ${currentSession.tasks.map((t, idx) => {
+                  const val = currentSession.answers[t.id] || '';
+                  return `
+                    <div style="padding:18px 20px; border-radius:18px; background:#13192b; border:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:10px;">
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="padding:3px 9px; border-radius:8px; background:rgba(99,102,241,0.22); color:#a5b4fc; font-size:12px; font-weight:800;">Задание ${idx + 1} (№${t.num})</span>
+                        <span style="font-size:11.5px; color:${t.part === 1 ? '#6ee7b7' : '#fcd34d'}; font-weight:700;">
+                          ${t.part === 1 ? 'Часть 1 • Автопроверка' : `Часть 2 • Проверка репетитором (до ${t.pts} б.)`}
+                        </span>
+                      </div>
+                      <div style="font-size:14px; line-height:1.55; color:#f1f5f9; white-space:pre-wrap;">${esc(t.question)}</div>
+                      ${t.part === 1 ? (
+                        t.type === 'choice' && Array.isArray(t.options) ? `
+                          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                            ${t.options.map((opt, oi) => {
+                              const optNum = String(oi + 1);
+                              return `<button type="button" class="rep-solv-choice" data-tid="${t.id}" data-val="${optNum}" style="padding:8px 14px; border-radius:11px; background:${val === optNum ? 'rgba(99,102,241,0.32)' : '#182036'}; border:1px solid ${val === optNum ? '#818cf8' : 'rgba(255,255,255,0.1)'}; color:#fff; font-size:13px; cursor:pointer;">${esc(opt)}</button>`;
+                            }).join('')}
+                          </div>
+                        ` : `
+                          <input type="text" class="rep-solv-inp" data-tid="${t.id}" value="${esc(val)}" placeholder="Введите ответ..." style="background:#182036; border:1px solid rgba(255,255,255,0.14); border-radius:11px; padding:9px 13px; font-size:13.5px; color:#fff; outline:none; max-width:260px;">
+                        `
+                      ) : `
+                        <textarea class="rep-solv-area" data-tid="${t.id}" rows="3" placeholder="Запишите развёрнутое решение для проверки репетитором..." style="background:#182036; border:1px solid rgba(245,158,11,0.32); border-radius:11px; padding:10px 13px; font-size:13px; color:#fff; outline:none;">${esc(val)}</textarea>
+                      `}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else {
+            // Экран итоговых баллов после нажатия «Завершить пробник»
+            const res = currentSession.result;
+            const tot = res.part1Pts + res.part2Pts;
+            const max = res.part1Max + res.part2Max;
+            const grade = calculateScoreSummary(res.subjectId, tot, max);
+
+            root.innerHTML = topNavBar + `
+              <div style="padding:24px; border-radius:22px; background:linear-gradient(145deg,#151d34,#101526); border:1px solid rgba(16,185,129,0.42); display:flex; flex-direction:column; gap:18px;">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+                  <div>
+                    <div style="font-size:12px; font-weight:800; color:#6ee7b7; text-transform:uppercase;">Пробник завершён</div>
+                    <div style="font-size:21px; font-weight:900; color:#fff; margin-top:2px;">${esc(res.title)}</div>
+                  </div>
+                  <button type="button" id="repBackFromResultBtn" style="padding:9px 15px; border-radius:11px; background:rgba(255,255,255,0.08); color:#e2e8f0; font-size:12.5px; font-weight:700; cursor:pointer;">← В каталог вариантов</button>
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px;">
+                  <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(16,185,129,0.32);">
+                    <div style="font-size:12px; color:#94a3b8;">1-я часть (Автопроверка)</div>
+                    <div style="font-size:26px; font-weight:900; color:#6ee7b7; margin-top:4px;">${res.part1Pts} <span style="font-size:15px; color:#94a3b8;">из ${res.part1Max}</span></div>
+                  </div>
+                  <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(245,158,11,0.32);">
+                    <div style="font-size:12px; color:#94a3b8;">2-я часть (Репетитор)</div>
+                    <div style="font-size:26px; font-weight:900; color:#fcd34d; margin-top:4px;">${res.part2Pts} <span style="font-size:15px; color:#94a3b8;">из ${res.part2Max}</span></div>
+                  </div>
+                  <div style="padding:16px; border-radius:16px; background:#182036; border:1px solid rgba(99,102,241,0.42);">
+                    <div style="font-size:12px; color:#94a3b8;">Итоговый результат</div>
+                    <div style="font-size:21px; font-weight:900; color:${grade.color}; margin-top:6px;">${tot} / ${max} б. (${grade.label})</div>
+                  </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                  ${res.breakdown.map((b, bidx) => {
+                    if (b.part === 1) {
+                      return `
+                        <div style="padding:14px 16px; border-radius:14px; background:#13192b; border:1px solid ${b.isCorrect ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'};">
+                          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px;">
+                            <div style="font-size:13.5px; font-weight:800; color:#fff;">${b.isCorrect ? '✅' : '❌'} Задание №${b.num}</div>
+                            <div style="font-size:12.5px; color:${b.isCorrect ? '#6ee7b7' : '#fca5a5'}; font-weight:700;">
+                              Ваш ответ: <strong>${esc(b.userVal || '—')}</strong> • Правильно: <strong>${esc(b.correctAnswer)}</strong>
+                            </div>
+                          </div>
+                          <div style="font-size:12.5px; color:#94a3b8; margin-top:6px; white-space:pre-wrap;">${esc(b.solution)}</div>
+                        </div>
+                      `;
+                    }
+                    return `
+                      <div style="padding:16px; border-radius:15px; background:#171d32; border:1px solid rgba(245,158,11,0.4);">
+                        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+                          <div style="font-size:13.5px; font-weight:800; color:#fcd34d;">📝 Часть 2 • №${b.num} (Оценка репетитора)</div>
+                          <div style="display:flex; gap:5px;">
+                            ${Array.from({ length: Math.min(b.maxPts, 4) + 1 }, (_, p) => `
+                              <button type="button" class="rep-tutor-score-p2" data-bidx="${bidx}" data-pts="${p}" style="padding:4px 10px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; background:${b.checkedByTutor && b.awarded === p ? '#10b981' : 'rgba(255,255,255,0.08)'}; color:${b.checkedByTutor && b.awarded === p ? '#052e16' : '#fff'};">${p} б.</button>
+                            `).join('')}
+                          </div>
+                        </div>
+                        <div style="margin-top:8px; padding:10px 12px; border-radius:10px; background:#101524; font-size:13px; color:#e2e8f0; white-space:pre-wrap;">
+                          <strong style="color:#94a3b8;">Ответ ученика:</strong> ${esc(b.userVal || '(не заполнено)')}
+                        </div>
+                        <div style="margin-top:6px; font-size:12px; color:#94a3b8; white-space:pre-wrap;">
+                          <strong style="color:#a5b4fc;">Эталон:</strong> ${esc(b.solution)}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        // --- ПРИВЯЗКА ВСЕХ СОБЫТИЙ ---
+        root.querySelectorAll('.rep-top-pill').forEach((btn) => {
+          btn.onclick = () => {
+            mainMode = btn.dataset.mode;
+            if (mainMode === 'catalog') selectedSubjectId = null;
+            renderModule();
+          };
+        });
+
+        const addOneBtn = document.getElementById('repBtnAddOneTask');
+        if (addOneBtn) addOneBtn.onclick = () => openAddOrImportModal(false);
+
+        const bulkBtn = document.getElementById('repBtnBulkJson');
+        if (bulkBtn) bulkBtn.onclick = () => openAddOrImportModal(true);
+
+        // Каталог предметов
+        root.querySelectorAll('.rep-subj-card').forEach((card) => {
+          card.onclick = () => {
+            selectedSubjectId = card.dataset.sid;
+            topicSearchQuery = '';
+            expandedTopicNum = null;
+            renderModule();
+          };
+        });
+
+        // Внутри предмета
+        const backBtn = document.getElementById('repBackToSubjectsBtn');
+        if (backBtn) backBtn.onclick = () => { selectedSubjectId = null; renderModule(); };
+
+        const quickSubjProb = document.getElementById('repQuickStartSubjProbnik');
+        if (quickSubjProb) {
+          quickSubjProb.onclick = () => {
+            const subj = SUBJECTS.find((s) => s.id === selectedSubjectId);
+            const tList = allTasks.filter((t) => t.subjectId === selectedSubjectId);
+            startSolvingVariant(`Пробник: ${subj?.title || ''}`, selectedSubjectId, tList);
+          };
+        }
+
+        const topicSearchInp = document.getElementById('repTopicSearchInput');
+        if (topicSearchInp) {
+          topicSearchInp.oninput = () => {
+            topicSearchQuery = topicSearchInp.value;
+            renderModule();
+            const again = document.getElementById('repTopicSearchInput');
+            if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+          };
+        }
+
+        root.querySelectorAll('.rep-topic-pill-btn').forEach((btn) => {
+          btn.onclick = () => {
+            const num = Number(btn.dataset.tnum);
+            expandedTopicNum = expandedTopicNum === num ? null : num;
+            renderModule();
+          };
+        });
+
+        root.querySelectorAll('.rep-add-to-constr-btn').forEach((btn) => {
+          btn.onclick = () => {
+            constructorSubjectId = btn.dataset.subj;
+            const num = Number(btn.dataset.num);
+            constructorCounts[num] = (constructorCounts[num] || 0) + 1;
+            mainMode = 'constructor';
+            renderModule();
+          };
+        });
+
+        root.querySelectorAll('.rep-cat-choice').forEach((btn) => {
+          btn.onclick = () => {
+            const t = allTasks.find((x) => x.id === btn.dataset.tid);
+            if (!t) return;
+            const val = btn.dataset.val;
+            inlineAnswers[t.id] = { val, checked: true, isCorrect: normAns(val) === normAns(t.answer), showSol: true };
+            renderModule();
+          };
+        });
+
+        root.querySelectorAll('.rep-cat-check').forEach((btn) => {
+          btn.onclick = () => {
+            const t = allTasks.find((x) => x.id === btn.dataset.tid);
+            const inp = root.querySelector(`.rep-cat-inp[data-tid="${t.id}"]`);
+            if (!t || !inp) return;
+            const val = inp.value;
+            inlineAnswers[t.id] = { val, checked: true, isCorrect: normAns(val) === normAns(t.answer), showSol: true };
+            renderModule();
+          };
+        });
+
+        root.querySelectorAll('.rep-cat-sol').forEach((btn) => {
+          btn.onclick = () => {
+            const id = btn.dataset.tid;
+            const cur = inlineAnswers[id] || {};
+            inlineAnswers[id] = { ...cur, showSol: !cur.showSol };
+            renderModule();
+          };
+        });
+
+        // Конструктор вариантов
+        const cSubjSel = document.getElementById('repConstructorSubjSelect');
+        if (cSubjSel) {
+          cSubjSel.onchange = () => {
+            constructorSubjectId = cSubjSel.value;
+            constructorCounts = {};
+            renderModule();
+          };
+        }
+
+        const cFillOne = document.getElementById('repConstructorFillAllOne');
+        if (cFillOne) {
+          cFillOne.onclick = () => {
+            const subj = SUBJECTS.find((s) => s.id === constructorSubjectId) || SUBJECTS[0];
+            subj.topics.forEach((tp) => {
+              const hasAny = allTasks.some((t) => t.subjectId === subj.id && t.num === tp.num);
+              constructorCounts[tp.num] = hasAny ? 1 : 0;
+            });
+            renderModule();
+          };
+        }
+
+        const cReset = document.getElementById('repConstructorResetBtn');
+        if (cReset) cReset.onclick = () => { constructorCounts = {}; renderModule(); };
+
+        root.querySelectorAll('.rep-c-minus').forEach((btn) => {
+          btn.onclick = () => {
+            const num = Number(btn.dataset.num);
+            constructorCounts[num] = Math.max(0, (constructorCounts[num] || 0) - 1);
+            renderModule();
+          };
+        });
+
+        root.querySelectorAll('.rep-c-plus').forEach((btn) => {
+          btn.onclick = () => {
+            const num = Number(btn.dataset.num);
+            const max = Number(btn.dataset.max) || 5;
+            constructorCounts[num] = Math.min(max, (constructorCounts[num] || 0) + 1);
+            renderModule();
+          };
+        });
+
+        function buildTasksFromConstructor() {
+          const subj = SUBJECTS.find((s) => s.id === constructorSubjectId) || SUBJECTS[0];
+          const subjTasks = allTasks.filter((t) => t.subjectId === subj.id);
+          const picked = [];
+          subj.topics.forEach((tp) => {
+            const need = constructorCounts[tp.num] || 0;
+            if (need <= 0) return;
+            const pool = subjTasks.filter((t) => t.num === tp.num).sort(() => Math.random() - 0.5);
+            for (let i = 0; i < need && i < pool.length; i++) {
+              picked.push(pool[i]);
+            }
+          });
+          return { subj, picked };
+        }
+
+        const startConstructedBtn = document.getElementById('repStartConstructedProbnikBtn');
+        if (startConstructedBtn) {
+          startConstructedBtn.onclick = () => {
+            const { subj, picked } = buildTasksFromConstructor();
+            startSolvingVariant(`Авторский пробник: ${subj.title}`, subj.id, picked);
+          };
+        }
+
+        const saveConstructedBtn = document.getElementById('repSaveConstructedVariantBtn');
+        if (saveConstructedBtn) {
+          saveConstructedBtn.onclick = () => {
+            const { subj, picked } = buildTasksFromConstructor();
+            if (picked.length === 0) {
+              if (typeof showToast === 'function') showToast('Выберите хотя бы 1 задание!');
+              return;
+            }
+            saveVariantToStorage({
+              id: 'var_' + Date.now(),
+              title: `Вариант (${subj.title})`,
+              subjectId: subj.id,
+              createdAt: new Date().toLocaleDateString('ru-RU'),
+              tasks: picked
+            });
+            mainMode = 'variants';
+            if (typeof showToast === 'function') showToast('Вариант сохранён в Каталог вариантов!');
+            renderModule();
+          };
+        }
+
+        // Каталог вариантов
+        root.querySelectorAll('.rep-launch-preset-var').forEach((btn) => {
+          btn.onclick = () => {
+            const sid = btn.dataset.sid;
+            const s = SUBJECTS.find((x) => x.id === sid);
+            const tList = allTasks.filter((t) => t.subjectId === sid);
+            startSolvingVariant(`Пробник: ${s?.title || ''}`, sid, tList);
+          };
+        });
+
+        root.querySelectorAll('.rep-solve-saved-var').forEach((btn) => {
+          btn.onclick = () => {
+            const v = getSavedVariants()[Number(btn.dataset.vidx)];
+            if (v) startSolvingVariant(v.title, v.subjectId, v.tasks);
+          };
+        });
+
+        root.querySelectorAll('.rep-share-saved-var').forEach((btn) => {
+          btn.onclick = async () => {
+            const v = getSavedVariants()[Number(btn.dataset.vidx)];
+            if (!v) return;
+            const ids = v.tasks.map((t) => t.id).join(',');
+            const url = `${window.location.origin}${window.location.pathname}?exam_var=${encodeURIComponent(ids)}&exam_subj=${encodeURIComponent(v.subjectId)}`;
+            try {
+              await navigator.clipboard.writeText(url);
+              if (typeof showToast === 'function') showToast('Ссылка на вариант для ученика скопирована!');
+            } catch (_) {
+              prompt('Скопируйте ссылку для ученика:', url);
+            }
+          };
+        });
+
+        root.querySelectorAll('.rep-open-att-detail').forEach((btn) => {
+          btn.onclick = () => {
+            const att = getAttempts()[Number(btn.dataset.aidx)];
+            if (!att) return;
+            currentSession = { id: att.id, title: att.title, subjectId: att.subjectId, tasks: [], answers: {}, secLeft: 0, timerId: null, result: att };
+            mainMode = 'solving';
+            renderModule();
+          };
+        });
+
+        // Решение пробника
+        root.querySelectorAll('.rep-solv-choice').forEach((btn) => {
+          btn.onclick = () => {
+            currentSession.answers[btn.dataset.tid] = btn.dataset.val;
+            renderModule();
+          };
+        });
+
+        root.querySelectorAll('.rep-solv-inp, .rep-solv-area').forEach((el) => {
+          el.oninput = () => { currentSession.answers[el.dataset.tid] = el.value; };
+        });
+
+        const finishBtn = document.getElementById('repFinishCurrentProbnikBtn');
+        if (finishBtn) finishBtn.onclick = finishSolvingVariant;
+
+        const backResBtn = document.getElementById('repBackFromResultBtn');
+        if (backResBtn) backResBtn.onclick = () => { currentSession = null; mainMode = 'variants'; renderModule(); };
+
+        root.querySelectorAll('.rep-tutor-score-p2').forEach((btn) => {
+          btn.onclick = () => {
+            const bidx = Number(btn.dataset.bidx);
+            const pts = Number(btn.dataset.pts);
+            const item = currentSession.result.breakdown[bidx];
+            if (!item) return;
+            item.awarded = pts;
+            item.checkedByTutor = true;
+            currentSession.result.part2Pts = currentSession.result.breakdown
+              .filter((x) => x.part === 2)
+              .reduce((sum, x) => sum + (x.awarded || 0), 0);
+
+            const allAtt = getAttempts();
+            const idx = allAtt.findIndex((a) => a.id === currentSession.result.id);
+            if (idx !== -1) {
+              allAtt[idx] = currentSession.result;
+              saveAttempts(allAtt);
+            }
+            renderModule();
+          };
+        });
+      }
+
+      // Автозапуск, если ученик перешёл по ссылке на вариант (?exam_var=...)
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('exam_var')) {
+        const ids = urlParams.get('exam_var').split(',');
+        const subjId = urlParams.get('exam_subj') || 'ege_math_prof';
+        const matched = getAllTasks().filter((t) => ids.includes(t.id));
+        if (matched.length > 0) {
+          setTimeout(() => {
+            const testsBtn = Array.from(document.querySelectorAll('aside button, aside a')).find((el) => /тест|огэ/i.test(el.textContent || ''));
+            if (testsBtn) testsBtn.click();
+            startSolvingVariant('Домашний вариант от репетитора', subjId, matched);
+          }, 800);
+        }
+      }
+
+      setInterval(() => {
+        const tab = document.getElementById('tutorTab-tests') || document.getElementById('tutorTab-oge');
+        if (tab && !tab.classList.contains('hidden') && !document.getElementById('repSchoolkovoStyleBankRoot')) {
+          renderModule();
+        }
+      }, 800);
+    })();
+
     // ==================== 12. ЗАПУСК ПРИЛОЖЕНИЯ ====================
     checkSessionAndBoot();// ==================== МОДУЛЬ: ТЕМА САЙТА, НАСТРОЙКИ, УВЕДОМЛЕНИЯ 24Ч И ТЕСТЫ ОГЭ/ЕГЭ ====================
 
