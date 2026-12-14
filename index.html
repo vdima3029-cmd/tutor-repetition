@@ -12317,9 +12317,22 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
       function getAllTasks() {
         let custom = [];
         try { custom = JSON.parse(localStorage.getItem(CUSTOM_TASKS_KEY) || '[]'); } catch (_) {}
-        return [...custom, ...INITIAL_TASKS];
+        const replacedKeys = new Set(
+          custom.filter((t) => t.replaceBase).map((t) => `${t.subjectId}_${t.num}`)
+        );
+        const baseFiltered = INITIAL_TASKS.filter((t) => !replacedKeys.has(`${t.subjectId}_${t.num}`));
+        return [...custom, ...baseFiltered];
       }
-
+      function renderTaskMedia(t) {
+        if (!t || !t.image) return '';
+        const src = String(t.image).trim();
+        if (!src) return '';
+        if (src.startsWith('<svg') || src.startsWith('<div')) {
+          return `<div style="margin:6px 0; padding:12px; border-radius:14px; background:#0f1526; border:1px solid rgba(129,140,248,0.28); display:flex; flex-wrap:wrap; justify-content:center; gap:14px; overflow-x:auto;">${src}</div>`;
+        }
+        return `<div style="margin:6px 0; padding:10px; border-radius:14px; background:#0f1526; border:1px solid rgba(129,140,248,0.28); text-align:center;"><img src="${esc(src)}" alt="График к заданию" style="max-width:100%; max-height:320px; border-radius:10px; display:inline-block;"></div>`;
+      }
+      
       function getSavedVariants() {
         try { return JSON.parse(localStorage.getItem(SAVED_VARIANTS_KEY) || '[]'); } catch (_) {}
         return [];
@@ -12563,10 +12576,12 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
                   type: item.type || (Number(item.part) === 2 ? 'text' : 'input'),
                   pts: Number(item.pts) || (Number(item.part) === 2 ? 2 : 1),
                   question: item.question,
+                  options: item.options || null,
+                  image: item.image || '',
+                  replaceBase: Boolean(item.replaceBase),
                   answer: item.answer || '',
                   solution: item.solution || ''
                 });
-              });
               localStorage.setItem(CUSTOM_TASKS_KEY, JSON.stringify(custom));
               modal.remove();
               if (typeof showToast === 'function') showToast(`Импортировано задач: ${arr.length}`);
@@ -12785,6 +12800,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
                                 </button>
                               </div>
                               <div style="font-size:14px; line-height:1.55; color:#f1f5f9; white-space:pre-wrap;">${esc(t.question)}</div>
+                              ${renderTaskMedia(t)}
 
                               ${t.part === 1 ? `
                                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
@@ -13015,6 +13031,7 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
                           </span>
                         </div>
                         <div style="font-size:14px; line-height:1.55; color:#f1f5f9; white-space:pre-wrap;">${esc(t.question)}</div>
+                        ${renderTaskMedia(t)}
                         ${t.part === 1 ? (
                           t.type === 'choice' && Array.isArray(t.options) ? `
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
