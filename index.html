@@ -12618,9 +12618,20 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
 
           const allTasks = getAllTasks();
 
+          const isTutorUser = (() => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('exam_var') || params.get('role') === 'student') return false;
+            const studentDash = document.getElementById('studentDashboard');
+            if (studentDash && !studentDash.classList.contains('hidden')) return false;
+            if (document.querySelector('[id^="studentTab-"]:not(.hidden)')) return false;
+            const tutorDash = document.getElementById('tutorDashboard');
+            if (tutorDash && tutorDash.classList.contains('hidden')) return false;
+            return true;
+          })();
+
           const topNavBar = `
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-              <div style="width:140px;" class="hidden md:block"></div>
+              ${isTutorUser ? '<div style="width:140px;" class="hidden md:block"></div>' : ''}
 
               <div style="display:inline-flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:6px; border-radius:999px; background:#121829; border:1px solid rgba(255,255,255,0.08); margin:0 auto;">
                 <button type="button" data-mode="catalog" class="rep-top-pill" style="padding:9px 20px; border-radius:999px; font-size:13.5px; font-weight:800; cursor:pointer; transition:all 0.18s ease; background:${mainMode === 'catalog' ? 'linear-gradient(135deg,#6366f1,#4f46e5)' : 'transparent'}; color:${mainMode === 'catalog' ? '#ffffff' : '#cbd5e1'};">
@@ -12634,10 +12645,12 @@ const ADMIN_EMAIL = 'vdima3029@gmail.com';
                 </button>
               </div>
 
-              <div style="display:flex; gap:6px; margin-left:auto;">
-                <button type="button" id="repBtnAddOneTask" style="padding:8px 12px; border-radius:11px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; font-weight:800; cursor:pointer;">+ Задача</button>
-                <button type="button" id="repBtnBulkJson" style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.35); color:#c7d2fe; font-size:12px; font-weight:800; cursor:pointer;">📥 JSON</button>
-              </div>
+              ${isTutorUser ? `
+                <div style="display:flex; gap:6px; margin-left:auto;">
+                  <button type="button" id="repBtnAddOneTask" style="padding:8px 12px; border-radius:11px; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; font-weight:800; cursor:pointer;">+ Задача</button>
+                  <button type="button" id="repBtnBulkJson" style="padding:8px 12px; border-radius:11px; background:rgba(99,102,241,0.18); border:1px solid rgba(99,102,241,0.35); color:#c7d2fe; font-size:12px; font-weight:800; cursor:pointer;">📥 JSON</button>
+                </div>
+              ` : ''}
             </div>
           `;
 
